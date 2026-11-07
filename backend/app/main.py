@@ -6,10 +6,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from pymongo import AsyncMongoClient
 
 from app.api.v1.router import api_router
+from app.common.error_handlers import register_error_handlers
+from app.common.exceptions import DatabaseNotConfiguredException
+from app.common.logging import setup_logging
 from app.core.config import get_settings
 from app.db.mongo import create_mongo_client
 
 settings = get_settings()
+setup_logging()
 
 
 @asynccontextmanager
@@ -28,6 +32,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+register_error_handlers(app)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.parsed_cors_origins,
@@ -45,9 +51,7 @@ async def health() -> dict[str, str]:
 @app.get("/ready", tags=["System"])
 async def ready() -> dict[str, str]:
     if app.state.db is None:
-        from fastapi import HTTPException
-
-        raise HTTPException(status_code=503, detail={"code": "DATABASE_NOT_CONFIGURED", "message": "Set MONGODB_URL to enable database access"})
+        raise DatabaseNotConfiguredException()
     await app.state.mongo_client.admin.command("ping")
     return {"status": "ready", "database": settings.mongodb_database}
 

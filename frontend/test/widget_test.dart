@@ -1,13 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_app/main.dart';
+import 'package:pharmacy_app/modules/suppliers_purchase_orders/services/supplier_po_service.dart';
 
 void main() {
-  testWidgets('Pharmacy app blank mobile view smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const PharmacyApp());
+  setUp(() {
+    SupplierPOService().resetLocal();
+  });
 
-    // Verify that the title and welcome messages are present.
-    expect(find.text('Pharmacy Store'), findsOneWidget);
-    expect(find.text('Pharmacy App Ready'), findsOneWidget);
+  testWidgets('Pharmacy app main shell smoke test', (WidgetTester tester) async {
+    await tester.pumpWidget(const PharmacyApp());
+    await tester.pumpAndSettle();
+
+    // Verify store title and main navigation elements
+    expect(find.text('Sri Balaji Medical Store'), findsWidgets);
+    expect(find.text('Home'), findsWidgets);
+    expect(find.text('Transactions'), findsWidgets);
   });
 }
