@@ -1,45 +1,32 @@
-# Pharmacy App — Flutter Frontend
+# Pharmacy App (Flutter)
 
-Mobile-first Flutter application for the 12-module Pharmacy Store Application.
+Flutter app for Group 3 customer profiles, refills, prescriptions, Udhaar,
+collections, and staff-assisted WhatsApp reminders. UI labels support Telugu and
+English. Android, iOS, and web runner scaffolding is included.
 
-## Getting Started
+## Toolchain
 
-### Prerequisites
-- [Flutter SDK](https://docs.flutter.dev/get-started/install) 3.24+ (Dart 3.5+)
-- Chrome browser (for quick web testing in mobile frame), Windows desktop, or an Android emulator / physical device.
+Verified with Flutter 3.47.7 and Dart 3.13.5. pubspec.yaml requires Dart SDK ^3.13.5.
 
-### Install dependencies
-```bash
+## Setup
+
+From `frontend/`:
+
+```powershell
 flutter pub get
-```
-
-### Run the App
-
-#### Option 1: Chrome (Mobile Frame View)
-Runs the app in Google Chrome inside a centered mobile phone viewport:
-```bash
+flutter test
 flutter run -d chrome
 ```
 
-#### Option 2: Windows Desktop
-```bash
-flutter run -d windows
-```
+Set `API_BASE_URL` with `--dart-define` when the API is not at the local default.
+Android grants Internet access in all builds and permits cleartext HTTP only in debug; release builds should use HTTPS.
+Set `STORE_ID`, `USER_ID`, `STORE_NAME`, and `STORE_ROLE` for a development
+session. The Flutter app's header-based development identity is not production
+authentication; production requires the backend `StoreAccessProvider` integration.
 
-#### Option 3: Mobile (Android / iOS)
-Connect your device or start an emulator, then:
-```bash
-flutter run
-```
+## Reminder delivery
 
-### Run Tests
-```bash
-flutter test
-```
-
-## Integration Expectations
-- Call the backend under `/api/v1` using a configurable API base URL.
-- Never include `MONGODB_URL` or any Atlas secret in frontend/mobile environment files.
-- Handle slow/failed networks, retries, loading/empty/error states, and duplicate submit prevention.
-- Support Telugu and English labels and mobile-sized screens.
-- Keep API types/contracts aligned with `docs/api-conventions.md`.
+WhatsApp links open a message for staff to review and send. Staff confirmation is
+recorded separately. The fake notification event screen is for local simulation;
+it does not represent provider delivery. A real WhatsApp provider is not
+configured by this module.

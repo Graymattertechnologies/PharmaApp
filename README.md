@@ -13,7 +13,7 @@ Shared starter repository for the 12-module Pharmacy Store Application. It estab
 ## Repository layout
 ```text
 backend/        FastAPI API scaffold, shared configuration, module packages and tests
-frontend/       Framework-neutral starting notes; add the team's chosen frontend here
+frontend/       Flutter customer, refill, prescription, credit and reminder app
 docs/           Architecture, API conventions, module ownership and data rules
 .github/        Pull request and issue templates
 ```
@@ -23,12 +23,12 @@ Requires Python 3.11+ (use the version selected by the team if already standardi
 
 1. Create and activate a virtual environment in `backend/`.
 2. Install dependencies: `pip install -r requirements.txt`.
-3. Copy the root `.env.example` to `backend/.env` and set `MONGODB_URL` and `MONGODB_DATABASE` if you want to test Atlas connectivity.
+3. Copy `backend/.env.example` to `backend/.env` and set `DATABASE_URL` for the PostgreSQL instance.
 4. From `backend/`, run `uvicorn app.main:app --reload`.
 5. Open `http://127.0.0.1:8000/docs`; check `http://127.0.0.1:8000/health` and `http://127.0.0.1:8000/ready`.
 6. Run `pytest` from `backend/`.
 
-The `/health` endpoint only verifies the API process. `/ready` reports whether the configured database can be reached. The API can start without a configured database to allow local scaffold work; database-dependent functionality will not work until Atlas is configured.
+The `/health` endpoint only verifies the API process. `/ready` reports whether the configured database can be reached. The API starts without a configured database for local scaffold work; database-dependent functionality returns 503 until PostgreSQL is configured. Apply the Group 3 Alembic chain only after database-owner approval.
 
 ## Team workflow
 - Create one branch per task/module: `feature/<module-short-name>` or `fix/<issue-short-name>`.
