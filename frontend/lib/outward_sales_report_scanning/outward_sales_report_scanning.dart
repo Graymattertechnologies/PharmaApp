@@ -1,0 +1,1 @@
+export 'package:pharmacy_app/modules/outward_sales_report_scanning/outward_sales_report_scanning.dart';

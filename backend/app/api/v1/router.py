@@ -1,6 +1,5 @@
-from fastapi import APIRouter
+"""API v1 router proxying the canonical application router."""
 
-from app.modules.inventory.router import router as inventory_router
+from app.api.router import api_router
 
-api_router = APIRouter()
-api_router.include_router(inventory_router, tags=["Inventory scaffold"])
+__all__ = ["api_router"]
