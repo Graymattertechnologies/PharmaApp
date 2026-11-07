@@ -26,12 +26,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   void _navigateToTab(int index) {
     if (index == 1) {
-      // Feature 2: Catalogue Medicine Search functionality is disabled per requirements.
+      // Feature 1: Catalogue Medicine Search functionality is disabled per requirements.
       // Button remains visible and unchanged, but clicking performs no action.
       return;
     }
     if (index == 2) {
-      // Feature 3: Suppliers and Purchase Orders functionality is disabled per requirements.
+      // Feature 2: Suppliers and Purchase Orders functionality is disabled per requirements.
       // Button remains visible and unchanged, but clicking performs no action.
       return;
     }
@@ -69,8 +69,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
         index: _currentIndex,
         children: [
           DashboardScreen(
-            onNavigateToPurchasing: () => _navigateToTab(2),
-            onNavigateToMedicines: () => _navigateToTab(1),
+            onNavigateToPurchasing: () {
+              // Intentionally disabled: Suppliers and Purchase Orders.
+            },
+            onNavigateToMedicines: () {
+              // Intentionally disabled: Catalogue Medicine Search.
+            },
           ),
           const MedicineListScreen(),
           const TransactionsHubScreen(),

@@ -49,11 +49,23 @@ class DashboardScreen extends StatelessWidget {
                 Text(strings.quickActions, style: AppTypography.section),
                 const SizedBox(height: 10),
                 Row(children: [
-                  _quickAction(Icons.add_shopping_cart_rounded, strings.newPoAction,
-                      () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreatePOScreen()))),
+                  _quickAction(
+                    Icons.add_shopping_cart_rounded,
+                    strings.newPoAction,
+                    () {
+                      // Intentionally disabled: Suppliers and Purchase Orders.
+                    },
+                    key: const Key('dashboard_new_po_button'),
+                  ),
                   const SizedBox(width: 8),
-                  _quickAction(Icons.medication_rounded, strings.addMedicineAction,
-                      () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddEditMedicineScreen()))),
+                  _quickAction(
+                    Icons.medication_rounded,
+                    strings.addMedicineAction,
+                    () {
+                      // Intentionally disabled: Catalogue Medicine Search.
+                    },
+                    key: const Key('dashboard_add_medicine_button'),
+                  ),
                 ]),
                 const SizedBox(height: 22),
                 Text(strings.needsAttention, style: AppTypography.section),
@@ -81,11 +93,12 @@ class DashboardScreen extends StatelessWidget {
         ]),
       );
 
-  Widget _quickAction(IconData icon, String label, VoidCallback onTap) => Expanded(
+  Widget _quickAction(IconData icon, String label, VoidCallback onTap, {Key? key}) => Expanded(
         child: Material(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
+            key: key,
             onTap: onTap,
             borderRadius: BorderRadius.circular(10),
             child: Container(

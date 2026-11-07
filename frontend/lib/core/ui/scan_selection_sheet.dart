@@ -98,6 +98,7 @@ class ScanSelectionSheet extends StatelessWidget {
 
               // Card 2: Sales Report / Bill Scan (Stock Out)
               _buildScanOptionCard(
+                key: const Key('outward_sales_scan_card'),
                 context: context,
                 title: strings.salesReport,
                 subtitle: strings.recordSoldMedicines,
@@ -150,6 +151,7 @@ class ScanSelectionSheet extends StatelessWidget {
   }
 
   Widget _buildScanOptionCard({
+    Key? key,
     required BuildContext context,
     required String title,
     required String subtitle,
@@ -170,6 +172,7 @@ class ScanSelectionSheet extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
+        key: key,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
