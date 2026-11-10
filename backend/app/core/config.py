@@ -4,6 +4,7 @@ from pathlib import Path
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEV_CORS_ORIGIN_REGEX = r"http://(localhost|127\.0\.0\.1)(:\d+)?"
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
@@ -13,10 +14,14 @@ class Settings(BaseSettings):
     api_prefix: str = "/api"
     api_v1_prefix: str = "/api/v1"
 
+    database_backend: str = "postgresql"
     DATABASE_URL: str = ""
     database_url: str = ""
     postgres_url: str = ""
+    mongodb_url: str = ""
+    mongodb_database: str = "pharmacy_store_dev"
     cors_origins: str = "*"
+    prescription_storage_dir: str = "data/prescriptions"
 
     jwt_access_secret: str = "development-only-change-this-secret-before-deploy"
     jwt_access_ttl_seconds: int = 900
@@ -53,6 +58,8 @@ class Settings(BaseSettings):
         url = self.effective_database_url.strip()
         if url.startswith("postgresql+asyncpg://"):
             return "postgresql://" + url[len("postgresql+asyncpg://"):]
+        if url.startswith("postgresql+psycopg://"):
+            return "postgresql://" + url[len("postgresql+psycopg://"):]
         return url
 
     @property
@@ -110,7 +117,7 @@ class Settings(BaseSettings):
     @property
     def uses_postgresql(self) -> bool:
         return self.effective_database_url.strip().lower().startswith(
-            ("postgresql://", "postgres://", "postgresql+asyncpg://")
+            ("postgresql://", "postgres://", "postgresql+asyncpg://", "postgresql+psycopg://")
         )
 
     @property
@@ -120,6 +127,23 @@ class Settings(BaseSettings):
     @property
     def mail_enabled(self) -> bool:
         return bool(self.email_enabled and self.smtp_configured)
+
+    @property
+    def is_dev(self) -> bool:
+        return self.app_env.strip().lower() in {"dev", "development"}
+
+    @property
+    def dev_cors_origin_regex(self) -> str:
+        return DEV_CORS_ORIGIN_REGEX
+
+    @property
+    def normalized_database_backend(self) -> str:
+        backend = self.database_backend.strip().lower()
+        if backend in {"postgres", "postgresql"}:
+            return "postgresql"
+        if backend in {"mongo", "mongodb"}:
+            return "mongodb"
+        raise ValueError("DATABASE_BACKEND must be 'mongodb' or 'postgresql'")
 
 
 @lru_cache

@@ -1,17 +1,65 @@
 import 'package:flutter/material.dart';
-import '../../core/widgets/module_placeholder.dart';
 
-class WhatsappNotificationsScreen extends StatelessWidget {
+import '../../app_scope.dart';
+import '../../screens/notifications_screen.dart';
+import '../../screens/refills_due_screen.dart';
+import '../../screens/reminder_settings_screen.dart';
+
+export '../../reminders/bulk_queue.dart';
+export '../../reminders/bulk_reminder_planner.dart';
+export '../../reminders/bulk_sender.dart';
+export '../../reminders/guided_bulk_sender.dart';
+export '../../reminders/message_contracts.dart';
+export '../../reminders/messaging_provider.dart';
+export '../../reminders/notification_actions.dart';
+export '../../reminders/reminder_engine.dart';
+export '../../reminders/reminder_event_handler.dart';
+export '../../reminders/reminder_helpers.dart';
+export '../../screens/messages_log_screen.dart';
+export '../../screens/notifications_screen.dart';
+export '../../screens/reminder_settings_screen.dart';
+export '../../screens/simulate_events_screen.dart';
+
+class WhatsappNotificationsScreen extends StatefulWidget {
   const WhatsappNotificationsScreen({super.key});
 
   @override
+  State<WhatsappNotificationsScreen> createState() =>
+      _WhatsappNotificationsScreenState();
+}
+
+class _WhatsappNotificationsScreenState
+    extends State<WhatsappNotificationsScreen> {
+  int _tab = 0;
+
+  @override
   Widget build(BuildContext context) {
-    return const ModulePlaceholderScreen(
-      moduleNumber: 10,
-      title: 'WhatsApp & Notifications',
-      scope: 'Approved business templates, customer medicine reminders, and automated notification delivery.',
-      member: '10',
-      integrationWithInventory: 'Sends store owner notifications when batches expire or critical inventory dips below threshold.',
+    final strings = AppScope.of(context).strings;
+    final pages = <Widget>[
+      const RefillsDueScreen(),
+      NotificationsScreen(strings: strings),
+      const ReminderSettingsScreen(),
+    ];
+    return Scaffold(
+      body: IndexedStack(index: _tab, children: pages),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.medication_liquid_outlined),
+            label: 'Refills Due',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.notifications_outlined),
+            label: 'Alerts',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.tune_outlined),
+            label: 'Settings',
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,9 +1,13 @@
-"""PostgreSQL database connection and session management."""
+"""PostgreSQL database connection, asyncpg pool, and SQLAlchemy 2.x session management."""
+
+from collections.abc import AsyncIterator
 import json
 from typing import Any
 from urllib.parse import urlparse
 
 import asyncpg
+from fastapi import Request
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import get_settings
 
@@ -11,6 +15,40 @@ settings = get_settings()
 
 # Module-level pool so both the app lifespan and service helpers see one instance.
 _pool: asyncpg.Pool | None = None
+
+
+def normalize_database_url(database_url: str) -> str:
+    url = database_url.strip()
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgresql://")
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgres://")
+    if url.startswith("postgresql+asyncpg://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgresql+asyncpg://")
+    return url
+
+
+def create_engine_and_sessionmaker(database_url: str):
+    if not database_url.strip():
+        raise RuntimeError("DATABASE_URL must be set when DATABASE_BACKEND=postgresql")
+    url = normalize_database_url(database_url)
+    engine = create_async_engine(url, pool_pre_ping=True)
+    return engine, async_sessionmaker(engine, expire_on_commit=False)
+
+
+async def get_db_session(request: Request) -> AsyncIterator[AsyncSession | None]:
+    if getattr(request.app.state, "database_backend", "postgresql") != "postgresql":
+        yield None
+        return
+    factory: async_sessionmaker[AsyncSession] | None = getattr(
+        request.app.state, "sql_sessionmaker", None
+    )
+    if factory is None:
+        yield None
+        return
+    async with factory() as session:
+        async with session.begin():
+            yield session
 
 
 def database_name(dsn: str) -> str:
@@ -24,7 +62,11 @@ async def create_pool(dsn: str) -> asyncpg.Pool:
     normalized = (
         "postgresql://" + dsn[len("postgresql+asyncpg://"):]
         if dsn.startswith("postgresql+asyncpg://")
-        else dsn
+        else (
+            "postgresql://" + dsn[len("postgresql+psycopg://"):]
+            if dsn.startswith("postgresql+psycopg://")
+            else dsn
+        )
     )
     return await asyncpg.create_pool(normalized, min_size=1, max_size=10)
 
@@ -67,11 +109,7 @@ async def close_postgres_pool() -> None:
 
 
 async def get_pg_connection(db: Any = None) -> asyncpg.Pool:
-    """Resolve the PostgreSQL pool for a request or for a service helper.
-
-    Service helpers receive whatever ``get_db`` returned, which is already the
-    pool; request handlers pass the ``Request`` object. Both shapes work here.
-    """
+    """Resolve the PostgreSQL pool for a request or for a service helper."""
     if isinstance(db, asyncpg.Pool):
         return db
 

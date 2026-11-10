@@ -27,7 +27,7 @@ class CurrentUser:
 
 def get_current_user(request: Request, settings: Settings = Depends(get_settings)) -> CurrentUser:
     """DEV STUB. Reads X-Dev-User, X-Dev-Role and X-Dev-Stores headers. Only works when APP_ENV=development."""
-    if settings.app_env != "development":
+    if not settings.is_dev:
         raise ApiError(401, "AUTH_NOT_CONFIGURED", "Sign-in is not available yet for this environment.")
     role = request.headers.get("X-Dev-Role", "owner")
     if role not in ("owner", "staff"):

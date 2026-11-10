@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'api/api_client.dart' as group3_api;
 import 'api_session.dart';
+import 'app_config.dart';
+import 'app_scope.dart';
 import 'core/api_client.dart';
-import 'core/theme/app_theme.dart';
 import 'core/widgets/module_drawer.dart';
 import 'data/expiry_repository.dart';
 import 'data/low_stock_repository.dart';
@@ -12,14 +14,20 @@ import 'features/dashboard/screens/dashboard_frame.dart';
 import 'features/dashboard/screens/purchases_screen.dart';
 import 'features/dashboard/screens/summary_screen.dart';
 import 'features/dashboard/screens/today_screen.dart';
+import 'l10n/app_strings.dart';
+import 'modules/customers_refills_prescriptions/module.dart';
 import 'modules/inventory_batches_stock_ledger/screens/inventory_dashboard_screen.dart';
 import 'modules/inventory_batches_stock_ledger/services/inventory_service.dart';
 import 'modules/offline_sync_reliability/module.dart';
+import 'modules/suppliers_purchase_orders/module.dart';
+import 'modules/udhaar_credit_payments/module.dart';
+import 'modules/whatsapp_notifications/module.dart';
 import 'screens/account_setup_screen.dart';
 import 'screens/create_shop_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/email_history_screen.dart';
 import 'screens/expiry_dashboard_screen.dart';
+import 'screens/home_shell.dart';
 import 'screens/issues_screen.dart';
 import 'screens/legal_information_screen.dart';
 import 'screens/login_screen.dart';
@@ -39,10 +47,42 @@ void main() {
   runApp(const PharmacyApp());
 }
 
-class PharmacyApp extends StatelessWidget {
-  final Widget? home;
+class PharmacyApp extends StatefulWidget {
+  const PharmacyApp({
+    super.key,
+    this.home,
+    this.apiClient,
+    this.initialLanguage = 'te',
+  });
 
-  const PharmacyApp({super.key, this.home});
+  final Widget? home;
+  final group3_api.ApiClient? apiClient;
+  final String initialLanguage;
+
+  @override
+  State<PharmacyApp> createState() => _PharmacyAppState();
+}
+
+class _PharmacyAppState extends State<PharmacyApp> {
+  late group3_api.ApiClient _api;
+  late String _language;
+
+  @override
+  void initState() {
+    super.initState();
+    _language = widget.initialLanguage;
+    _api =
+        widget.apiClient ??
+        group3_api.ApiClient(
+          baseUrl: AppConfig.baseUrl,
+          headers: {
+            'X-User-Id': AppConfig.userId,
+            'X-Store-Id': AppConfig.storeId,
+            'X-Store-Role': AppConfig.storeRole,
+            'X-Store-Name': AppConfig.storeName,
+          },
+        );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,84 +98,96 @@ class PharmacyApp extends StatelessWidget {
           create: (_) => ReconciliationRepository(ApiClient()),
         ),
       ],
-      child: MaterialApp(
-        title: 'Pharmacy Store',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF0F766E),
-            primary: const Color(0xFF0F766E),
-            surface: const Color(0xFFF8FAFC),
+      child: AppScope(
+        api: _api,
+        strings: AppStrings(_language),
+        onLanguageChanged: (language) => setState(() => _language = language),
+        child: MaterialApp(
+          title: 'Pharmacy Store',
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            useMaterial3: true,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF0F766E),
+              primary: const Color(0xFF0F766E),
+              surface: const Color(0xFFF8FAFC),
+            ),
+            scaffoldBackgroundColor: const Color(0xFFF1F5F9),
+            appBarTheme: const AppBarTheme(
+              backgroundColor: Color(0xFF0F766E),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              centerTitle: true,
+            ),
           ),
-          scaffoldBackgroundColor: const Color(0xFFF1F5F9),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF0F766E),
-            foregroundColor: Colors.white,
-            elevation: 0,
-            centerTitle: true,
+          darkTheme: ThemeData(
+            useMaterial3: true,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF0F766E),
+              primary: const Color(0xFF0F766E),
+              surface: const Color(0xFF112D22),
+            ),
+            scaffoldBackgroundColor: const Color(0xFF0F172A),
+            appBarTheme: const AppBarTheme(
+              backgroundColor: Color(0xFF0F766E),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              centerTitle: true,
+            ),
           ),
+          builder: (context, child) =>
+              MobileViewWrapper(child: child ?? const SizedBox.shrink()),
+          home: widget.home ?? const WelcomeScreen(),
+          routes: {
+            '/login': (_) => const LoginScreen(),
+            '/terms': (_) =>
+                const LegalInformationScreen(document: LegalDocument.terms),
+            '/privacy': (_) =>
+                const LegalInformationScreen(document: LegalDocument.privacy),
+            '/account-setup': (_) => const AccountSetupScreen(),
+            '/dashboard': (_) => DashboardScreen(
+              userRole: ApiSession.user['role']?.toString() ?? '',
+              userName: ApiSession.user['fullName']?.toString() ?? 'Account',
+            ),
+            '/shop': (_) => ShopScreen(
+              userRole: ApiSession.user['role']?.toString() ?? '',
+              shopId: ApiSession.user['ownerStoreId']?.toString(),
+            ),
+            '/shops': (_) => const ShopListScreen(),
+            '/scan': (_) => ScanInventoryScreen(
+              userRole: ApiSession.user['role']?.toString() ?? '',
+              storeId: ApiSession.user['ownerStoreId']?.toString(),
+            ),
+            '/notifications': (_) => const NotificationsScreen(),
+            '/settings': (context) => SettingsScreen(
+              passwordUpdated:
+                  ModalRoute.of(context)?.settings.arguments == true,
+            ),
+            '/new-bill': (_) => const NewBillScreen(),
+            '/sales-report': (_) => const SalesReportScreen(),
+            '/create-shop': (_) => const CreateShopScreen(),
+            '/email-history': (_) => const EmailHistoryScreen(),
+            '/admin-issues': (_) => const AdminIssuesScreen(),
+            '/issues': (_) => const IssuesScreen(),
+            '/prescriptions': (_) => PrescriptionsScreen(
+              userRole: ApiSession.user['role']?.toString() ?? '',
+              shopId: ApiSession.user['ownerStoreId']?.toString(),
+            ),
+            '/inventory': (_) => const Module5InventoryScreen(),
+            '/m6': (_) => const PharmacyHome(),
+            '/expiry': (_) => const ExpiryDashboardScreen(),
+            '/low-stock': (_) => const LowStockScreen(),
+            '/reconcile': (_) => const ReconciliationScreen(),
+            '/today-dashboard': (_) => const DashboardHome(),
+            '/offline-sync': (_) => const OfflineSyncReliabilityScreen(),
+            '/group3': (_) => const HomeShell(),
+            '/customers': (_) => const CustomersRefillsPrescriptionsScreen(),
+            '/udhaar': (_) => const UdhaarCreditPaymentsScreen(),
+            '/whatsapp-notifications': (_) =>
+                const WhatsappNotificationsScreen(),
+            '/suppliers': (_) => const SuppliersPurchaseOrdersScreen(),
+          },
         ),
-        darkTheme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF0F766E),
-            primary: const Color(0xFF0F766E),
-            surface: const Color(0xFF112D22),
-          ),
-          scaffoldBackgroundColor: const Color(0xFF0F172A),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF0F766E),
-            foregroundColor: Colors.white,
-            elevation: 0,
-            centerTitle: true,
-          ),
-        ),
-        builder: (context, child) =>
-            MobileViewWrapper(child: child ?? const SizedBox.shrink()),
-        home: home ?? const WelcomeScreen(),
-        routes: {
-          '/login': (_) => const LoginScreen(),
-          '/terms': (_) =>
-              const LegalInformationScreen(document: LegalDocument.terms),
-          '/privacy': (_) =>
-              const LegalInformationScreen(document: LegalDocument.privacy),
-          '/account-setup': (_) => const AccountSetupScreen(),
-          '/dashboard': (_) => DashboardScreen(
-            userRole: ApiSession.user['role']?.toString() ?? '',
-            userName: ApiSession.user['fullName']?.toString() ?? 'Account',
-          ),
-          '/shop': (_) => ShopScreen(
-            userRole: ApiSession.user['role']?.toString() ?? '',
-            shopId: ApiSession.user['ownerStoreId']?.toString(),
-          ),
-          '/shops': (_) => const ShopListScreen(),
-          '/scan': (_) => ScanInventoryScreen(
-            userRole: ApiSession.user['role']?.toString() ?? '',
-            storeId: ApiSession.user['ownerStoreId']?.toString(),
-          ),
-          '/notifications': (_) => const NotificationsScreen(),
-          '/settings': (context) => SettingsScreen(
-            passwordUpdated: ModalRoute.of(context)?.settings.arguments == true,
-          ),
-          '/new-bill': (_) => const NewBillScreen(),
-          '/sales-report': (_) => const SalesReportScreen(),
-          '/create-shop': (_) => const CreateShopScreen(),
-          '/email-history': (_) => const EmailHistoryScreen(),
-          '/admin-issues': (_) => const AdminIssuesScreen(),
-          '/issues': (_) => const IssuesScreen(),
-          '/prescriptions': (_) => PrescriptionsScreen(
-            userRole: ApiSession.user['role']?.toString() ?? '',
-            shopId: ApiSession.user['ownerStoreId']?.toString(),
-          ),
-          '/inventory': (_) => const Module5InventoryScreen(),
-          '/m6': (_) => const PharmacyHome(),
-          '/expiry': (_) => const ExpiryDashboardScreen(),
-          '/low-stock': (_) => const LowStockScreen(),
-          '/reconcile': (_) => const ReconciliationScreen(),
-          '/today-dashboard': (_) => const DashboardHome(),
-          '/offline-sync': (_) => const OfflineSyncReliabilityScreen(),
-        },
       ),
     );
   }
@@ -345,6 +397,9 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
+const double kMobileFrameWidth = 360;
+const Color kMobileFrameBackdrop = Color(0xFFE2E8F0);
+
 class MobileViewWrapper extends StatelessWidget {
   const MobileViewWrapper({super.key, required this.child});
 
@@ -354,34 +409,37 @@ class MobileViewWrapper extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth <= 640) {
-          return child;
-        }
-        return Scaffold(
-          backgroundColor: const Color(0xFFF1F5F9),
-          body: Center(
-            child: Container(
-              width: 420,
-              height: constraints.maxHeight > 880
-                  ? 840
-                  : constraints.maxHeight * 0.96,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.12),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
+        if (constraints.maxWidth > 500) {
+          return Scaffold(
+            backgroundColor: kMobileFrameBackdrop,
+            body: Center(
+              child: Container(
+                width: kMobileFrameWidth,
+                height: constraints.maxHeight > 620
+                    ? 680
+                    : constraints.maxHeight * 0.96,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                  border: Border.all(
+                    color: const Color(0xFFCBD5E1),
+                    width: 1.5,
                   ),
-                ],
-                border: Border.all(color: const Color(0xFFCBD5E1), width: 1.5),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: child,
               ),
-              clipBehavior: Clip.antiAlias,
-              child: child,
             ),
-          ),
-        );
+          );
+        }
+        return child;
       },
     );
   }

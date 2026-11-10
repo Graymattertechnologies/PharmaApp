@@ -1,12 +1,19 @@
-# Supplier & Purchase Orders
+# Supplier & Purchase Orders (Module 3)
 
-**Status:** Scaffold / not implemented.
+**Status:** Implemented
 
 ## Scope
-Define this module's user stories, screens, API contract, data ownership, validation, error cases, and tests before implementation.
+Supplier directory, distributor contacts, purchase order creation, line items, and purchase order receiving into store inventory.
 
-## Rules
-- Follow the PostgreSQL and API guidance in the repository README and `docs/database-setup.md`.
-- Enforce authentication and store-level authorization on the backend.
-- Add tests for success, validation errors, permissions, retries, and relevant integration paths.
-- Update this README when endpoints, collections, environment variables, or setup steps are added.
+## Endpoints
+- `GET /api/suppliers`
+- `POST /api/suppliers`
+- `GET /api/suppliers/{supplier_id}`
+- `PATCH /api/suppliers/{supplier_id}`
+- `DELETE /api/suppliers/{supplier_id}`
+- `GET /api/purchase-orders`
+- `POST /api/purchase-orders`
+- `GET /api/purchase-orders/{order_id}`
+- `PATCH /api/purchase-orders/{order_id}`
+- `DELETE /api/purchase-orders/{order_id}`
+- `POST /api/purchase-orders/{order_id}/receive`

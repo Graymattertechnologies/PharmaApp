@@ -5,6 +5,9 @@ from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.bills.router import router as bills_router
 from app.modules.customers.router import router as customers_router
+from app.modules.customers_refills_prescriptions.router import (
+    router as customers_refills_prescriptions_router,
+)
 from app.modules.email.router import router as email_router
 from app.modules.expiry_low_stock_reconciliation.router import (
     router as expiry_low_stock_reconciliation_router,
@@ -23,18 +26,26 @@ from app.modules.plans.router import router as plans_router
 from app.modules.prescriptions.router import router as prescriptions_router
 from app.modules.reports.router import router as reports_router
 from app.modules.shops.router import router as shops_router
-from app.modules.suppliers.router import router as suppliers_router
+from app.modules.suppliers_purchase_orders.router import (
+    router as suppliers_purchase_orders_router,
+)
 from app.modules.sync.router import router as sync_router
 from app.modules.today_dashboard_reports.router import (
     router as dashboard_reports_router,
 )
+from app.modules.udhaar_credit_payments.router import (
+    router as udhaar_credit_payments_router,
+)
 from app.modules.users.router import router as users_router
+from app.modules.whatsapp_notifications.router import (
+    router as whatsapp_notifications_router,
+)
 
 api_router = APIRouter()
 api_router.include_router(auth_router)
 api_router.include_router(users_router)
 api_router.include_router(shops_router)
-api_router.include_router(suppliers_router)
+api_router.include_router(suppliers_purchase_orders_router)
 api_router.include_router(sync_router)
 api_router.include_router(offline_sync_reliability_router)
 api_router.include_router(admin_router)
@@ -51,6 +62,9 @@ api_router.include_router(dashboard_reports_router)
 api_router.include_router(plans_router)
 api_router.include_router(issues_router)
 api_router.include_router(customers_router)
+api_router.include_router(customers_refills_prescriptions_router, tags=["Customers, Refills & Prescriptions"])
+api_router.include_router(udhaar_credit_payments_router, tags=["Udhaar / Credit & Payments"])
+api_router.include_router(whatsapp_notifications_router, tags=["WhatsApp & Notifications"])
 api_router.include_router(bills_router)
 api_router.include_router(reports_router)
 api_router.include_router(prescriptions_router)

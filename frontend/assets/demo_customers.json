@@ -1,0 +1,12 @@
+[
+  {"name":"Ramesh Babu","mobile":"9000000001","language":"te","consent":true,"reminderCount":2,"refills":[{"medicineId":"m-telma","quantity":1,"repeatDays":30,"dueOffsetDays":0,"remindOffset":0},{"medicineId":"m-metformin","quantity":2,"repeatDays":30,"dueOffsetDays":0,"remindOffset":0}]},
+  {"name":"Lakshmi Devi","mobile":"9000000002","language":"te","consent":true,"reminderCount":3,"refills":[{"medicineId":"m-thyronorm","quantity":1,"repeatDays":30,"dueOffsetDays":-2,"remindOffset":0},{"medicineId":"m-amlodipine","quantity":1,"repeatDays":30,"dueOffsetDays":-2,"remindOffset":0}]},
+  {"name":"Venkata Rao","mobile":"9000000003","language":"te","consent":true,"refills":[{"medicineId":"m-glycomet","quantity":2,"repeatDays":30,"dueOffsetDays":0,"remindOffset":0}]},
+  {"name":"Anjali S.","mobile":"9000000004","language":"te","consent":true,"refills":[{"medicineId":"m-ecosprin","quantity":1,"repeatDays":30,"dueOffsetDays":0,"remindOffset":0}]},
+  {"name":"Satyanarayana","mobile":"9000000005","language":"te","consent":true,"refills":[{"medicineId":"m-atorva","quantity":1,"repeatDays":30,"dueOffsetDays":0,"remindOffset":0}]},
+  {"name":"Padma","mobile":"9000000006","language":"te","consent":true,"reminderCount":1,"refills":[{"medicineId":"m-amlodipine","quantity":1,"repeatDays":30,"dueOffsetDays":-1,"remindOffset":0}]},
+  {"name":"Mohan Reddy","mobile":"9000000007","language":"te","consent":false,"refills":[{"medicineId":"m-metformin","quantity":2,"repeatDays":30,"dueOffsetDays":0,"remindOffset":0}]},
+  {"name":"Suresh Kumar","mobile":null,"language":"te","consent":true,"refills":[{"medicineId":"m-dolo","quantity":1,"repeatDays":30,"dueOffsetDays":0,"remindOffset":0}]},
+  {"name":"Kavitha","mobile":"9000000009","language":"te","consent":true,"refills":[{"medicineId":"m-telma","quantity":1,"repeatDays":30,"dueOffsetDays":2,"remindOffset":0}]},
+  {"name":"Sita Mahalakshmi","mobile":"9000000010","language":"te","consent":true,"refills":[{"medicineId":"m-ecosprin","quantity":1,"repeatDays":30,"dueOffsetDays":5,"remindOffset":0}]}
+]

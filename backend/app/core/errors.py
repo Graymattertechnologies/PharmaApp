@@ -70,7 +70,12 @@ def install_error_handlers(app: FastAPI) -> None:
         return error_response(exc.status_code, exc.code, exc.message, exc.field_errors)
 
     @app.exception_handler(RequestValidationError)
-    async def _validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        if request.url.path.startswith("/api/v1/stores/"):
+            return JSONResponse(
+                status_code=422,
+                content={"detail": [{"loc": e.get("loc"), "msg": e.get("msg"), "type": e.get("type")} for e in exc.errors()]},
+            )
         field_errors: dict[str, str] = {}
         for error in exc.errors():
             location = [str(part) for part in error.get("loc", ()) if part not in ("body", "query", "path")]

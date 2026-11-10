@@ -4,13 +4,34 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
+import '../l10n/app_strings.dart';
+import '../reminders/reminder_engine.dart';
 import '../utils/app_sounds.dart';
+import '../widgets/pharmacy_bottom_navigation.dart';
+import 'customers_list_screen.dart';
+import 'udhaar_screen.dart';
 
-/// Full notifications feed: every message can be marked as read (individually
-/// or all at once), unread entries are highlighted, and the header badge
-/// resets when unread counts drop to zero.
+/// Full notifications feed: supports both Group 3's local ReminderNotificationCenter
+/// (when `strings` is provided) and M1's `/api/notifications` feed (when `strings` is null).
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
+  const NotificationsScreen({
+    super.key,
+    this.strings,
+    this.onOpen,
+    this.onOpenDue,
+    this.onOpenCustomer,
+    this.onFixNumber,
+    this.onRetry,
+    this.onCall,
+  });
+
+  final AppStrings? strings;
+  final ValueChanged<String?>? onOpen;
+  final ValueChanged<String?>? onOpenDue;
+  final ValueChanged<String?>? onOpenCustomer;
+  final ValueChanged<String?>? onFixNumber;
+  final ValueChanged<String?>? onRetry;
+  final ValueChanged<String?>? onCall;
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -31,7 +52,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.strings == null) {
+      _load();
+    }
+  }
+
+  void _markReminderRead(String id) {
+    ReminderNotificationCenter.instance.markRead(id, DateTime.now());
+    setState(() {});
   }
 
   Future<void> _load() async {
@@ -82,7 +110,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           )
           .timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) {
-        // Already read or missing: reflect success locally anyway.
         debugPrint('Mark-read returned ${response.statusCode}');
       }
       if (mounted) {
@@ -173,8 +200,182 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return '${parsed.year}-${parsed.month.toString().padLeft(2, '0')}-${parsed.day.toString().padLeft(2, '0')}';
   }
 
+  Widget _buildReminderNotifications(BuildContext context, AppStrings strings) {
+    final alerts = ReminderNotificationCenter.instance.alerts;
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 48,
+        backgroundColor: colors.surface,
+        foregroundColor: colors.onSurface,
+        titleSpacing: 12,
+        title: Row(
+          children: [
+            const BackButton(),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                strings.notifications,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: const TextStyle(fontSize: 11),
+              ),
+              onPressed: () {
+                ReminderNotificationCenter.instance.markAllRead(DateTime.now());
+                setState(() {});
+              },
+              child: Text(strings.markAllRead),
+            ),
+          ],
+        ),
+        automaticallyImplyLeading: false,
+      ),
+      body: alerts.isEmpty
+          ? Center(child: Text(strings.noNotifications))
+          : ListView.builder(
+              padding: const EdgeInsets.all(10),
+              itemCount: alerts.length,
+              itemBuilder: (context, index) {
+                final alert = alerts[index];
+                final unread = alert.readAt == null;
+                final failed = alert.kind == 'send_failed';
+                final due = alert.kind == 'reminder_due';
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Material(
+                    color: failed
+                        ? colors.errorContainer
+                        : unread
+                        ? colors.primaryContainer
+                        : colors.surface,
+                    shape: RoundedRectangleBorder(
+                      side: BorderSide(color: colors.outlineVariant),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                      visualDensity: VisualDensity.compact,
+                      title: Text(
+                        alert.title,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: unread
+                              ? FontWeight.w700
+                              : FontWeight.normal,
+                        ),
+                      ),
+                      subtitle: Text(
+                        alert.body,
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      trailing: failed
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 32),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                    ),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: () {
+                                    _markReminderRead(alert.id);
+                                    widget.onFixNumber?.call(alert.refId);
+                                  },
+                                  child: Text(strings.fixNumber),
+                                ),
+                                const SizedBox(width: 4),
+                                OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 32),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                    ),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: () {
+                                    _markReminderRead(alert.id);
+                                    widget.onCall?.call(alert.refId);
+                                  },
+                                  child: Text(strings.call),
+                                ),
+                              ],
+                            )
+                          : due
+                          ? TextButton(
+                              onPressed: () {
+                                _markReminderRead(alert.id);
+                                widget.onOpenDue?.call(alert.refId);
+                              },
+                              child: Text(strings.openRefillsDue),
+                            )
+                          : const Icon(Icons.chevron_right),
+                      onTap: () {
+                        _markReminderRead(alert.id);
+                        if (alert.kind == 'reminder_due') {
+                          widget.onOpenDue?.call(alert.refId);
+                        } else if (alert.kind == 'reply_received' || failed) {
+                          widget.onOpenCustomer?.call(alert.refId);
+                        } else {
+                          widget.onOpen?.call(alert.refId);
+                        }
+                      },
+                    ),
+                  ),
+                );
+              },
+            ),
+      bottomNavigationBar: PharmacyBottomNavigation(
+        strings: strings,
+        selectedIndex: 0,
+        onSelected: (index) {
+          final navigator = Navigator.of(context);
+          if (index == 0) {
+            navigator.popUntil((route) => route.isFirst);
+          } else if (index == 2) {
+            navigator.popUntil((route) => route.isFirst);
+            navigator.push(
+              MaterialPageRoute<void>(
+                builder: (_) => const CustomersListScreen(),
+              ),
+            );
+          } else if (index == 3) {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const UdhaarScreen()),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(strings.openBookNextRelease),
+              ),
+            );
+          }
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final strings = widget.strings;
+    if (strings != null) {
+      return _buildReminderNotifications(context, strings);
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
