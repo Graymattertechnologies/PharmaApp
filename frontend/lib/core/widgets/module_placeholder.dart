@@ -31,7 +31,7 @@ class ModulePlaceholderScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: AppTheme.slateBorder.withOpacity(0.4),
+                  color: AppTheme.slateBorder.withValues(alpha: 0.4),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(

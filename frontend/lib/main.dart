@@ -47,6 +47,7 @@ import 'screens/welcome_screen.dart';
 
 import 'core/localization/language_controller.dart';
 import 'features/shell/screens/main_shell_screen.dart';
+import 'modules/catalogue_search_units/module.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -208,6 +209,7 @@ class _PharmacyAppState extends State<PharmacyApp> {
                 const WhatsappNotificationsScreen(),
             '/suppliers': (_) => const SuppliersPurchaseOrdersScreen(),
             '/purchase-invoices': (_) => const PurchaseInvoiceScanningScreen(),
+            '/catalogue': (_) => const CatalogueModuleScreen(),
           },
         ),
       ),

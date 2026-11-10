@@ -109,7 +109,13 @@ class ModuleDrawer extends StatelessWidget {
                     member: 'Member 2',
                     icon: Icons.search_rounded,
                     isActive: activeModuleNumber == 2,
-                    onTap: () => _navigateTo(context, const CatalogueModuleScreen()),
+                    onTap: () {
+                      if (activeModuleNumber == 2) {
+                        Navigator.of(context).pop();
+                      } else {
+                        _navigateTo(context, const CatalogueModuleScreen());
+                      }
+                    },
                   ),
                   _buildModuleItem(
                     context: context,
@@ -218,14 +224,14 @@ class ModuleDrawer extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(
-        color: isActive ? AppTheme.tealSurface.withOpacity(0.5) : Colors.transparent,
+        color: isActive ? AppTheme.tealSurface.withValues(alpha: 0.5) : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
       ),
       child: ListTile(
         leading: Container(
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: isActive ? AppTheme.primaryTeal : AppTheme.slateBorder.withOpacity(0.5),
+            color: isActive ? AppTheme.primaryTeal : AppTheme.slateBorder.withValues(alpha: 0.5),
             shape: BoxShape.circle,
           ),
           child: Icon(
@@ -257,7 +263,7 @@ class ModuleDrawer extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: const Text(
-                  'DESIGNED',
+                  'ACTIVE',
                   style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
               )

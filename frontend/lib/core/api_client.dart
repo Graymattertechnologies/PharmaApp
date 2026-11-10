@@ -67,13 +67,16 @@ class ApiClient {
   }
 
   String _errorMessage(dynamic data) {
-    if (data is Map && data['detail'] is String)
+    if (data is Map && data['detail'] is String) {
       return data['detail'] as String;
+    }
     if (data is Map && data['detail'] is List) {
       final msgs = (data['detail'] as List)
           .map((e) => e is Map ? e['msg']?.toString() : null)
           .whereType<String>();
-      if (msgs.isNotEmpty) return msgs.join('\n');
+      if (msgs.isNotEmpty) {
+        return msgs.join('\n');
+      }
     }
     return 'Something went wrong. Try again.';
   }

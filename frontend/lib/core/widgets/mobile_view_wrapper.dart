@@ -13,18 +13,20 @@ class MobileViewWrapper extends StatelessWidget {
       builder: (context, constraints) {
         // If screen width is wider than a phone (e.g., Web/Desktop), display in mobile frame
         if (constraints.maxWidth > 500) {
-          return Scaffold(
-            backgroundColor: const Color(0xFFE2E8F0),
-            body: Center(
+          final phoneWidth = 430.0;
+          final phoneHeight = constraints.maxHeight > 900 ? 860.0 : constraints.maxHeight * 0.96;
+          return Material(
+            color: const Color(0xFFE2E8F0), // Neutral background behind phone
+            child: Center(
               child: Container(
-                width: 440,
-                height: constraints.maxHeight > 920 ? 880 : constraints.maxHeight * 0.96,
+                width: phoneWidth,
+                height: phoneHeight,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(28),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.14),
+                      color: Colors.black.withValues(alpha: 0.14),
                       blurRadius: 28,
                       offset: const Offset(0, 10),
                     ),
@@ -35,7 +37,12 @@ class MobileViewWrapper extends StatelessWidget {
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: child,
+                child: MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    size: Size(phoneWidth, phoneHeight),
+                  ),
+                  child: child,
+                ),
               ),
             ),
           );
