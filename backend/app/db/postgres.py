@@ -358,3 +358,140 @@ async def get_pg_connection(db: Any = None) -> asyncpg.Pool:
             "Set DATABASE_URL and start the app through app.main:app."
         )
     return _pool
+
+
+# ============================================================================
+# Module 4: psycopg v3 connection pool helper
+# ============================================================================
+
+import sys
+from psycopg_pool import ConnectionPool, AsyncConnectionPool
+
+
+def normalize_pg_url(url: str) -> str:
+    """Normalize SQLAlchemy dialect URLs (e.g. postgresql+asyncpg://) to standard postgresql://."""
+    if url.startswith("postgresql+"):
+        url = "postgresql://" + url.split("://", 1)[1]
+    if url and "connect_timeout=" not in url:
+        sep = "&" if "?" in url else "?"
+        url = f"{url}{sep}connect_timeout=3"
+    return url
+
+
+class _AsyncCursorWrapper:
+    def __init__(self, cur):
+        self._cur = cur
+
+    @property
+    def description(self):
+        return self._cur.description
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        import asyncio
+        await asyncio.to_thread(self._cur.close)
+
+    async def execute(self, sql: str, params: Any = None):
+        import asyncio
+        return await asyncio.to_thread(self._cur.execute, sql, params)
+
+    async def fetchone(self):
+        import asyncio
+        return await asyncio.to_thread(self._cur.fetchone)
+
+    async def fetchall(self):
+        import asyncio
+        return await asyncio.to_thread(self._cur.fetchall)
+
+
+class _AsyncTransactionWrapper:
+    def __init__(self, conn):
+        self._conn = conn
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        import asyncio
+        if exc_type:
+            await asyncio.to_thread(self._conn.rollback)
+        else:
+            await asyncio.to_thread(self._conn.commit)
+
+
+class _AsyncConnWrapper:
+    def __init__(self, conn):
+        self._conn = conn
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        pass
+
+    def cursor(self):
+        return _AsyncCursorWrapper(self._conn.cursor())
+
+    def transaction(self):
+        return _AsyncTransactionWrapper(self._conn)
+
+    async def execute(self, sql: str, params: Any = None):
+        import asyncio
+        return await asyncio.to_thread(self._conn.execute, sql, params)
+
+
+class _AsyncPoolConnectionContext:
+    def __init__(self, pool):
+        self._pool = pool
+        self._conn = None
+
+    async def __aenter__(self):
+        import asyncio
+        self._conn = await asyncio.to_thread(self._pool.getconn)
+        return _AsyncConnWrapper(self._conn)
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        import asyncio
+        if self._conn is not None:
+            await asyncio.to_thread(self._pool.putconn, self._conn)
+
+
+class ThreadSafePgPool:
+    """Universal thread-pool backed async pool adapter.
+    
+    Guarantees full compatibility across Windows ProactorEventLoop and Unix event loops
+    without psycopg selector event-loop restriction.
+    """
+    def __init__(self, conninfo: str, min_size: int = 2, max_size: int = 10):
+        self._pool = ConnectionPool(conninfo, min_size=min_size, max_size=max_size, open=False)
+
+    async def open(self, wait: bool = False):
+        import asyncio
+        await asyncio.to_thread(self._pool.open, wait)
+
+    async def close(self):
+        import asyncio
+        await asyncio.to_thread(self._pool.close)
+
+    def connection(self):
+        return _AsyncPoolConnectionContext(self._pool)
+
+
+async def create_pg_pool(conninfo: str) -> Any:
+    """Create and open an async PostgreSQL connection pool."""
+    clean_conninfo = normalize_pg_url(conninfo.strip())
+    if sys.platform == "win32":
+        pool = ThreadSafePgPool(clean_conninfo, min_size=2, max_size=10)
+    else:
+        pool = AsyncConnectionPool(clean_conninfo, min_size=2, max_size=10, open=False)
+    await pool.open(wait=False)
+    return pool
+
+
+async def close_pg_pool(pool: Optional[Any]) -> None:
+    """Gracefully close the pool if it is open."""
+    if pool is not None:
+        await pool.close()
+

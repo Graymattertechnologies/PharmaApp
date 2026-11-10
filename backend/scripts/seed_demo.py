@@ -20,7 +20,7 @@ async def seed_demo_data() -> None:
             "in backend/.env before seeding."
         )
 
-    pool = await asyncpg.create_pool(settings.DATABASE_URL, min_size=1, max_size=2)
+    pool = await asyncpg.create_pool(settings.asyncpg_url, min_size=1, max_size=2)
     try:
         async with pool.acquire() as conn:
             async with conn.transaction():

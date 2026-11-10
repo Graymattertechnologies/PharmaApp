@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../api_session.dart';
+import '../modules/purchase_invoice_scanning/module.dart';
 import '../utils/responsive.dart';
 import '../widgets/app_shell.dart';
 
@@ -296,7 +297,10 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
           ),
         ],
       ),
-    );
+    ),
+  ),
+),
+);
 
     for (final controller in [
       nameController,
@@ -596,7 +600,10 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
           ),
         ],
       ),
-    );
+    ),
+  ),
+),
+);
     // Capture before dispose; the dialog is gone either way.
     final quantityText = quantityController.text.trim();
     final batchText = batchController.text.trim();
@@ -998,7 +1005,10 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
           ),
         ],
       ),
-    );
+    ),
+  ),
+),
+);
     // Capture before dispose; the dialog is gone either way.
     final quantityText = quantityController.text.trim();
     final reasonText = reasonController.text.trim().isEmpty
@@ -1156,7 +1166,10 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
           ),
         ],
       ),
-    );
+    ),
+  ),
+),
+);
     if (confirmed != true) return;
     try {
       final response = await http.delete(
@@ -1190,8 +1203,68 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
     return AppShell(
       selectedTab: 2,
       showBack: true,
-      body: Column(
-        children: [
+      body: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: IntrinsicHeight(
+              child: Column(
+                children: [
+                  // Module 4: Purchase Invoice Quick Action Banner
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                    child: Material(
+                      color: const Color(0xFF0F766E),
+                      borderRadius: BorderRadius.circular(12),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const PurchaseInvoiceScanningScreen(),
+                            ),
+                          );
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(Icons.document_scanner_rounded, color: Colors.white, size: 24),
+                              ),
+                              const SizedBox(width: 12),
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Module 4: Purchase Invoice Scanning',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'Upload invoice, scan with OCR, or enter details manually',
+                                      style: TextStyle(color: Colors.white70, fontSize: 11),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 16),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
           if (_isAdmin)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -1434,6 +1507,9 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
           ),
         ],
       ),
-    );
+    ),
+  ),
+),
+);
   }
 }

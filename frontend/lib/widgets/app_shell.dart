@@ -249,6 +249,12 @@ class _AppShellState extends State<AppShell> {
                   ),
                 ),
               ),
+              IconButton(
+                tooltip: 'Purchase Invoice (M4)',
+                icon: const Icon(Icons.receipt_long_rounded, color: Colors.white),
+                onPressed: () =>
+                    Navigator.of(context).pushNamed('/purchase-invoices'),
+              ),
               if (role == 'SHOP_OWNER')
                 IconButton(
                   tooltip: 'Sales report',

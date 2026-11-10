@@ -18,6 +18,8 @@ from app.db.postgres import (
     create_postgres_database,
     create_postgres_pool,
     database_name,
+    create_pg_pool,
+    close_pg_pool,
 )
 from app.modules.catalogue_search_units.service import SeedCatalogueService
 from app.modules.customers_refills_prescriptions.dependencies import (
@@ -80,6 +82,14 @@ async def lifespan(app: FastAPI):
             app.state.sql_sessionmaker = sessionmaker
         except Exception:
             logger.exception("Could not initialize Group 3 SQLAlchemy engine")
+        try:
+            # Initialize psycopg pool for Module 4 (Purchase Invoice Scanning & Inward)
+            app.state.m4_pg_pool = await create_pg_pool(settings.effective_database_url)
+            # If app.state.pg_pool is None or not set, assign m4_pg_pool so Module 4 helper can find it
+            if not getattr(app.state, "pg_pool", None):
+                app.state.pg_pool = app.state.m4_pg_pool
+        except Exception as exc:
+            logger.warning("Could not initialize Module 4 psycopg pool: %s", exc)
     else:
         logger.error(
             "DATABASE_URL is not configured; database routes will return 503"
@@ -95,6 +105,8 @@ async def lifespan(app: FastAPI):
             await app.state.mongo_client.close()
         if getattr(app.state, "sql_engine", None) is not None:
             await app.state.sql_engine.dispose()
+        if getattr(app.state, "m4_pg_pool", None) is not None:
+            await close_pg_pool(app.state.m4_pg_pool)
         await close_postgres_pool()
         await close_database_engine()
 

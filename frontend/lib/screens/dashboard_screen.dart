@@ -302,6 +302,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildOwnerDashboard() {
     final actions = [
+      ('Purchase Invoices (M4)', Icons.receipt_long_rounded, '/purchase-invoices'),
       (tr('navMyShop'), Icons.storefront_rounded, '/shop'),
       (tr('prescriptions'), Icons.medical_services_rounded, '/prescriptions'),
       (tr('inventory'), Icons.inventory_2_rounded, '/inventory'),
