@@ -13,6 +13,8 @@ import 'package:pharmacy_app/features/dashboard/screens/purchases_screen.dart';
 import 'package:pharmacy_app/features/dashboard/screens/today_screen.dart';
 import 'package:pharmacy_app/l10n/app_strings.dart';
 import 'package:pharmacy_app/main.dart';
+import 'package:pharmacy_app/features/dashboard/screens/dashboard_screen.dart';
+import 'package:pharmacy_app/features/shell/screens/main_shell_screen.dart';
 import 'package:pharmacy_app/screens/add_customer_screen.dart';
 import 'package:pharmacy_app/screens/customers_list_screen.dart';
 import 'package:pharmacy_app/screens/legal_information_screen.dart';
@@ -573,5 +575,18 @@ void main() {
 
     expect(find.text('In-Stock Units'), findsOneWidget);
     expect(find.text('Active Batches'), findsOneWidget);
+  });
+
+  testWidgets('Pharmacy app launches and renders M7 shell and dashboard', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      PharmacyApp(home: MainShellScreen(onLogout: () {})),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MainShellScreen), findsOneWidget);
+    expect(find.byType(DashboardScreen), findsOneWidget);
+    expect(find.text('Sri Balaji Medical Store'), findsAtLeastNWidgets(1));
   });
 }

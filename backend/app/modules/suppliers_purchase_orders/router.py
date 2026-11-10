@@ -1,179 +1,188 @@
-from typing import Any
+"""FastAPI Router for Module 4: Suppliers, Purchase Orders & Goods Receipt.
+Enforces store-scoping, idempotency on receipt confirmation, and strict status workflows.
+"""
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from typing import Optional
+from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
 
-from app.common.deps import get_db, require_roles
-from app.db.serialize import serialize
-from app.modules.suppliers_purchase_orders import service
+from app.modules.suppliers_purchase_orders.schemas import (
+    GoodsReceiptCreate,
+    GoodsReceiptOut,
+    PurchaseOrderCreate,
+    PurchaseOrderOut,
+    PurchaseOrderUpdate,
+    SupplierCreate,
+    SupplierOut,
+    SupplierUpdate,
+)
+from app.modules.suppliers_purchase_orders.service import SupplierPOService
 
-router = APIRouter(tags=["Suppliers & Purchase Orders"])
-owner_or_admin = require_roles("SUPER_ADMIN", "SHOP_OWNER")
-
-
-def _store(user: dict[str, Any]) -> str:
-    store_id = str(user.get("storeId") or "")
-    if not store_id:
-        from app.core.errors import ApiError
-
-        raise ApiError(400, "SHOP_REQUIRED", "Choose a shop before continuing")
-    return store_id
-
-
-class SupplierIn(BaseModel):
-    name: str = Field(min_length=2, max_length=160)
-    contactName: str | None = Field(default=None, max_length=120)
-    phone: str | None = Field(default=None, max_length=20)
-    email: str | None = Field(default=None, max_length=160)
-    gstin: str | None = Field(default=None, max_length=32)
-    address: dict[str, Any] | None = None
+router = APIRouter(prefix="/stores/{store_id}", tags=["Suppliers & Purchase Orders (Module 4)"])
 
 
-class SupplierPatch(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=160)
-    contactName: str | None = None
-    phone: str | None = None
-    email: str | None = None
-    gstin: str | None = None
-    address: dict[str, Any] | None = None
-    status: str | None = None
+def get_service(request: Request) -> SupplierPOService:
+    db = getattr(request.app.state, "db", None)
+    return SupplierPOService(db=db)
 
 
-class PurchaseOrderItemIn(BaseModel):
-    medicineName: str = Field(min_length=2, max_length=160)
-    barcode: str | None = None
-    batchNumber: str | None = None
-    quantity: int = Field(ge=1)
-    unitCost: float = Field(ge=0)
-    expiryDate: str | None = None
-
-
-class PurchaseOrderIn(BaseModel):
-    supplierId: str | None = None
-    poNumber: str | None = None
-    expectedDate: str | None = None
-    notes: str | None = Field(default=None, max_length=500)
-    items: list[PurchaseOrderItemIn] = Field(min_length=1)
-
-
-class PurchaseOrderPatch(BaseModel):
-    status: str | None = Field(default=None, max_length=24)
-    expectedDate: str | None = Field(default=None, max_length=32)
-    notes: str | None = Field(default=None, max_length=500)
-
-
-@router.get("/suppliers")
-async def list_suppliers(
-    user: dict[str, Any] = Depends(owner_or_admin),
-    db: Any = Depends(get_db),
-) -> Any:
-    return serialize({"items": await service.list_suppliers(db, _store(user))})
-
-
-@router.post("/suppliers", status_code=201)
+# -----------------------------------------------------------------------------
+# SUPPLIERS
+# -----------------------------------------------------------------------------
+@router.post("/suppliers", response_model=SupplierOut, status_code=status.HTTP_201_CREATED)
 async def create_supplier(
-    payload: SupplierIn,
-    user: dict[str, Any] = Depends(owner_or_admin),
-    db: Any = Depends(get_db),
-) -> Any:
-    supplier = await service.create_supplier(db, _store(user), payload.model_dump())
-    return serialize({"supplier": supplier})
+    store_id: str,
+    payload: SupplierCreate,
+    request: Request,
+) -> SupplierOut:
+    """Create a new medicine distributor/supplier for the store."""
+    service = get_service(request)
+    return await service.create_supplier(store_id, payload)
 
 
-@router.get("/suppliers/{supplier_id}")
+@router.get("/suppliers", response_model=list[SupplierOut])
+async def list_suppliers(
+    store_id: str,
+    request: Request,
+    active_only: bool = Query(False, description="Filter for active suppliers only"),
+) -> list[SupplierOut]:
+    """List all registered suppliers for the store."""
+    service = get_service(request)
+    return await service.list_suppliers(store_id, active_only=active_only)
+
+
+@router.get("/suppliers/{supplier_id}", response_model=SupplierOut)
 async def get_supplier(
+    store_id: str,
     supplier_id: str,
-    user: dict[str, Any] = Depends(owner_or_admin),
-    db: Any = Depends(get_db),
-) -> Any:
-    return serialize({"supplier": await service.find_supplier(db, _store(user), supplier_id)})
+    request: Request,
+) -> SupplierOut:
+    """Get single supplier by ID."""
+    service = get_service(request)
+    return await service.get_supplier(store_id, supplier_id)
 
 
-@router.patch("/suppliers/{supplier_id}")
+@router.patch("/suppliers/{supplier_id}", response_model=SupplierOut)
 async def update_supplier(
+    store_id: str,
     supplier_id: str,
-    payload: SupplierPatch,
-    user: dict[str, Any] = Depends(owner_or_admin),
-    db: Any = Depends(get_db),
-) -> Any:
-    supplier = await service.update_supplier(
-        db, _store(user), supplier_id, payload.model_dump(exclude_unset=True)
+    payload: SupplierUpdate,
+    request: Request,
+) -> SupplierOut:
+    """Update supplier contact, payment terms, or active status."""
+    service = get_service(request)
+    return await service.update_supplier(store_id, supplier_id, payload)
+
+
+# -----------------------------------------------------------------------------
+# PURCHASE ORDERS
+# -----------------------------------------------------------------------------
+@router.post("/purchase-orders", response_model=PurchaseOrderOut, status_code=status.HTTP_201_CREATED)
+async def create_purchase_order(
+    store_id: str,
+    payload: PurchaseOrderCreate,
+    request: Request,
+) -> PurchaseOrderOut:
+    """Create a purchase order in DRAFT status."""
+    service = get_service(request)
+    return await service.create_purchase_order(store_id, payload)
+
+
+@router.get("/purchase-orders", response_model=list[PurchaseOrderOut])
+async def list_purchase_orders(
+    store_id: str,
+    request: Request,
+    status_filter: Optional[str] = Query(None, alias="status", description="Filter by status (Draft, Sent, etc.)"),
+) -> list[PurchaseOrderOut]:
+    """List purchase orders for the store."""
+    service = get_service(request)
+    return await service.list_purchase_orders(store_id, status=status_filter)
+
+
+@router.get("/purchase-orders/{po_id}", response_model=PurchaseOrderOut)
+async def get_purchase_order(
+    store_id: str,
+    po_id: str,
+    request: Request,
+) -> PurchaseOrderOut:
+    """Get purchase order details including item progress."""
+    service = get_service(request)
+    return await service.get_purchase_order(store_id, po_id)
+
+
+@router.post("/purchase-orders/{po_id}/send", response_model=PurchaseOrderOut)
+async def send_purchase_order(
+    store_id: str,
+    po_id: str,
+    request: Request,
+) -> PurchaseOrderOut:
+    """Transition DRAFT purchase order to SENT state (awaiting delivery). Does NOT alter stock."""
+    service = get_service(request)
+    return await service.send_purchase_order(store_id, po_id)
+
+
+@router.post("/purchase-orders/{po_id}/cancel", response_model=PurchaseOrderOut)
+async def cancel_purchase_order(
+    store_id: str,
+    po_id: str,
+    request: Request,
+) -> PurchaseOrderOut:
+    """Cancel purchase order before any goods receipts have been posted."""
+    service = get_service(request)
+    return await service.cancel_purchase_order(store_id, po_id)
+
+
+# -----------------------------------------------------------------------------
+# GOODS RECEIPT & STOCK INWARD
+# -----------------------------------------------------------------------------
+@router.post(
+    "/purchase-orders/{po_id}/receipts",
+    response_model=GoodsReceiptOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def record_goods_receipt(
+    store_id: str,
+    po_id: str,
+    payload: GoodsReceiptCreate,
+    request: Request,
+    response: Response,
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+) -> GoodsReceiptOut:
+    """Physically verify and post goods receipt.
+    
+    INVARIANTS:
+    - Requires physical count and explicit pharmacist confirmation (verified_by).
+    - Idempotency-Key ensures network retries cannot double-post inventory.
+    - Increments stock in append-only stock ledger for accepted quantities.
+    - Transitions PO status to PARTIALLY_RECEIVED or RECEIVED.
+    """
+    service = get_service(request)
+    result, is_created = await service.record_goods_receipt(
+        store_id=store_id,
+        po_id=po_id,
+        payload=payload,
+        idempotency_key=idempotency_key,
     )
-    return serialize({"supplier": supplier})
+    if not is_created:
+        response.status_code = status.HTTP_200_OK
+    return result
 
 
-@router.delete("/suppliers/{supplier_id}")
-async def delete_supplier(
-    supplier_id: str,
-    user: dict[str, Any] = Depends(owner_or_admin),
-    db: Any = Depends(get_db),
-) -> dict[str, str]:
-    await service.delete_supplier(db, _store(user), supplier_id, str(user.get("sub") or ""))
-    return {"message": "Supplier archived"}
+@router.get("/purchase-orders/{po_id}/receipts", response_model=list[GoodsReceiptOut])
+async def list_po_receipts(
+    store_id: str,
+    po_id: str,
+    request: Request,
+) -> list[GoodsReceiptOut]:
+    """List historical goods receipts recorded against a purchase order."""
+    service = get_service(request)
+    return await service.list_goods_receipts(store_id, po_id=po_id)
 
 
-@router.get("/purchase-orders")
-async def list_orders(
-    user: dict[str, Any] = Depends(owner_or_admin),
-    db: Any = Depends(get_db),
-) -> Any:
-    return serialize({"items": await service.list_orders(db, _store(user))})
-
-
-@router.post("/purchase-orders", status_code=201)
-async def create_order(
-    payload: PurchaseOrderIn,
-    user: dict[str, Any] = Depends(owner_or_admin),
-    db: Any = Depends(get_db),
-) -> Any:
-    order = await service.create_order(
-        db, _store(user), str(user["sub"]), payload.model_dump()
-    )
-    return serialize({"purchaseOrder": order})
-
-
-@router.get("/purchase-orders/{order_id}")
-async def get_order(
-    order_id: str,
-    user: dict[str, Any] = Depends(owner_or_admin),
-    db: Any = Depends(get_db),
-) -> Any:
-    return serialize({"purchaseOrder": await service.find_order(db, _store(user), order_id)})
-
-
-@router.post("/purchase-orders/{order_id}/receive")
-async def receive_order(
-    order_id: str,
-    user: dict[str, Any] = Depends(owner_or_admin),
-    db: Any = Depends(get_db),
-) -> Any:
-    return serialize(
-        await service.receive_order(db, _store(user), str(user["sub"]), order_id)
-    )
-
-
-@router.patch("/purchase-orders/{order_id}")
-async def update_order(
-    order_id: str,
-    payload: PurchaseOrderPatch,
-    user: dict[str, Any] = Depends(owner_or_admin),
-    db: Any = Depends(get_db),
-) -> Any:
-    order = await service.update_order(
-        db,
-        _store(user),
-        str(user["sub"]),
-        order_id,
-        payload.model_dump(exclude_unset=True),
-    )
-    return serialize({"purchaseOrder": order})
-
-
-@router.delete("/purchase-orders/{order_id}")
-async def delete_order(
-    order_id: str,
-    user: dict[str, Any] = Depends(owner_or_admin),
-    db: Any = Depends(get_db),
-) -> dict[str, str]:
-    await service.delete_order(db, _store(user), str(user["sub"]), order_id)
-    return {"message": "Purchase order removed"}
+@router.get("/goods-receipts", response_model=list[GoodsReceiptOut])
+async def list_all_goods_receipts(
+    store_id: str,
+    request: Request,
+) -> list[GoodsReceiptOut]:
+    """List all historical goods receipts for the store."""
+    service = get_service(request)
+    return await service.list_goods_receipts(store_id)

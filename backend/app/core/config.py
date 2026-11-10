@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     app_env: str = "development"
     api_prefix: str = "/api"
     api_v1_prefix: str = "/api/v1"
+    postgres_dsn: str = ""
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_timeout_seconds: float = 60.0
 
     database_backend: str = "postgresql"
     DATABASE_URL: str = ""
@@ -51,7 +55,7 @@ class Settings(BaseSettings):
 
     @property
     def effective_database_url(self) -> str:
-        return self.database_url or self.DATABASE_URL or self.postgres_url
+        return self.database_url or self.DATABASE_URL or self.postgres_url or self.postgres_dsn
 
     @property
     def asyncpg_url(self) -> str:

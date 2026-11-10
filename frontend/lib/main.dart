@@ -19,6 +19,7 @@ import 'modules/customers_refills_prescriptions/module.dart';
 import 'modules/inventory_batches_stock_ledger/screens/inventory_dashboard_screen.dart';
 import 'modules/inventory_batches_stock_ledger/services/inventory_service.dart';
 import 'modules/offline_sync_reliability/module.dart';
+import 'modules/outward_sales_report_scanning/module.dart';
 import 'modules/suppliers_purchase_orders/module.dart';
 import 'modules/udhaar_credit_payments/module.dart';
 import 'modules/whatsapp_notifications/module.dart';
@@ -43,7 +44,11 @@ import 'screens/shop_list_screen.dart';
 import 'screens/shop_screen.dart';
 import 'screens/welcome_screen.dart';
 
+import 'core/localization/language_controller.dart';
+import 'features/shell/screens/main_shell_screen.dart';
+
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const PharmacyApp());
 }
 
@@ -64,12 +69,14 @@ class PharmacyApp extends StatefulWidget {
 }
 
 class _PharmacyAppState extends State<PharmacyApp> {
+  final LanguageController _langController = LanguageController();
   late group3_api.ApiClient _api;
   late String _language;
 
   @override
   void initState() {
     super.initState();
+    _langController.addListener(_onLocaleChange);
     _language = widget.initialLanguage;
     _api =
         widget.apiClient ??
@@ -82,6 +89,16 @@ class _PharmacyAppState extends State<PharmacyApp> {
             'X-Store-Name': AppConfig.storeName,
           },
         );
+  }
+
+  @override
+  void dispose() {
+    _langController.removeListener(_onLocaleChange);
+    super.dispose();
+  }
+
+  void _onLocaleChange() {
+    setState(() {});
   }
 
   @override
@@ -105,6 +122,7 @@ class _PharmacyAppState extends State<PharmacyApp> {
         child: MaterialApp(
           title: 'Pharmacy Store',
           debugShowCheckedModeBanner: false,
+          locale: _langController.locale,
           theme: ThemeData(
             useMaterial3: true,
             colorScheme: ColorScheme.fromSeed(
@@ -165,6 +183,8 @@ class _PharmacyAppState extends State<PharmacyApp> {
             ),
             '/new-bill': (_) => const NewBillScreen(),
             '/sales-report': (_) => const SalesReportScreen(),
+            '/outward-sales': (_) => const OutwardSalesReportScanningScreen(),
+            '/m7-shell': (_) => MainShellScreen(onLogout: () {}),
             '/create-shop': (_) => const CreateShopScreen(),
             '/email-history': (_) => const EmailHistoryScreen(),
             '/admin-issues': (_) => const AdminIssuesScreen(),

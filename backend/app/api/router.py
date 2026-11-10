@@ -1,9 +1,13 @@
+"""Central API router for backend modules in the modular monolith."""
+
 from fastapi import APIRouter
 
 from app.modules.admin.router import router as admin_router
+from app.modules.ai_document_scanning.router import router as ai_document_scanning_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.bills.router import router as bills_router
+from app.modules.catalogue_search_units.router import router as catalogue_router
 from app.modules.customers.router import router as customers_router
 from app.modules.customers_refills_prescriptions.router import (
     router as customers_refills_prescriptions_router,
@@ -22,10 +26,13 @@ from app.modules.offline_sync_reliability.router import (
     router as offline_sync_reliability_router,
 )
 from app.modules.onboarding.router import router as onboarding_router
+from app.modules.outward_sales_report_scanning.router import router as sales_scanning_router
 from app.modules.plans.router import router as plans_router
 from app.modules.prescriptions.router import router as prescriptions_router
+from app.modules.purchase_invoice_scanning.router import router as invoice_scanning_router
 from app.modules.reports.router import router as reports_router
 from app.modules.shops.router import router as shops_router
+from app.modules.suppliers.router import router as suppliers_router
 from app.modules.suppliers_purchase_orders.router import (
     router as suppliers_purchase_orders_router,
 )
@@ -45,7 +52,12 @@ api_router = APIRouter()
 api_router.include_router(auth_router)
 api_router.include_router(users_router)
 api_router.include_router(shops_router)
-api_router.include_router(suppliers_purchase_orders_router)
+api_router.include_router(suppliers_router)
+api_router.include_router(suppliers_purchase_orders_router, tags=["Suppliers & Purchase Orders (Module 4)"])
+api_router.include_router(catalogue_router, tags=["Medicine Catalogue (Module 3)"])
+api_router.include_router(invoice_scanning_router, tags=["Purchase Invoices & Inward (Stock In)"])
+api_router.include_router(sales_scanning_router, tags=["Outward Sales Report Scanning (Module 8)"])
+api_router.include_router(ai_document_scanning_router)
 api_router.include_router(sync_router)
 api_router.include_router(offline_sync_reliability_router)
 api_router.include_router(admin_router)
@@ -69,3 +81,5 @@ api_router.include_router(bills_router)
 api_router.include_router(reports_router)
 api_router.include_router(prescriptions_router)
 api_router.include_router(email_router)
+
+__all__ = ["api_router"]

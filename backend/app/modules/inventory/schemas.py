@@ -2,6 +2,8 @@ from datetime import datetime, timezone
 
 from pydantic import BaseModel, Field
 
+from app.modules.inventory_batches_stock_ledger.schemas import *
+
 
 class CreateInventoryItemIn(BaseModel):
     medicineName: str = Field(min_length=2, max_length=160)

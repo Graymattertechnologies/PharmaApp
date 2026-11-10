@@ -1,17 +1,21 @@
+import asyncio
 from contextlib import asynccontextmanager
 import logging
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.database import close_database_engine, get_async_engine, ping_database
-from app.core.errors import install_error_handlers
+from app.core.errors import AppError, install_error_handlers
 from app.db.postgres import (
+    PostgresDatabase,
     close_postgres_pool,
     create_engine_and_sessionmaker,
+    create_postgres_database,
     create_postgres_pool,
     database_name,
 )
@@ -39,6 +43,7 @@ allow_headers = [
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.postgres: PostgresDatabase | None = None
     app.state.pg_pool = None
     app.state.db_engine = None
     app.state.mongo_client = None
@@ -51,6 +56,14 @@ async def lifespan(app: FastAPI):
     app.state.store_access_provider = None
     app.state.inventory_service = None
     app.state.notification_service = None
+
+    if settings.postgres_dsn.strip():
+        try:
+            app.state.postgres = await create_postgres_database(settings.postgres_dsn)
+            app.state.db = app.state.postgres
+        except Exception as e:
+            logger.warning("Could not connect to PostgreSQL document store: %s. Running in durable fallback mode.", e)
+            app.state.postgres = None
 
     if settings.effective_database_url.strip():
         try:
@@ -75,6 +88,9 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        if getattr(app.state, "postgres", None) is not None:
+            await app.state.postgres.close()
+            app.state.postgres = None
         if getattr(app.state, "mongo_client", None) is not None:
             await app.state.mongo_client.close()
         if getattr(app.state, "sql_engine", None) is not None:
@@ -96,9 +112,42 @@ app.add_middleware(
 )
 
 
+@app.exception_handler(AppError)
+async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
+    return JSONResponse(status_code=exc.status_code, content=exc.to_dict())
+
+
 @app.get("/health", tags=["System"])
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get(settings.api_v1_prefix, tags=["System"])
+async def api_root() -> dict[str, str]:
+    """Human-friendly landing response for the versioned API prefix."""
+    return {
+        "name": settings.app_name,
+        "version": "v1",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/health",
+        "readiness": "/ready",
+    }
+
+
+@app.post("/api/v1/admin/clear-database", tags=["System"])
+async def clear_database() -> dict[str, str]:
+    if getattr(app.state, "postgres", None) is not None:
+        await app.state.postgres.pool.execute("TRUNCATE TABLE app_documents")
+    from app.modules.inventory.service import fallback_inventory_store
+    from app.modules.catalogue_search_units.service import fallback_catalogue_store
+    from app.modules.outward_sales_report_scanning.service import fallback_sales_report_store
+    from app.modules.suppliers_purchase_orders.service import fallback_store
+    fallback_inventory_store.clear()
+    fallback_catalogue_store.clear()
+    fallback_sales_report_store.clear()
+    fallback_store.clear()
+    return {"status": "ok", "message": "All database documents and fallback stores cleared"}
 
 
 @app.get("/ready", tags=["System"])
@@ -106,8 +155,9 @@ async def ready() -> dict[str, Any]:
     pool = getattr(app.state, "pg_pool", None)
     engine = getattr(app.state, "db_engine", None)
     sql_engine = getattr(app.state, "sql_engine", None)
+    postgres_db = getattr(app.state, "postgres", None)
 
-    if pool is None and engine is None and sql_engine is None:
+    if pool is None and engine is None and sql_engine is None and postgres_db is None:
         code = (
             "DATABASE_NOT_CONFIGURED"
             if not settings.effective_database_url.strip()
@@ -120,6 +170,13 @@ async def ready() -> dict[str, Any]:
                 "message": "PostgreSQL is not connected. Configure DATABASE_URL and start PostgreSQL.",
             },
         )
+
+    if postgres_db is not None:
+        try:
+            await postgres_db.ping()
+            return {"status": "ready", "database": "PostgreSQL"}
+        except Exception:
+            logger.exception("PostgreSQL document store readiness check failed")
 
     if pool is not None:
         try:
