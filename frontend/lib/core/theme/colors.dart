@@ -23,6 +23,7 @@ abstract class AppColors {
   static const Color onMatcha = Color(0xFF2B2118);
 
   // STATUS TOKENS (Muted, non-neon, WCAG verified)
+  static const Color crimson = Color(0xFFA33B2F);
   static const Color successBg = Color(0xFFDDE9D3);
   static const Color successFg = Color(0xFF2F5E3A);
 

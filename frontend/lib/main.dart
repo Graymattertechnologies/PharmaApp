@@ -48,9 +48,11 @@ import 'screens/welcome_screen.dart';
 import 'core/localization/language_controller.dart';
 import 'features/shell/screens/main_shell_screen.dart';
 import 'modules/catalogue_search_units/module.dart';
+import 'modules/suppliers_purchase_orders/providers/supplier_po_provider.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  SupplierPOProvider().initialize();
   runApp(const PharmacyApp());
 }
 

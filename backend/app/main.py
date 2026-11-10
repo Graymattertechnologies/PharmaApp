@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.router import api_router
+from app.common.error_handlers import register_error_handlers
 from app.core.config import get_settings
 from app.core.database import close_database_engine, get_async_engine, ping_database
 from app.core.errors import AppError, install_error_handlers
@@ -112,6 +113,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+register_error_handlers(app)
 install_error_handlers(app)
 app.add_exception_handler(Group3ApiError, group3_api_error_handler)
 app.add_middleware(

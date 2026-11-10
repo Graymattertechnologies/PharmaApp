@@ -23,6 +23,8 @@ class AppStrings {
   String get navTransactions => isTe ? 'లావాదేవీలు' : 'Transactions';
   String get navScan => isTe ? 'కెమెరా' : 'Camera';
   String get navMore => isTe ? 'మరిన్ని' : 'More';
+  String get settingsAndPreferences => isTe ? 'సెట్టింగ్‌లు & ప్రాధాన్యతలు' : 'Settings & Preferences';
+  String get language => isTe ? 'భాష' : 'Language';
 
   // SCAN WORKFLOW
   String get whatWouldYouLikeToScan => isTe

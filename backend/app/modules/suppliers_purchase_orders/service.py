@@ -1,19 +1,33 @@
-"""Business logic and persistence service for Module 4: Suppliers, Purchase Orders & Goods Receipt."""
+"""Business logic service for Module 4: Suppliers, Purchase Orders & Goods Receipt.
+
+Adheres to:
+- Router -> Service -> Repository -> Database modular-monolith pattern.
+- Complete PO lifecycle (Create, Read, Update, Line-Item Management, Status Transitions, Goods Receipt).
+- Real inventory integration via inventory_batches_stock_ledger.
+- Strict validation for suppliers, medicines, quantities, rates, expiry dates.
+- Full audit history and logical deletion.
+"""
 
 from datetime import date, datetime, timezone
 import uuid
-from typing import Any, Optional
-from fastapi import HTTPException
+from typing import Any, Dict, List, Optional, Tuple
+from fastapi import HTTPException, status
 
-from app.modules.inventory.schemas import InwardItemInput, InwardStockRequest
-from app.modules.inventory.service import InventoryService, is_date_expired
+from app.common.exceptions import DatabaseNotConfiguredException
+from app.modules.inventory_batches_stock_ledger.schemas import InwardItemInput, InwardStockRequest
+from app.modules.inventory_batches_stock_ledger.service import InventoryService, is_date_expired
+from app.modules.suppliers_purchase_orders.models import AuditFields, now_utc
+from app.modules.suppliers_purchase_orders.repository import SupplierPORepository
 from app.modules.suppliers_purchase_orders.schemas import (
     GoodsReceiptCreate,
     GoodsReceiptOut,
     POLineItem,
+    POLineItemInput,
+    POLineItemUpdate,
     PurchaseOrderCreate,
     PurchaseOrderOut,
     PurchaseOrderStatus,
+    PurchaseOrderStatusUpdate,
     PurchaseOrderUpdate,
     ReceiptLineItemInput,
     StockTransactionRecord,
@@ -25,6 +39,7 @@ from app.modules.suppliers_purchase_orders.schemas import (
 
 class InMemoryStore:
     """In-memory datastore for unit tests or environments where PostgreSQL is unconfigured."""
+
     def __init__(self):
         self.suppliers: dict[str, dict[str, Any]] = {}
         self.purchase_orders: dict[str, dict[str, Any]] = {}
@@ -54,643 +69,788 @@ class InMemoryStore:
 fallback_store = InMemoryStore()
 
 
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 class SupplierPOService:
     def __init__(self, db: Any = None):
+        if db is None:
+            raise DatabaseNotConfiguredException()
         self.db = db
+        self.repo = SupplierPORepository(db=db)
+        self.inventory_service = InventoryService(db=db)
 
     # -------------------------------------------------------------------------
     # SUPPLIERS
     # -------------------------------------------------------------------------
-    async def _ensure_seed_suppliers(self, store_id: str) -> None:
-        if store_id != "main_store":
-            return
-        if self.db is not None:
-            cursor = self.db.suppliers.find({"store_id": store_id})
-            existing = await cursor.to_list(1)
-            if not existing:
-                samples = [
-                    {
-                        "id": "sup-1",
-                        "store_id": store_id,
-                        "code": "SUP-000001",
-                        "name": "Sri Venkateswara Pharma Distributors",
-                        "contact_person": "K. Ramesh",
-                        "phone": "9848012345",
-                        "email": "ramesh@venkateswarapharma.in",
-                        "address": "Shop 14, Main Road, Governorpet, Vijayawada, AP",
-                        "city": "Vijayawada",
-                        "gst_number": "37AAAAA0000A1Z5",
-                        "payment_terms": "Net 30",
-                        "notes": None,
-                        "active": True,
-                        "created_at": _now(),
-                        "updated_at": _now(),
-                    },
-                    {
-                        "id": "sup-2",
-                        "store_id": store_id,
-                        "code": "SUP-000002",
-                        "name": "Apollo Med Wholesale Agency",
-                        "contact_person": "V. Suresh Kumar",
-                        "phone": "9440167890",
-                        "email": "orders@apollomedwholesale.com",
-                        "address": "Plot 42, IDA Mallapur, Hyderabad, TS",
-                        "city": "Hyderabad",
-                        "gst_number": "36BBBBB1111B2Z4",
-                        "payment_terms": "Net 15",
-                        "notes": None,
-                        "active": True,
-                        "created_at": _now(),
-                        "updated_at": _now(),
-                    },
-                    {
-                        "id": "sup-3",
-                        "store_id": store_id,
-                        "code": "SUP-000003",
-                        "name": "Balaji Drug Agencies",
-                        "contact_person": "M. Srinivas",
-                        "phone": "9885054321",
-                        "email": "balajidrugs@gmail.com",
-                        "address": "Brodipet 4th Lane, Guntur, AP",
-                        "city": "Guntur",
-                        "gst_number": "37CCCCC2222C3Z3",
-                        "payment_terms": "Net 21",
-                        "notes": None,
-                        "active": True,
-                        "created_at": _now(),
-                        "updated_at": _now(),
-                    },
-                    {
-                        "id": "sup-4",
-                        "store_id": store_id,
-                        "code": "SUP-000004",
-                        "name": "Reddy & Sons Pharmaceuticals",
-                        "contact_person": "P. Venkat Reddy",
-                        "phone": "9700098765",
-                        "email": "reddysons@pharma.biz",
-                        "address": "Daba Gardens, Visakhapatnam, AP",
-                        "city": "Visakhapatnam",
-                        "gst_number": "37DDDDD3333D4Z2",
-                        "payment_terms": "Immediate",
-                        "notes": None,
-                        "active": False,
-                        "created_at": _now(),
-                        "updated_at": _now(),
-                    },
-                ]
-                for s in samples:
-                    await self.db.suppliers.insert_one(s)
-        else:
-            if not fallback_store.suppliers:
-                fallback_store.suppliers = {
-                    "sup-1": {
-                        "id": "sup-1",
-                        "store_id": store_id,
-                        "code": "SUP-000001",
-                        "name": "Sri Venkateswara Pharma Distributors",
-                        "contact_person": "K. Ramesh",
-                        "phone": "9848012345",
-                        "email": "ramesh@venkateswarapharma.in",
-                        "address": "Shop 14, Main Road, Governorpet, Vijayawada, AP",
-                        "city": "Vijayawada",
-                        "gst_number": "37AAAAA0000A1Z5",
-                        "payment_terms": "Net 30",
-                        "notes": None,
-                        "active": True,
-                        "created_at": _now(),
-                        "updated_at": _now(),
-                    },
-                    "sup-2": {
-                        "id": "sup-2",
-                        "store_id": store_id,
-                        "code": "SUP-000002",
-                        "name": "Apollo Med Wholesale Agency",
-                        "contact_person": "V. Suresh Kumar",
-                        "phone": "9440167890",
-                        "email": "orders@apollomedwholesale.com",
-                        "address": "Plot 42, IDA Mallapur, Hyderabad, TS",
-                        "city": "Hyderabad",
-                        "gst_number": "36BBBBB1111B2Z4",
-                        "payment_terms": "Net 15",
-                        "notes": None,
-                        "active": True,
-                        "created_at": _now(),
-                        "updated_at": _now(),
-                    },
-                    "sup-3": {
-                        "id": "sup-3",
-                        "store_id": store_id,
-                        "code": "SUP-000003",
-                        "name": "Balaji Drug Agencies",
-                        "contact_person": "M. Srinivas",
-                        "phone": "9885054321",
-                        "email": "balajidrugs@gmail.com",
-                        "address": "Brodipet 4th Lane, Guntur, AP",
-                        "city": "Guntur",
-                        "gst_number": "37CCCCC2222C3Z3",
-                        "payment_terms": "Net 21",
-                        "notes": None,
-                        "active": True,
-                        "created_at": _now(),
-                        "updated_at": _now(),
-                    },
-                    "sup-4": {
-                        "id": "sup-4",
-                        "store_id": store_id,
-                        "code": "SUP-000004",
-                        "name": "Reddy & Sons Pharmaceuticals",
-                        "contact_person": "P. Venkat Reddy",
-                        "phone": "9700098765",
-                        "email": "reddysons@pharma.biz",
-                        "address": "Daba Gardens, Visakhapatnam, AP",
-                        "city": "Visakhapatnam",
-                        "gst_number": "37DDDDD3333D4Z2",
-                        "payment_terms": "Immediate",
-                        "notes": None,
-                        "active": False,
-                        "created_at": _now(),
-                        "updated_at": _now(),
-                    },
-                }
-
-    async def get_next_supplier_code(self, store_id: str) -> str:
-        if self.db is not None:
-            cursor = self.db.suppliers.find({"store_id": store_id})
-            docs = await cursor.to_list(1000)
-            max_num = 0
-            for d in docs:
-                code_str = str(d.get("code") or "")
-                if code_str.startswith("SUP-"):
-                    try:
-                        num = int(code_str.replace("SUP-", ""))
-                        if num > max_num:
-                            max_num = num
-                    except ValueError:
-                        pass
-            next_num = max(max_num + 1, 1)
-            return f"SUP-{next_num:06d}"
-        else:
-            fallback_store.counters["supplier_code"] += 1
-            return f"SUP-{fallback_store.counters['supplier_code']:06d}"
-
     async def create_supplier(self, store_id: str, payload: SupplierCreate) -> SupplierOut:
-        await self._ensure_seed_suppliers(store_id)
-        code = payload.code
-        if not code or not code.strip():
-            code = await self.get_next_supplier_code(store_id)
-
-        clean_name = payload.name.strip()
-        clean_phone = payload.phone.strip()
-        supplier_id = str(uuid.uuid4())
-        now = _now()
-        data = {
-            "id": supplier_id,
-            "store_id": store_id,
-            "code": code,
-            "name": clean_name,
-            "contact_person": (payload.contact_person or "").strip() or clean_name,
-            "phone": clean_phone,
-            "email": payload.email.strip() if payload.email else None,
-            "address": payload.address.strip() if payload.address else None,
-            "city": payload.city.strip() if payload.city else None,
-            "gst_number": payload.gst_number.strip().upper() if payload.gst_number else None,
-            "payment_terms": payload.payment_terms.strip() if payload.payment_terms else "Net 30",
-            "notes": payload.notes.strip() if payload.notes else None,
-            "active": True,
-            "created_at": now,
-            "updated_at": now,
-        }
-
-        if self.db is not None:
-            # Check duplicate code in same store
-            existing_code = await self.db.suppliers.find_one({"store_id": store_id, "code": code})
-            if existing_code:
-                raise HTTPException(status_code=409, detail={"code": "DUPLICATE_SUPPLIER_CODE", "message": f"Supplier with code '{code}' already exists."})
-            # Check duplicate phone in same store
-            existing_phone = await self.db.suppliers.find_one({"store_id": store_id, "phone": clean_phone})
-            if existing_phone:
-                raise HTTPException(status_code=409, detail={"code": "DUPLICATE_SUPPLIER_PHONE", "message": f"Supplier with phone '{clean_phone}' already exists ({existing_phone.get('name')})."})
-            # Check duplicate name in same store
-            existing_name = await self.db.suppliers.find_one({"store_id": store_id, "name": clean_name})
-            if existing_name:
-                raise HTTPException(status_code=409, detail={"code": "DUPLICATE_SUPPLIER_NAME", "message": f"Supplier '{clean_name}' already exists."})
-            await self.db.suppliers.insert_one(data)
+        # Check code uniqueness if provided
+        if payload.code:
+            existing = await self.repo.get_supplier_by_code(store_id, payload.code)
+            if existing:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={"code": "DUPLICATE_SUPPLIER_CODE", "message": f"Supplier code {payload.code} already exists"},
+                )
+            code = payload.code
         else:
-            for s in fallback_store.suppliers.values():
-                if s["store_id"] == store_id:
-                    if s["code"] == code:
-                        raise HTTPException(status_code=409, detail={"code": "DUPLICATE_SUPPLIER_CODE", "message": f"Supplier with code '{code}' already exists."})
-                    if s["phone"] == clean_phone:
-                        raise HTTPException(status_code=409, detail={"code": "DUPLICATE_SUPPLIER_PHONE", "message": f"Supplier with phone '{clean_phone}' already exists ({s.get('name')})."})
-                    if s["name"].lower() == clean_name.lower():
-                        raise HTTPException(status_code=409, detail={"code": "DUPLICATE_SUPPLIER_NAME", "message": f"Supplier '{clean_name}' already exists."})
-            fallback_store.suppliers[supplier_id] = data
+            code = await self.repo.get_next_sequence(store_id, "supplier_code", "SUP-", 6)
 
-        return SupplierOut(**data)
+        now = now_utc()
+        doc = payload.model_dump()
+        doc["code"] = code
+        doc["created_date"] = now
+        doc["modified_date"] = now
+        doc["is_deleted"] = False
 
-    async def list_suppliers(self, store_id: str, active_only: bool = False) -> list[SupplierOut]:
-        await self._ensure_seed_suppliers(store_id)
-        if self.db is not None:
-            query: dict[str, Any] = {"store_id": store_id}
-            if active_only:
-                query["active"] = True
-            cursor = self.db.suppliers.find(query).sort("name", 1)
-            results = await cursor.to_list(length=500)
-            return [SupplierOut(**r) for r in results]
-        else:
-            items = [
-                SupplierOut(**s) for s in fallback_store.suppliers.values()
-                if s["store_id"] == store_id and (not active_only or s["active"])
-            ]
-            items.sort(key=lambda x: x.name)
-            return items
+        created = await self.repo.create_supplier(store_id, doc)
+        return SupplierOut(**created)
+
+    async def list_suppliers(
+        self,
+        store_id: str,
+        active_only: bool = False,
+        search: Optional[str] = None,
+        skip: int = 0,
+        limit: int = 100,
+    ) -> List[SupplierOut]:
+        docs = await self.repo.list_suppliers(store_id, active_only=active_only, search=search, skip=skip, limit=limit)
+        return [SupplierOut(**d) for d in docs]
 
     async def get_supplier(self, store_id: str, supplier_id: str) -> SupplierOut:
-        await self._ensure_seed_suppliers(store_id)
-        if self.db is not None:
-            data = await self.db.suppliers.find_one({"store_id": store_id, "id": supplier_id})
-        else:
-            data = fallback_store.suppliers.get(supplier_id)
-            if data and data.get("store_id") != store_id:
-                data = None
-
-        if not data:
-            raise HTTPException(status_code=404, detail={"code": "SUPPLIER_NOT_FOUND", "message": f"Supplier {supplier_id} not found"})
-        return SupplierOut(**data)
+        doc = await self.repo.get_supplier_by_id(store_id, supplier_id)
+        if not doc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "SUPPLIER_NOT_FOUND", "message": f"Supplier {supplier_id} not found"},
+            )
+        return SupplierOut(**doc)
 
     async def update_supplier(self, store_id: str, supplier_id: str, payload: SupplierUpdate) -> SupplierOut:
-        sup = await self.get_supplier(store_id, supplier_id)
+        existing = await self.repo.get_supplier_by_id(store_id, supplier_id)
+        if not existing:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "SUPPLIER_NOT_FOUND", "message": f"Supplier {supplier_id} not found"},
+            )
+
         updates = payload.model_dump(exclude_unset=True)
-        if not updates:
-            return sup
+        updated = await self.repo.update_supplier(store_id, supplier_id, updates)
+        if not updated:
+            raise HTTPException(status_code=500, detail="Failed to update supplier")
+        return SupplierOut(**updated)
 
-        updates["updated_at"] = _now()
+    async def delete_supplier(self, store_id: str, supplier_id: str, modified_by: str = "pharmacist") -> bool:
+        existing = await self.repo.get_supplier_by_id(store_id, supplier_id)
+        if not existing:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "SUPPLIER_NOT_FOUND", "message": f"Supplier {supplier_id} not found"},
+            )
 
-        if self.db is not None:
-            await self.db.suppliers.update_one({"store_id": store_id, "id": supplier_id}, {"$set": updates})
-            updated = await self.db.suppliers.find_one({"store_id": store_id, "id": supplier_id})
-            return SupplierOut(**updated)
-        else:
-            fallback_store.suppliers[supplier_id].update(updates)
-            return SupplierOut(**fallback_store.suppliers[supplier_id])
+        # Check for active purchase order dependencies (Draft, Sent, Partially Received)
+        active_orders = await self.repo.count_purchase_orders_for_supplier(
+            store_id=store_id,
+            supplier_id=supplier_id,
+            active_only=True,
+        )
+        if active_orders > 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "code": "SUPPLIER_HAS_ACTIVE_ORDERS",
+                    "message": f"Cannot delete supplier '{existing.get('name', supplier_id)}'. There are {active_orders} active purchase order(s) associated with this distributor. Please cancel or fulfill pending orders before deleting.",
+                },
+            )
+
+        success = await self.repo.delete_supplier(store_id, supplier_id, modified_by=modified_by)
+        if not success:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail={"code": "DELETE_FAILED", "message": f"Failed to delete supplier {supplier_id}"},
+            )
+        return True
 
     # -------------------------------------------------------------------------
     # PURCHASE ORDERS
     # -------------------------------------------------------------------------
-    async def get_next_po_number(self, store_id: str) -> str:
-        year = datetime.now().year
-        if self.db is not None:
-            res = await self.db.counters.find_one_and_update(
-                {"_id": f"po_number_{store_id}_{year}"},
-                {"$inc": {"seq": 1}},
-                upsert=True,
-                return_document=True,
-            )
-            seq = res["seq"] if res else 1
-            return f"PO-{year}-{seq:06d}"
-        else:
-            fallback_store.counters["po_number"] += 1
-            return f"PO-{year}-{fallback_store.counters['po_number']:06d}"
-
     async def create_purchase_order(self, store_id: str, payload: PurchaseOrderCreate) -> PurchaseOrderOut:
-        supplier = await self.get_supplier(store_id, payload.supplier_id)
-        if not supplier.active:
-            raise HTTPException(status_code=400, detail={"code": "SUPPLIER_INACTIVE", "message": "Cannot create purchase order for inactive supplier"})
+        # 1. Validate Supplier
+        supplier = await self.repo.get_supplier_by_id(store_id, payload.supplier_id)
+        if not supplier:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "INVALID_SUPPLIER", "message": f"Supplier '{payload.supplier_id}' does not exist"},
+            )
+        if not supplier.get("active", True):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "INACTIVE_SUPPLIER", "message": f"Supplier '{supplier.get('name')}' is inactive"},
+            )
 
-        po_id = str(uuid.uuid4())
-        po_number = await self.get_next_po_number(store_id)
-        now = _now()
+        # 2. Validate Items
+        if not payload.items:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "EMPTY_ITEMS", "message": "Purchase order must contain at least one line item"},
+            )
 
-        items: list[dict[str, Any]] = []
+        processed_items: List[Dict[str, Any]] = []
         total_ordered = 0
-        total_paise = 0
+        estimated_total = 0
 
-        for it in payload.items:
-            line_total = it.ordered_quantity * it.unit_rate_paise
-            total_ordered += it.ordered_quantity
-            total_paise += line_total
-            items.append({
-                "product_id": it.product_id,
-                "product_name": it.product_name,
-                "ordered_quantity": it.ordered_quantity,
-                "unit": it.unit,
-                "unit_rate_paise": it.unit_rate_paise,
-                "received_quantity": 0,
-                "line_total_paise": line_total,
-            })
+        for item in payload.items:
+            if not item.product_id or not item.product_id.strip():
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={"code": "INVALID_PRODUCT", "message": "product_id cannot be blank"},
+                )
+            if item.ordered_quantity <= 0:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={"code": "INVALID_QUANTITY", "message": f"Ordered quantity for {item.product_name} must be > 0"},
+                )
+            if item.unit_rate_paise < 0:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={"code": "INVALID_RATE", "message": f"Unit rate for {item.product_name} cannot be negative"},
+                )
 
-        data = {
-            "id": po_id,
-            "store_id": store_id,
+            line_total = item.ordered_quantity * item.unit_rate_paise
+            total_ordered += item.ordered_quantity
+            estimated_total += line_total
+
+            item_dict = item.model_dump()
+            item_dict["received_quantity"] = 0
+            item_dict["line_total_paise"] = line_total
+            processed_items.append(item_dict)
+
+        # 3. Generate PO number
+        po_number = await self.repo.get_next_sequence(store_id, "po_number", "PO-", 6)
+        now = now_utc()
+
+        po_doc = {
             "po_number": po_number,
-            "supplier_id": supplier.id,
-            "supplier_name": supplier.name,
+            "supplier_id": payload.supplier_id,
+            "supplier_name": supplier["name"],
             "status": PurchaseOrderStatus.DRAFT.value,
-            "items": items,
+            "items": processed_items,
             "total_ordered_units": total_ordered,
             "total_received_units": 0,
-            "estimated_total_paise": total_paise,
+            "estimated_total_paise": estimated_total,
             "notes": payload.notes,
             "sent_at": None,
-            "created_at": now,
-            "updated_at": now,
+            "created_by": payload.created_by or "pharmacist",
+            "created_date": now,
+            "modified_by": payload.created_by or "pharmacist",
+            "modified_date": now,
+            "is_deleted": False,
         }
 
-        if self.db is not None:
-            await self.db.purchase_orders.insert_one(data)
-        else:
-            fallback_store.purchase_orders[po_id] = data
+        created = await self.repo.create_purchase_order(store_id, po_doc)
 
-        return PurchaseOrderOut(**data)
+        # Record audit
+        await self.repo.record_po_audit(
+            store_id=store_id,
+            po_id=created["id"],
+            action="PO_CREATED",
+            previous_state=None,
+            new_state=created,
+            performed_by=payload.created_by or "pharmacist",
+            notes="Purchase order created in Draft state",
+        )
 
-    async def list_purchase_orders(self, store_id: str, status: Optional[str] = None) -> list[PurchaseOrderOut]:
-        if self.db is not None:
-            query: dict[str, Any] = {"store_id": store_id}
-            if status:
-                query["status"] = status
-            cursor = self.db.purchase_orders.find(query).sort("created_at", -1)
-            results = await cursor.to_list(length=500)
-            return [PurchaseOrderOut(**r) for r in results]
-        else:
-            orders = [
-                PurchaseOrderOut(**po) for po in fallback_store.purchase_orders.values()
-                if po["store_id"] == store_id and (not status or po["status"] == status)
-            ]
-            orders.sort(key=lambda x: x.created_at, reverse=True)
-            return orders
+        return PurchaseOrderOut(**created)
+
+    async def list_purchase_orders(
+        self,
+        store_id: str,
+        status: Optional[str] = None,
+        search: Optional[str] = None,
+        skip: int = 0,
+        limit: int = 100,
+    ) -> List[PurchaseOrderOut]:
+        docs = await self.repo.list_purchase_orders(store_id, status=status, search=search, skip=skip, limit=limit)
+        return [PurchaseOrderOut(**d) for d in docs]
 
     async def get_purchase_order(self, store_id: str, po_id: str) -> PurchaseOrderOut:
-        if self.db is not None:
-            data = await self.db.purchase_orders.find_one({"store_id": store_id, "id": po_id})
-        else:
-            data = fallback_store.purchase_orders.get(po_id)
-            if data and data.get("store_id") != store_id:
-                data = None
-
-        if not data:
-            raise HTTPException(status_code=404, detail={"code": "PO_NOT_FOUND", "message": f"Purchase order {po_id} not found"})
-        return PurchaseOrderOut(**data)
-
-    async def send_purchase_order(self, store_id: str, po_id: str) -> PurchaseOrderOut:
-        po = await self.get_purchase_order(store_id, po_id)
-        if po.status != PurchaseOrderStatus.DRAFT:
+        doc = await self.repo.get_purchase_order_by_id(store_id, po_id)
+        if not doc:
             raise HTTPException(
-                status_code=400,
-                detail={"code": "INVALID_PO_STATE", "message": f"Cannot send PO with status '{po.status.value}'. Must be in Draft."}
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "PO_NOT_FOUND", "message": f"Purchase order '{po_id}' not found"},
+            )
+        return PurchaseOrderOut(**doc)
+
+    async def update_purchase_order(
+        self,
+        store_id: str,
+        po_id: str,
+        payload: PurchaseOrderUpdate,
+    ) -> PurchaseOrderOut:
+        po = await self.repo.get_purchase_order_by_id(store_id, po_id)
+        if not po:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "PO_NOT_FOUND", "message": f"Purchase order '{po_id}' not found"},
             )
 
-        now = _now()
+        # Invariant: Only Draft orders can be updated freely
+        if po["status"] != PurchaseOrderStatus.DRAFT.value:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "PO_NOT_EDITABLE", "message": f"Cannot edit purchase order in '{po['status']}' state"},
+            )
+
+        updates: Dict[str, Any] = {"modified_by": payload.modified_by or "pharmacist"}
+
+        if payload.supplier_id:
+            supplier = await self.repo.get_supplier_by_id(store_id, payload.supplier_id)
+            if not supplier or not supplier.get("active", True):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail={"code": "INVALID_SUPPLIER", "message": "Selected supplier is not active or valid"},
+                )
+            updates["supplier_id"] = payload.supplier_id
+            updates["supplier_name"] = supplier["name"]
+
+        if payload.notes is not None:
+            updates["notes"] = payload.notes
+
+        if payload.items is not None:
+            if not payload.items:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={"code": "EMPTY_ITEMS", "message": "Purchase order must contain at least one line item"},
+                )
+
+            processed_items: List[Dict[str, Any]] = []
+            total_ordered = 0
+            estimated_total = 0
+
+            for item in payload.items:
+                if item.ordered_quantity <= 0 or item.unit_rate_paise < 0:
+                    raise HTTPException(
+                        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                        detail={"code": "INVALID_ITEM", "message": "Quantities must be > 0 and rates >= 0"},
+                    )
+                line_total = item.ordered_quantity * item.unit_rate_paise
+                total_ordered += item.ordered_quantity
+                estimated_total += line_total
+
+                item_dict = item.model_dump()
+                item_dict["received_quantity"] = 0
+                item_dict["line_total_paise"] = line_total
+                processed_items.append(item_dict)
+
+            updates["items"] = processed_items
+            updates["total_ordered_units"] = total_ordered
+            updates["estimated_total_paise"] = estimated_total
+
+        updated = await self.repo.update_purchase_order(store_id, po_id, updates)
+        if not updated:
+            raise HTTPException(status_code=500, detail="Failed to update purchase order")
+
+        # Audit
+        await self.repo.record_po_audit(
+            store_id=store_id,
+            po_id=po_id,
+            action="PO_UPDATED",
+            previous_state=po,
+            new_state=updated,
+            performed_by=payload.modified_by or "pharmacist",
+            notes="Updated purchase order details",
+        )
+
+        return PurchaseOrderOut(**updated)
+
+    async def update_po_status(
+        self,
+        store_id: str,
+        po_id: str,
+        payload: PurchaseOrderStatusUpdate,
+    ) -> PurchaseOrderOut:
+        """Explicit status transition validation."""
+        po = await self.repo.get_purchase_order_by_id(store_id, po_id)
+        if not po:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "PO_NOT_FOUND", "message": f"Purchase order '{po_id}' not found"},
+            )
+
+        current_status = po["status"]
+        target_status = payload.status.value
+
+        if current_status == target_status:
+            return PurchaseOrderOut(**po)
+
+        # Validation rules:
+        if current_status == PurchaseOrderStatus.CANCELLED.value:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "PO_ALREADY_CANCELLED", "message": "Cannot modify a cancelled purchase order"},
+            )
+
+        if current_status == PurchaseOrderStatus.RECEIVED.value:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "PO_ALREADY_RECEIVED", "message": "Cannot change status of a fully received order"},
+            )
+
+        if target_status == PurchaseOrderStatus.SENT.value:
+            return await self.send_purchase_order(store_id, po_id)
+
+        if target_status == PurchaseOrderStatus.CANCELLED.value:
+            return await self.cancel_purchase_order(store_id, po_id)
+
+        # Updating to other status directly
+        updates = {
+            "status": target_status,
+            "modified_by": payload.modified_by or "pharmacist",
+        }
+        updated = await self.repo.update_purchase_order(store_id, po_id, updates)
+        if not updated:
+            raise HTTPException(status_code=500, detail="Failed to update PO status")
+
+        await self.repo.record_po_audit(
+            store_id=store_id,
+            po_id=po_id,
+            action="STATUS_CHANGED",
+            previous_state=po,
+            new_state=updated,
+            performed_by=payload.modified_by or "pharmacist",
+            notes=payload.notes or f"Status changed from {current_status} to {target_status}",
+        )
+
+        return PurchaseOrderOut(**updated)
+
+    async def send_purchase_order(self, store_id: str, po_id: str) -> PurchaseOrderOut:
+        """Transition DRAFT purchase order to SENT state."""
+        po = await self.repo.get_purchase_order_by_id(store_id, po_id)
+        if not po:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "PO_NOT_FOUND", "message": f"Purchase order '{po_id}' not found"},
+            )
+
+        if po["status"] != PurchaseOrderStatus.DRAFT.value:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "INVALID_TRANSITION", "message": f"Only Draft purchase orders can be Sent (current: {po['status']})"},
+            )
+
+        now = now_utc()
         updates = {
             "status": PurchaseOrderStatus.SENT.value,
             "sent_at": now,
-            "updated_at": now,
+            "modified_date": now,
         }
+        updated = await self.repo.update_purchase_order(store_id, po_id, updates)
+        if not updated:
+            raise HTTPException(status_code=500, detail="Failed to send purchase order")
 
-        if self.db is not None:
-            await self.db.purchase_orders.update_one({"store_id": store_id, "id": po_id}, {"$set": updates})
-            updated = await self.db.purchase_orders.find_one({"store_id": store_id, "id": po_id})
-            return PurchaseOrderOut(**updated)
-        else:
-            fallback_store.purchase_orders[po_id].update(updates)
-            return PurchaseOrderOut(**fallback_store.purchase_orders[po_id])
+        await self.repo.record_po_audit(
+            store_id=store_id,
+            po_id=po_id,
+            action="PO_SENT",
+            previous_state=po,
+            new_state=updated,
+            performed_by="pharmacist",
+            notes="Order transitioned from Draft to Sent (awaiting supplier delivery)",
+        )
+
+        return PurchaseOrderOut(**updated)
 
     async def cancel_purchase_order(self, store_id: str, po_id: str) -> PurchaseOrderOut:
-        po = await self.get_purchase_order(store_id, po_id)
-        if po.status in (PurchaseOrderStatus.PARTIALLY_RECEIVED, PurchaseOrderStatus.RECEIVED):
+        """Cancel purchase order before any goods receipts have been recorded."""
+        po = await self.repo.get_purchase_order_by_id(store_id, po_id)
+        if not po:
             raise HTTPException(
-                status_code=400,
-                detail={"code": "PO_HAS_RECEIPTS", "message": "Cannot cancel purchase order with recorded goods receipts"}
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "PO_NOT_FOUND", "message": f"Purchase order '{po_id}' not found"},
             )
-        if po.status == PurchaseOrderStatus.CANCELLED:
-            return po
 
-        now = _now()
+        if po["status"] == PurchaseOrderStatus.CANCELLED.value:
+            return PurchaseOrderOut(**po)
+
+        # Invariant: Cannot cancel if any goods have been received
+        if po.get("total_received_units", 0) > 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "PO_HAS_RECEIPTS", "message": "Cannot cancel purchase order after goods receipts have been posted"},
+            )
+
+        receipts = await self.repo.list_goods_receipts(store_id, po_id=po_id, limit=1)
+        if receipts:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "PO_HAS_RECEIPTS", "message": "Cannot cancel purchase order after goods receipts have been posted"},
+            )
+
+        now = now_utc()
         updates = {
             "status": PurchaseOrderStatus.CANCELLED.value,
-            "updated_at": now,
+            "modified_date": now,
         }
+        updated = await self.repo.update_purchase_order(store_id, po_id, updates)
+        if not updated:
+            raise HTTPException(status_code=500, detail="Failed to cancel purchase order")
 
-        if self.db is not None:
-            await self.db.purchase_orders.update_one({"store_id": store_id, "id": po_id}, {"$set": updates})
-            updated = await self.db.purchase_orders.find_one({"store_id": store_id, "id": po_id})
-            return PurchaseOrderOut(**updated)
-        else:
-            fallback_store.purchase_orders[po_id].update(updates)
-            return PurchaseOrderOut(**fallback_store.purchase_orders[po_id])
+        await self.repo.record_po_audit(
+            store_id=store_id,
+            po_id=po_id,
+            action="PO_CANCELLED",
+            previous_state=po,
+            new_state=updated,
+            performed_by="pharmacist",
+            notes="Purchase order cancelled",
+        )
+
+        return PurchaseOrderOut(**updated)
 
     # -------------------------------------------------------------------------
-    # GOODS RECEIPT & STOCK LEDGER
+    # LINE ITEM MANAGEMENT
     # -------------------------------------------------------------------------
-    async def get_next_receipt_number(self, store_id: str) -> str:
-        year = datetime.now().year
-        if self.db is not None:
-            res = await self.db.counters.find_one_and_update(
-                {"_id": f"gr_number_{store_id}_{year}"},
-                {"$inc": {"seq": 1}},
-                upsert=True,
-                return_document=True,
+    async def add_line_item(
+        self,
+        store_id: str,
+        po_id: str,
+        item: POLineItemInput,
+        performed_by: str = "pharmacist",
+    ) -> PurchaseOrderOut:
+        po = await self.repo.get_purchase_order_by_id(store_id, po_id)
+        if not po:
+            raise HTTPException(status_code=404, detail="Purchase order not found")
+
+        if po["status"] != PurchaseOrderStatus.DRAFT.value:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "PO_NOT_DRAFT", "message": "Items can only be added to Draft purchase orders"},
             )
-            seq = res["seq"] if res else 1
-            return f"GR-{year}-{seq:06d}"
-        else:
-            fallback_store.counters["gr_number"] += 1
-            return f"GR-{year}-{fallback_store.counters['gr_number']:06d}"
 
+        if item.ordered_quantity <= 0 or item.unit_rate_paise < 0:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "INVALID_ITEM", "message": "Ordered quantity must be > 0 and unit rate >= 0"},
+            )
+
+        items = list(po.get("items", []))
+        line_total = item.ordered_quantity * item.unit_rate_paise
+        item_dict = item.model_dump()
+        item_dict["received_quantity"] = 0
+        item_dict["line_total_paise"] = line_total
+        items.append(item_dict)
+
+        total_ordered = sum(i["ordered_quantity"] for i in items)
+        estimated_total = sum(i["line_total_paise"] for i in items)
+
+        updates = {
+            "items": items,
+            "total_ordered_units": total_ordered,
+            "estimated_total_paise": estimated_total,
+            "modified_by": performed_by,
+        }
+        updated = await self.repo.update_purchase_order(store_id, po_id, updates)
+        if not updated:
+            raise HTTPException(status_code=500, detail="Failed to add line item")
+
+        await self.repo.record_po_audit(
+            store_id=store_id,
+            po_id=po_id,
+            action="ITEM_ADDED",
+            previous_state=po,
+            new_state=updated,
+            performed_by=performed_by,
+            notes=f"Added item {item.product_name} ({item.ordered_quantity} {item.unit})",
+        )
+
+        return PurchaseOrderOut(**updated)
+
+    async def update_line_item(
+        self,
+        store_id: str,
+        po_id: str,
+        item_index: int,
+        item_update: POLineItemUpdate,
+        performed_by: str = "pharmacist",
+    ) -> PurchaseOrderOut:
+        po = await self.repo.get_purchase_order_by_id(store_id, po_id)
+        if not po:
+            raise HTTPException(status_code=404, detail="Purchase order not found")
+
+        if po["status"] != PurchaseOrderStatus.DRAFT.value:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "PO_NOT_DRAFT", "message": "Items can only be modified on Draft purchase orders"},
+            )
+
+        items = list(po.get("items", []))
+        if item_index < 0 or item_index >= len(items):
+            raise HTTPException(status_code=404, detail=f"Item index {item_index} out of range")
+
+        curr = items[item_index]
+        if item_update.product_name:
+            curr["product_name"] = item_update.product_name
+        if item_update.ordered_quantity is not None:
+            if item_update.ordered_quantity <= 0:
+                raise HTTPException(status_code=422, detail="Quantity must be > 0")
+            curr["ordered_quantity"] = item_update.ordered_quantity
+        if item_update.unit:
+            curr["unit"] = item_update.unit
+        if item_update.unit_rate_paise is not None:
+            if item_update.unit_rate_paise < 0:
+                raise HTTPException(status_code=422, detail="Rate cannot be negative")
+            curr["unit_rate_paise"] = item_update.unit_rate_paise
+        if item_update.batch_id is not None:
+            curr["batch_id"] = item_update.batch_id
+
+        curr["line_total_paise"] = curr["ordered_quantity"] * curr["unit_rate_paise"]
+        items[item_index] = curr
+
+        total_ordered = sum(i["ordered_quantity"] for i in items)
+        estimated_total = sum(i["line_total_paise"] for i in items)
+
+        updates = {
+            "items": items,
+            "total_ordered_units": total_ordered,
+            "estimated_total_paise": estimated_total,
+            "modified_by": performed_by,
+        }
+        updated = await self.repo.update_purchase_order(store_id, po_id, updates)
+        if not updated:
+            raise HTTPException(status_code=500, detail="Failed to update line item")
+
+        await self.repo.record_po_audit(
+            store_id=store_id,
+            po_id=po_id,
+            action="ITEM_UPDATED",
+            previous_state=po,
+            new_state=updated,
+            performed_by=performed_by,
+            notes=f"Updated item at index {item_index}",
+        )
+
+        return PurchaseOrderOut(**updated)
+
+    async def remove_line_item(
+        self,
+        store_id: str,
+        po_id: str,
+        item_index: int,
+        performed_by: str = "pharmacist",
+    ) -> PurchaseOrderOut:
+        po = await self.repo.get_purchase_order_by_id(store_id, po_id)
+        if not po:
+            raise HTTPException(status_code=404, detail="Purchase order not found")
+
+        if po["status"] != PurchaseOrderStatus.DRAFT.value:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "PO_NOT_DRAFT", "message": "Items can only be removed from Draft purchase orders"},
+            )
+
+        items = list(po.get("items", []))
+        if len(items) <= 1:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "CANNOT_REMOVE_LAST_ITEM", "message": "Purchase order must contain at least one line item"},
+            )
+
+        if item_index < 0 or item_index >= len(items):
+            raise HTTPException(status_code=404, detail=f"Item index {item_index} out of range")
+
+        removed = items.pop(item_index)
+        total_ordered = sum(i["ordered_quantity"] for i in items)
+        estimated_total = sum(i["line_total_paise"] for i in items)
+
+        updates = {
+            "items": items,
+            "total_ordered_units": total_ordered,
+            "estimated_total_paise": estimated_total,
+            "modified_by": performed_by,
+        }
+        updated = await self.repo.update_purchase_order(store_id, po_id, updates)
+        if not updated:
+            raise HTTPException(status_code=500, detail="Failed to remove line item")
+
+        await self.repo.record_po_audit(
+            store_id=store_id,
+            po_id=po_id,
+            action="ITEM_REMOVED",
+            previous_state=po,
+            new_state=updated,
+            performed_by=performed_by,
+            notes=f"Removed item {removed.get('product_name')}",
+        )
+
+        return PurchaseOrderOut(**updated)
+
+    async def list_po_audits(self, store_id: str, po_id: str) -> List[Dict[str, Any]]:
+        return await self.repo.list_po_audits(store_id, po_id)
+
+    # -------------------------------------------------------------------------
+    # GOODS RECEIPT & STOCK INWARD
+    # -------------------------------------------------------------------------
     async def record_goods_receipt(
         self,
         store_id: str,
         po_id: str,
         payload: GoodsReceiptCreate,
         idempotency_key: Optional[str] = None,
-    ) -> tuple[GoodsReceiptOut, bool]:
-        # 1. Idempotency Check
-        if idempotency_key and idempotency_key.strip():
-            key = f"{store_id}:{idempotency_key.strip()}"
-            if self.db is not None:
-                cached = await self.db.idempotency_keys.find_one({"_id": key})
-                if cached:
-                    return GoodsReceiptOut(**cached["response_data"]), False
-            else:
-                if key in fallback_store.idempotency_keys:
-                    return GoodsReceiptOut(**fallback_store.idempotency_keys[key]["response_data"]), False
+    ) -> Tuple[GoodsReceiptOut, bool]:
+        """Physically verify and post goods receipt."""
+        # Check idempotency first
+        if idempotency_key:
+            cached = await self.repo.get_idempotency_record(store_id, idempotency_key)
+            if cached:
+                return GoodsReceiptOut(**cached), False
 
-        # 2. Validate PO State
-        po = await self.get_purchase_order(store_id, po_id)
-        if po.status not in (PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIALLY_RECEIVED):
+        po = await self.repo.get_purchase_order_by_id(store_id, po_id)
+        if not po:
             raise HTTPException(
-                status_code=400,
-                detail={"code": "INVALID_PO_STATE", "message": f"Goods receipt can only be posted for SENT or PARTIALLY_RECEIVED orders. Current: {po.status.value}"}
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "PO_NOT_FOUND", "message": f"Purchase order '{po_id}' not found"},
             )
 
-        now = _now()
-        gr_id = str(uuid.uuid4())
-        gr_number = await self.get_next_receipt_number(store_id)
+        # Invariant: PO must be Sent or Partially Received
+        if po["status"] not in [PurchaseOrderStatus.SENT.value, PurchaseOrderStatus.PARTIALLY_RECEIVED.value]:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "code": "INVALID_PO_STATE",
+                    "message": f"Cannot receive stock against PO in '{po['status']}' state. PO must be 'Sent' or 'Partially Received'.",
+                },
+            )
 
-        # 3. Process Received Line Items, Validate Batch & Expiry, Prepare Stock Ledger Movements
-        stock_movements: list[StockTransactionRecord] = []
-        updated_items = [dict(it) if isinstance(it, dict) else it.model_dump() for it in po.items]
-        inward_items: list[InwardItemInput] = []
+        # Invariant: Mandatory verified_by
+        if not payload.verified_by or not payload.verified_by.strip():
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "MISSING_VERIFICATION", "message": "Pharmacist physical verification ('verified_by') is mandatory"},
+            )
 
-        for idx, item in enumerate(payload.items, start=1):
+        receipt_number = await self.repo.get_next_sequence(store_id, "gr_number", "GRN-", 6)
+
+        stock_movements: List[StockTransactionRecord] = []
+        inward_items: List[InwardItemInput] = []
+
+        # Validate line items
+        for item in payload.items:
             if not item.batch_number or not item.batch_number.strip():
                 raise HTTPException(
-                    status_code=400,
-                    detail={"code": "MISSING_BATCH_NUMBER", "message": f"Line {idx} ('{item.product_name}') requires a valid physical batch number."},
-                )
-            if not item.expiry_date or not item.expiry_date.strip():
-                raise HTTPException(
-                    status_code=400,
-                    detail={"code": "MISSING_EXPIRY_DATE", "message": f"Line {idx} ('{item.product_name}') requires a valid expiry date."},
-                )
-            if is_date_expired(item.expiry_date):
-                raise HTTPException(
-                    status_code=400,
-                    detail={"code": "EXPIRED_STOCK_REJECTED", "message": f"Line {idx} ('{item.product_name}') has an expired date ({item.expiry_date}). Inward of expired stock is forbidden."},
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={"code": "MISSING_BATCH", "message": f"Physical batch number is mandatory for {item.product_name}"},
                 )
 
-            accepted_qty = item.received_now - item.damaged_or_short
-            if accepted_qty > 0:
-                # Generate append-only stock transaction record
-                tx_id = f"TX-{uuid.uuid4().hex[:12].upper()}"
-                stock_movements.append(StockTransactionRecord(
-                    transaction_id=tx_id,
-                    product_id=item.product_id,
-                    product_name=item.product_name,
-                    batch_number=item.batch_number.strip().upper(),
-                    expiry_date=item.expiry_date.strip(),
-                    quantity=accepted_qty,
-                    unit=item.unit,
-                    movement_type="GOODS_RECEIPT_IN",
-                ))
+            if is_date_expired(item.expiry_date):
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={"code": "EXPIRED_MEDICINE", "message": f"Medicine {item.product_name} with expiry {item.expiry_date} is already expired"},
+                )
+
+            accepted_quantity = item.received_now - item.damaged_or_short
+            if accepted_quantity > 0:
+                tx_id = f"tx-grn-{uuid.uuid4().hex[:8]}"
+                stock_movements.append(
+                    StockTransactionRecord(
+                        transaction_id=tx_id,
+                        product_id=item.product_id,
+                        product_name=item.product_name,
+                        batch_number=item.batch_number,
+                        expiry_date=item.expiry_date,
+                        quantity=accepted_quantity,
+                        unit=item.unit,
+                        movement_type="GOODS_RECEIPT_IN",
+                    )
+                )
                 inward_items.append(
                     InwardItemInput(
                         product_id=item.product_id,
                         product_name=item.product_name,
-                        batch_number=item.batch_number.strip().upper(),
-                        expiry_date=item.expiry_date.strip(),
                         quantity_entered=item.received_now,
-                        unit_entered=item.unit or "strip",
+                        unit_entered=item.unit,
                         damaged_or_short=item.damaged_or_short,
-                        supplier_name=po.supplier_name,
+                        batch_number=item.batch_number,
+                        expiry_date=item.expiry_date,
+                        supplier_name=po["supplier_name"],
                     )
                 )
 
-            # Update PO line item received quantities
-            for po_line in updated_items:
-                if po_line["product_id"] == item.product_id:
-                    po_line["received_quantity"] += item.received_now
+        # Post accepted items to authoritative inventory service
+        if inward_items:
+            inward_req = InwardStockRequest(
+                source_type="GOODS_RECEIPT",
+                source_id=po_id,
+                source_number=receipt_number,
+                verified_by=payload.verified_by,
+                items=inward_items,
+                idempotency_key=idempotency_key,
+            )
+            await self.inventory_service.receive_stock(store_id, inward_req)
 
-        # 4. Determine New PO Status
-        total_rec = sum(it["received_quantity"] for it in updated_items)
-        total_ord = po.total_ordered_units
-        new_po_status = PurchaseOrderStatus.RECEIVED if total_rec >= total_ord else PurchaseOrderStatus.PARTIALLY_RECEIVED
+        # Update PO line item received quantities
+        po_items = list(po.get("items", []))
+        total_received = po.get("total_received_units", 0)
 
-        receipt_data = {
-            "id": gr_id,
-            "store_id": store_id,
-            "receipt_number": gr_number,
-            "po_id": po.id,
-            "po_number": po.po_number,
+        for rec_item in payload.items:
+            for po_item in po_items:
+                if po_item["product_id"] == rec_item.product_id:
+                    po_item["received_quantity"] = po_item.get("received_quantity", 0) + rec_item.received_now
+                    if rec_item.batch_number and not po_item.get("batch_id"):
+                        po_item["batch_id"] = rec_item.batch_number
+                    total_received += rec_item.received_now
+                    break
+
+        # Determine new status: Received if all lines met, else Partially Received
+        all_fulfilled = all(item.get("received_quantity", 0) >= item.get("ordered_quantity", 0) for item in po_items)
+        new_status = PurchaseOrderStatus.RECEIVED.value if all_fulfilled else PurchaseOrderStatus.PARTIALLY_RECEIVED.value
+
+        now = now_utc()
+        po_updates = {
+            "items": po_items,
+            "total_received_units": total_received,
+            "status": new_status,
+            "modified_date": now,
+        }
+        await self.repo.update_purchase_order(store_id, po_id, po_updates)
+
+        receipt_doc = {
+            "receipt_number": receipt_number,
+            "po_id": po_id,
+            "po_number": po["po_number"],
             "invoice_number": payload.invoice_number,
-            "invoice_date": payload.invoice_date,
-            "verified_by": payload.verified_by.strip(),
+            "invoice_date": payload.invoice_date.isoformat() if payload.invoice_date else None,
+            "verified_by": payload.verified_by,
             "items_received": [it.model_dump() for it in payload.items],
             "stock_movements": [sm.model_dump() for sm in stock_movements],
-            "po_status_after_receipt": new_po_status.value,
-            "created_at": now,
+            "po_status_after_receipt": new_status,
+            "notes": payload.notes,
+            "created_by": payload.created_by or "pharmacist",
+            "created_date": now,
+            "modified_by": payload.created_by or "pharmacist",
+            "modified_date": now,
+            "is_deleted": False,
         }
+        created_receipt = await self.repo.create_goods_receipt(store_id, receipt_doc)
 
-        # 5. Authoritatively Post Inward Stock to Inventory Batches & Ledger
-        if inward_items:
-            inventory_svc = InventoryService(self.db)
-            await inventory_svc.receive_stock(
-                store_id=store_id,
-                request=InwardStockRequest(
-                    source_type="GOODS_RECEIPT",
-                    source_id=gr_id,
-                    source_number=gr_number,
-                    verified_by=payload.verified_by.strip(),
-                    items=inward_items,
-                    idempotency_key=idempotency_key,
-                ),
-            )
+        # Record audit
+        await self.repo.record_po_audit(
+            store_id=store_id,
+            po_id=po_id,
+            action="RECEIPT_RECORDED",
+            previous_state=po,
+            new_state=po_updates,
+            performed_by=payload.verified_by,
+            notes=f"Recorded receipt {receipt_number}; PO status now {new_status}",
+        )
 
-        # 6. Persist Receipt, Stock Movements and PO Update atomically/consistently
-        if self.db is not None:
-            await self.db.goods_receipts.insert_one(receipt_data)
-            if stock_movements:
-                ledger_docs = [
-                    {
-                        **sm.model_dump(),
-                        "store_id": store_id,
-                        "source_doc_type": "PURCHASE_RECEIPT",
-                        "source_doc_id": gr_id,
-                        "verified_by": payload.verified_by.strip(),
-                        "created_at": now,
-                    }
-                    for sm in stock_movements
-                ]
-                await self.db.stock_transactions.insert_many(ledger_docs)
+        receipt_out = GoodsReceiptOut(**created_receipt)
 
-            await self.db.purchase_orders.update_one(
-                {"store_id": store_id, "id": po_id},
-                {
-                    "$set": {
-                        "items": updated_items,
-                        "total_received_units": total_rec,
-                        "status": new_po_status.value,
-                        "updated_at": now,
-                    }
-                }
-            )
-            if idempotency_key and idempotency_key.strip():
-                await self.db.idempotency_keys.insert_one({
-                    "_id": f"{store_id}:{idempotency_key.strip()}",
-                    "response_data": receipt_data,
-                    "created_at": now,
-                })
-        else:
-            fallback_store.goods_receipts[gr_id] = receipt_data
-            for sm in stock_movements:
-                fallback_store.stock_transactions.append({
-                    **sm.model_dump(),
-                    "store_id": store_id,
-                    "source_doc_type": "PURCHASE_RECEIPT",
-                    "source_doc_id": gr_id,
-                    "verified_by": payload.verified_by.strip(),
-                    "created_at": now,
-                })
-            fallback_store.purchase_orders[po_id]["items"] = updated_items
-            fallback_store.purchase_orders[po_id]["total_received_units"] = total_rec
-            fallback_store.purchase_orders[po_id]["status"] = new_po_status.value
-            fallback_store.purchase_orders[po_id]["updated_at"] = now
-            if idempotency_key and idempotency_key.strip():
-                fallback_store.idempotency_keys[f"{store_id}:{idempotency_key.strip()}"] = {
-                    "response_data": receipt_data,
-                    "created_at": now,
-                }
+        if idempotency_key:
+            await self.repo.save_idempotency_record(store_id, idempotency_key, receipt_out.model_dump(mode="json"))
 
-        return GoodsReceiptOut(**receipt_data), True
+        return receipt_out, True
 
-    async def list_goods_receipts(self, store_id: str, po_id: Optional[str] = None) -> list[GoodsReceiptOut]:
-        if self.db is not None:
-            query: dict[str, Any] = {"store_id": store_id}
-            if po_id:
-                query["po_id"] = po_id
-            cursor = self.db.goods_receipts.find(query).sort("created_at", -1)
-            results = await cursor.to_list(length=500)
-            return [GoodsReceiptOut(**r) for r in results]
-        else:
-            receipts = [
-                GoodsReceiptOut(**gr) for gr in fallback_store.goods_receipts.values()
-                if gr["store_id"] == store_id and (not po_id or gr["po_id"] == po_id)
-            ]
-            receipts.sort(key=lambda x: x.created_at, reverse=True)
-            return receipts
+    async def list_goods_receipts(self, store_id: str, po_id: Optional[str] = None) -> List[GoodsReceiptOut]:
+        docs = await self.repo.list_goods_receipts(store_id, po_id=po_id)
+        return [GoodsReceiptOut(**d) for d in docs]
 
 
 from app.modules.suppliers.service import (  # noqa: E402

@@ -7,19 +7,27 @@ import 'package:http_parser/http_parser.dart';
 
 class ApiException implements Exception {
   final String message;
+  final String? code;
   final int? statusCode;
 
-  const ApiException(this.message, {this.statusCode});
+  const ApiException(this.message, {this.code, this.statusCode});
 
   @override
   String toString() => message;
 }
 
-/// Cross-platform API client. Do not use dart:io here: this client is also
-/// compiled for Chrome and Platform.isAndroid crashes on Flutter Web.
+/// Central cross-platform API client used by all modules.
+/// Handles base URL routing, timeout, auth tokens, JSON serialization, and error mapping.
 class ApiClient {
   static final ApiClient _instance = ApiClient._internal();
-  factory ApiClient() => _instance;
+  factory ApiClient({http.Client? client}) {
+    if (client != null) {
+      final custom = ApiClient._internal();
+      custom._client = client;
+      return custom;
+    }
+    return _instance;
+  }
   ApiClient._internal();
 
   static String _defaultBaseUrl() {
@@ -34,22 +42,218 @@ class ApiClient {
   }
 
   String _baseUrl = _defaultBaseUrl();
-
-  final http.Client _client = http.Client();
+  http.Client _client = http.Client();
+  String? _authToken;
 
   String get baseUrl => _baseUrl;
+  String? get authToken => _authToken;
 
   void setBaseUrl(String url) {
     _baseUrl = url.endsWith('/') ? url.substring(0, url.length - 1) : url;
   }
 
+  void setClient(http.Client client) {
+    _client = client;
+  }
+
+  void setAuthToken(String? token) {
+    _authToken = token;
+  }
+
+  Map<String, String> _buildHeaders({
+    Map<String, String>? headers,
+    String? idempotencyKey,
+  }) {
+    final map = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (_authToken != null && _authToken!.isNotEmpty)
+        'Authorization': 'Bearer $_authToken',
+      if (idempotencyKey != null && idempotencyKey.isNotEmpty)
+        'Idempotency-Key': idempotencyKey,
+    };
+    if (headers != null) {
+      map.addAll(headers);
+    }
+    return map;
+  }
+
+  Uri _buildUri(String path, [Map<String, dynamic>? queryParameters]) {
+    final cleanPath = path.startsWith('/') ? path.substring(1) : path;
+    final url = path.startsWith('http://') || path.startsWith('https://')
+        ? path
+        : '$_baseUrl/$cleanPath';
+    final parsed = Uri.parse(url);
+    if (queryParameters != null && queryParameters.isNotEmpty) {
+      final query = Map<String, dynamic>.from(parsed.queryParameters);
+      queryParameters.forEach((key, value) {
+        if (value != null) {
+          query[key] = value.toString();
+        }
+      });
+      return parsed.replace(queryParameters: query);
+    }
+    return parsed;
+  }
+
+  dynamic _handleResponse(http.Response response) {
+    dynamic decoded;
+    if (response.body.isNotEmpty) {
+      try {
+        decoded = jsonDecode(response.body);
+      } catch (e) {
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          throw ApiException('Failed to parse response JSON: $e', statusCode: response.statusCode);
+        }
+      }
+    }
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return decoded;
+    }
+
+    throw parseError(decoded, response.statusCode, response.body);
+  }
+
+  static ApiException parseError(dynamic decoded, int statusCode, String rawBody) {
+    String message = 'The backend rejected the request.';
+    String? code;
+
+    if (decoded is Map<String, dynamic>) {
+      code = decoded['code']?.toString();
+      final detail = decoded['detail'];
+      if (detail is Map<String, dynamic>) {
+        code ??= detail['code']?.toString();
+        message = detail['message']?.toString() ?? detail.toString();
+      } else if (detail is String && detail.isNotEmpty) {
+        message = detail;
+      } else if (decoded['message'] != null) {
+        message = decoded['message'].toString();
+      }
+    } else if (rawBody.isNotEmpty) {
+      message = rawBody;
+    }
+
+    return ApiException(message, code: code, statusCode: statusCode);
+  }
+
+  // ---------------------------------------------------------------------------
+  // GENERIC HTTP METHODS
+  // ---------------------------------------------------------------------------
+  Future<dynamic> get(
+    String path, {
+    Map<String, String>? headers,
+    Map<String, dynamic>? queryParameters,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    try {
+      final uri = _buildUri(path, queryParameters);
+      final response = await _client.get(uri, headers: _buildHeaders(headers: headers)).timeout(timeout);
+      return _handleResponse(response);
+    } on TimeoutException {
+      throw const ApiException('The request timed out. Please check your connectivity and try again.');
+    }
+  }
+
+  Future<dynamic> post(
+    String path, {
+    dynamic body,
+    Map<String, String>? headers,
+    String? idempotencyKey,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    try {
+      final uri = _buildUri(path);
+      final encodedBody = body != null ? jsonEncode(body) : null;
+      final response = await _client
+          .post(
+            uri,
+            headers: _buildHeaders(headers: headers, idempotencyKey: idempotencyKey),
+            body: encodedBody,
+          )
+          .timeout(timeout);
+      return _handleResponse(response);
+    } on TimeoutException {
+      throw const ApiException('The request timed out. Please check your connectivity and try again.');
+    }
+  }
+
+  Future<dynamic> patch(
+    String path, {
+    dynamic body,
+    Map<String, String>? headers,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    try {
+      final uri = _buildUri(path);
+      final encodedBody = body != null ? jsonEncode(body) : null;
+      final response = await _client
+          .patch(
+            uri,
+            headers: _buildHeaders(headers: headers),
+            body: encodedBody,
+          )
+          .timeout(timeout);
+      return _handleResponse(response);
+    } on TimeoutException {
+      throw const ApiException('The request timed out. Please check your connectivity and try again.');
+    }
+  }
+
+  Future<dynamic> put(
+    String path, {
+    dynamic body,
+    Map<String, String>? headers,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    try {
+      final uri = _buildUri(path);
+      final encodedBody = body != null ? jsonEncode(body) : null;
+      final response = await _client
+          .put(
+            uri,
+            headers: _buildHeaders(headers: headers),
+            body: encodedBody,
+          )
+          .timeout(timeout);
+      return _handleResponse(response);
+    } on TimeoutException {
+      throw const ApiException('The request timed out. Please check your connectivity and try again.');
+    }
+  }
+
+  Future<dynamic> delete(
+    String path, {
+    dynamic body,
+    Map<String, String>? headers,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    try {
+      final uri = _buildUri(path);
+      final encodedBody = body != null ? jsonEncode(body) : null;
+      final response = await _client
+          .delete(
+            uri,
+            headers: _buildHeaders(headers: headers),
+            body: encodedBody,
+          )
+          .timeout(timeout);
+      return _handleResponse(response);
+    } on TimeoutException {
+      throw const ApiException('The request timed out. Please check your connectivity and try again.');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // EXISTING FEATURE-SPECIFIC HELPERS (Preserved for backwards compatibility)
+  // ---------------------------------------------------------------------------
   Future<bool> isBackendReachable() async {
     final urls = [
       '$_baseUrl/health',
       if (_baseUrl.contains('127.0.0.1'))
-        _baseUrl.replaceAll('127.0.0.1', 'localhost') + '/health'
+        '${_baseUrl.replaceAll('127.0.0.1', 'localhost')}/health'
       else if (_baseUrl.contains('localhost'))
-        _baseUrl.replaceAll('localhost', '127.0.0.1') + '/health',
+        '${_baseUrl.replaceAll('localhost', '127.0.0.1')}/health',
     ];
     for (final url in urls) {
       try {
@@ -62,14 +266,9 @@ class ApiClient {
 
   Future<List<Map<String, dynamic>>> getProducts({int limit = 100}) async {
     try {
-      final response = await _client
-          .get(Uri.parse('$_baseUrl/products?limit=$limit'))
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) {
-        final decoded = _decodeAny(response.body);
-        if (decoded is List) {
-          return decoded.whereType<Map<String, dynamic>>().toList();
-        }
+      final res = await get('products', queryParameters: {'limit': limit});
+      if (res is List) {
+        return res.whereType<Map<String, dynamic>>().toList();
       }
       return [];
     } catch (_) {
@@ -96,24 +295,17 @@ class ApiClient {
     }
   }
 
-  Future<Map<String, dynamic>> createMedicineStrict(Map<String, dynamic> payload) {
-    return _postJson('$_baseUrl/products', payload, '', timeout: const Duration(seconds: 15));
+  Future<Map<String, dynamic>> createMedicineStrict(Map<String, dynamic> payload) async {
+    final res = await post('products', body: payload);
+    return res is Map<String, dynamic> ? res : {};
   }
 
   Future<Map<String, dynamic>> updateMedicineStrict({
     required String productId,
     required Map<String, dynamic> payload,
   }) async {
-    final response = await _client
-        .patch(
-          Uri.parse('$_baseUrl/products/$productId'),
-          headers: {'content-type': 'application/json'},
-          body: jsonEncode(payload),
-        )
-        .timeout(const Duration(seconds: 15));
-    final decoded = _decodeAny(response.body);
-    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is Map<String, dynamic>) return decoded;
-    throw ApiException(_errorMessage(decoded, response.body), statusCode: response.statusCode);
+    final res = await patch('products/$productId', body: payload);
+    return res is Map<String, dynamic> ? res : {};
   }
 
   Future<List<Map<String, dynamic>>> getSuppliers({
@@ -121,14 +313,9 @@ class ApiClient {
     bool activeOnly = false,
   }) async {
     try {
-      final response = await _client
-          .get(Uri.parse('$_baseUrl/stores/$storeId/suppliers?active_only=$activeOnly'))
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) {
-        final decoded = _decodeAny(response.body);
-        if (decoded is List) {
-          return decoded.whereType<Map<String, dynamic>>().toList();
-        }
+      final res = await get('stores/$storeId/suppliers', queryParameters: {'active_only': activeOnly});
+      if (res is List) {
+        return res.whereType<Map<String, dynamic>>().toList();
       }
       return [];
     } catch (_) {
@@ -139,8 +326,9 @@ class ApiClient {
   Future<Map<String, dynamic>> createSupplierStrict({
     String storeId = 'main_store',
     required Map<String, dynamic> payload,
-  }) {
-    return _postJson('$_baseUrl/stores/$storeId/suppliers', payload, '', timeout: const Duration(seconds: 15));
+  }) async {
+    final res = await post('stores/$storeId/suppliers', body: payload);
+    return res is Map<String, dynamic> ? res : {};
   }
 
   Future<Map<String, dynamic>> updateSupplierStrict({
@@ -148,18 +336,8 @@ class ApiClient {
     required String supplierId,
     required Map<String, dynamic> payload,
   }) async {
-    final response = await _client
-        .patch(
-          Uri.parse('$_baseUrl/stores/$storeId/suppliers/$supplierId'),
-          headers: {'content-type': 'application/json'},
-          body: jsonEncode(payload),
-        )
-        .timeout(const Duration(seconds: 15));
-    final decoded = _decodeAny(response.body);
-    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is Map<String, dynamic>) {
-      return decoded;
-    }
-    throw ApiException(_errorMessage(decoded, response.body), statusCode: response.statusCode);
+    final res = await patch('stores/$storeId/suppliers/$supplierId', body: payload);
+    return res is Map<String, dynamic> ? res : {};
   }
 
   Future<Map<String, dynamic>?> getSupplier({
@@ -167,13 +345,8 @@ class ApiClient {
     required String supplierId,
   }) async {
     try {
-      final response = await _client
-          .get(Uri.parse('$_baseUrl/stores/$storeId/suppliers/$supplierId'))
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) {
-        final decoded = _decodeAny(response.body);
-        if (decoded is Map<String, dynamic>) return decoded;
-      }
+      final res = await get('stores/$storeId/suppliers/$supplierId');
+      if (res is Map<String, dynamic>) return res;
       return null;
     } catch (_) {
       return null;
@@ -182,15 +355,9 @@ class ApiClient {
 
   Future<List<Map<String, dynamic>>> getSalesReports({String? status}) async {
     try {
-      final url = status != null && status.isNotEmpty
-          ? '$_baseUrl/sales-reports?status=$status'
-          : '$_baseUrl/sales-reports';
-      final response = await _client.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) {
-        final decoded = _decodeAny(response.body);
-        if (decoded is List) {
-          return decoded.whereType<Map<String, dynamic>>().toList();
-        }
+      final res = await get('sales-reports', queryParameters: status != null ? {'status': status} : null);
+      if (res is List) {
+        return res.whereType<Map<String, dynamic>>().toList();
       }
       return [];
     } catch (_) {
@@ -200,13 +367,8 @@ class ApiClient {
 
   Future<Map<String, dynamic>?> getSalesReport(String reportId) async {
     try {
-      final response = await _client
-          .get(Uri.parse('$_baseUrl/sales-reports/$reportId'))
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) {
-        final decoded = _decodeAny(response.body);
-        if (decoded is Map<String, dynamic>) return decoded;
-      }
+      final res = await get('sales-reports/$reportId');
+      if (res is Map<String, dynamic>) return res;
       return null;
     } catch (_) {
       return null;
@@ -219,19 +381,8 @@ class ApiClient {
     required List<Map<String, dynamic>> lines,
   }) async {
     try {
-      final response = await _client
-          .put(
-            Uri.parse('$_baseUrl/sales-reports/$reportId/lines'),
-            headers: {'content-type': 'application/json'},
-            body: jsonEncode({'lines': lines}),
-          )
-          .timeout(const Duration(seconds: 15));
-      final decoded = _decodeAny(response.body);
-      if (response.statusCode >= 200 &&
-          response.statusCode < 300 &&
-          decoded is Map<String, dynamic>) {
-        return decoded;
-      }
+      final res = await put('sales-reports/$reportId/lines', body: {'lines': lines});
+      if (res is Map<String, dynamic>) return res;
       return null;
     } catch (_) {
       return null;
@@ -245,25 +396,14 @@ class ApiClient {
     required String idempotencyKey,
   }) async {
     try {
-      final response = await _client
-          .post(
-            Uri.parse('$_baseUrl/sales-reports/$reportId/confirm-and-post'),
-            headers: {
-              'content-type': 'application/json',
-              'Idempotency-Key': idempotencyKey,
-            },
-            body: '{}',
-          )
-          .timeout(const Duration(seconds: 30));
-      final decoded = _decodeAny(response.body);
-      if (response.statusCode >= 200 &&
-          response.statusCode < 300 &&
-          decoded is Map<String, dynamic>) {
-        return decoded;
-      }
-      final msg = _errorMessage(decoded, response.body);
-      throw ApiException('Confirm sales report failed: $msg',
-          statusCode: response.statusCode);
+      final res = await post(
+        'sales-reports/$reportId/confirm-and-post',
+        body: {},
+        idempotencyKey: idempotencyKey,
+        timeout: const Duration(seconds: 30),
+      );
+      if (res is Map<String, dynamic>) return res;
+      return null;
     } on ApiException {
       rethrow;
     } catch (e) {
@@ -275,14 +415,8 @@ class ApiClient {
     required String storeId,
     required String productId,
   }) async {
-    final response = await _client
-        .get(Uri.parse('$_baseUrl/stores/$storeId/inventory/$productId/balance'))
-        .timeout(const Duration(seconds: 10));
-    final decoded = _decodeAny(response.body);
-    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is Map<String, dynamic>) {
-      return decoded;
-    }
-    throw ApiException(_errorMessage(decoded, response.body), statusCode: response.statusCode);
+    final res = await get('stores/$storeId/inventory/$productId/balance');
+    return res is Map<String, dynamic> ? res : {};
   }
 
   Future<Map<String, dynamic>?> postGoodsReceipt({
@@ -291,10 +425,10 @@ class ApiClient {
     required String idempotencyKey,
   }) async {
     try {
-      return await _postJson(
-        '$_baseUrl/stores/$storeId/inventory/receive',
-        payload,
-        idempotencyKey,
+      return await postGoodsReceiptStrict(
+        storeId: storeId,
+        payload: payload,
+        idempotencyKey: idempotencyKey,
       );
     } catch (_) {
       return null;
@@ -305,13 +439,14 @@ class ApiClient {
     required String storeId,
     required Map<String, dynamic> payload,
     required String idempotencyKey,
-  }) {
-    return _postJson(
-      '$_baseUrl/stores/$storeId/inventory/receive',
-      payload,
-      idempotencyKey,
+  }) async {
+    final res = await post(
+      'stores/$storeId/inventory/receive',
+      body: payload,
+      idempotencyKey: idempotencyKey,
       timeout: const Duration(seconds: 20),
     );
+    return res is Map<String, dynamic> ? res : {};
   }
 
   Future<Map<String, dynamic>?> postSalesDeduction({
@@ -320,10 +455,10 @@ class ApiClient {
     required String idempotencyKey,
   }) async {
     try {
-      return await _postJson(
-        '$_baseUrl/stores/$storeId/inventory/deduct',
-        payload,
-        idempotencyKey,
+      return await postSalesDeductionStrict(
+        storeId: storeId,
+        payload: payload,
+        idempotencyKey: idempotencyKey,
       );
     } catch (_) {
       return null;
@@ -338,12 +473,13 @@ class ApiClient {
     required String idempotencyKey,
   }) async {
     try {
-      return await _postJson(
-        '$_baseUrl/stores/$storeId/inventory/deduct',
-        payload,
-        idempotencyKey,
+      final res = await post(
+        'stores/$storeId/inventory/deduct',
+        body: payload,
+        idempotencyKey: idempotencyKey,
         timeout: const Duration(seconds: 30),
       );
+      return res is Map<String, dynamic> ? res : {};
     } on ApiException {
       rethrow;
     } on TimeoutException {
@@ -353,29 +489,6 @@ class ApiClient {
     } catch (error) {
       throw ApiException('Transaction request failed: $error');
     }
-  }
-
-  Future<Map<String, dynamic>> _postJson(
-    String url,
-    Map<String, dynamic> payload,
-    String idempotencyKey, {
-    Duration timeout = const Duration(seconds: 10),
-  }) async {
-    final response = await _client
-        .post(
-          Uri.parse(url),
-          headers: {
-            'content-type': 'application/json',
-            'Idempotency-Key': idempotencyKey,
-          },
-          body: jsonEncode(payload),
-        )
-        .timeout(timeout);
-    final decoded = _decodeAny(response.body);
-    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is Map<String, dynamic>) {
-      return decoded;
-    }
-    throw ApiException(_errorMessage(decoded, response.body), statusCode: response.statusCode);
   }
 
   Future<Map<String, dynamic>?> scanDocumentImage({
@@ -411,7 +524,7 @@ class ApiClient {
         if (response.statusCode == 201) return _decodeMap(response.body);
 
         final decoded = _decodeAny(response.body);
-        final msg = _errorMessage(decoded, response.body);
+        final msg = parseError(decoded, response.statusCode, response.body).message;
         throw ApiException('OCR failed (HTTP ${response.statusCode}): $msg', statusCode: response.statusCode);
       } on ApiException catch (e) {
         lastApiException = e;
@@ -439,16 +552,5 @@ class ApiClient {
     } catch (_) {
       return null;
     }
-  }
-
-  String _errorMessage(dynamic decoded, String rawBody) {
-    if (decoded is Map<String, dynamic>) {
-      final detail = decoded['detail'];
-      if (detail is Map<String, dynamic>) {
-        return detail['message']?.toString() ?? detail.toString();
-      }
-      if (detail != null) return detail.toString();
-    }
-    return rawBody.isEmpty ? 'The backend rejected the request.' : rawBody;
   }
 }
