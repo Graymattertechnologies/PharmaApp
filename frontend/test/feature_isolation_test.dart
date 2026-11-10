@@ -16,7 +16,7 @@ import 'package:pharmacy_app/core/services/mock_data_service.dart';
 void main() {
   group('Feature Isolation Requirements (Outward Sales Active, Catalogue & Suppliers Disabled)', () {
     testWidgets('1, 2, 3: Buttons for all three features remain visible with identical styling', (WidgetTester tester) async {
-      await tester.pumpWidget(const PharmacyApp());
+      await tester.pumpWidget(PharmacyApp(home: MainShellScreen(onLogout: () {})));
       await tester.pumpAndSettle();
 
       // 1. Outward Sales button is visible (central scan / camera action in bottom nav)
@@ -47,7 +47,7 @@ void main() {
     });
 
     testWidgets('5, 6, 7, 8, 9, 10: Clicking disabled buttons performs no action, does not navigate, does not open dialogs, and does not alter state', (WidgetTester tester) async {
-      await tester.pumpWidget(const PharmacyApp());
+      await tester.pumpWidget(PharmacyApp(home: MainShellScreen(onLogout: () {})));
       await tester.pumpAndSettle();
 
       final mockService = MockDataService();
@@ -110,7 +110,7 @@ void main() {
     });
 
     testWidgets('4, 11, 12, 13: Outward Sales button performs full navigation and workflow', (WidgetTester tester) async {
-      await tester.pumpWidget(const PharmacyApp());
+      await tester.pumpWidget(PharmacyApp(home: MainShellScreen(onLogout: () {})));
       await tester.pumpAndSettle();
 
       // 4. Tap the Outward Sales button (central scan button)

@@ -1,49 +1,114 @@
 import asyncio
 from contextlib import asynccontextmanager
 import logging
-from fastapi import FastAPI, Request
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1.router import api_router
+from app.api.router import api_router
 from app.core.config import get_settings
-from app.core.errors import AppError
-from app.db.postgres import PostgresDatabase, create_postgres_database
+from app.core.database import close_database_engine, get_async_engine, ping_database
+from app.core.errors import AppError, install_error_handlers
+from app.db.postgres import (
+    PostgresDatabase,
+    close_postgres_pool,
+    create_engine_and_sessionmaker,
+    create_postgres_database,
+    create_postgres_pool,
+    database_name,
+)
+from app.modules.catalogue_search_units.service import SeedCatalogueService
+from app.modules.customers_refills_prescriptions.dependencies import (
+    ApiError as Group3ApiError,
+    api_error_handler as group3_api_error_handler,
+)
 
-logger = logging.getLogger("pharmacy_app")
 settings = get_settings()
+logger = logging.getLogger("pharmacy.api")
+database_backend = settings.normalized_database_backend
+
+allow_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+allow_headers = [
+    "Authorization",
+    "Content-Type",
+    "Idempotency-Key",
+    "X-User-Id",
+    "X-Store-Id",
+    "X-Store-Role",
+    "X-Store-Name",
+]
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.postgres: PostgresDatabase | None = None
+    app.state.pg_pool = None
+    app.state.db_engine = None
+    app.state.mongo_client = None
     app.state.db = None
+    app.state.sql_engine = None
+    app.state.sql_sessionmaker = None
+    app.state.database_backend = database_backend
+    app.state.settings = settings
+    app.state.catalogue_service = SeedCatalogueService()
+    app.state.store_access_provider = None
+    app.state.inventory_service = None
+    app.state.notification_service = None
+
     if settings.postgres_dsn.strip():
         try:
             app.state.postgres = await create_postgres_database(settings.postgres_dsn)
             app.state.db = app.state.postgres
-            logger.info("Connected to PostgreSQL successfully.")
         except Exception as e:
-            logger.warning("Could not connect to PostgreSQL: %s. Running in durable fallback mode.", e)
+            logger.warning("Could not connect to PostgreSQL document store: %s. Running in durable fallback mode.", e)
             app.state.postgres = None
-            app.state.db = None
+
+    if settings.effective_database_url.strip():
+        try:
+            app.state.pg_pool = await create_postgres_pool()
+        except Exception:
+            logger.exception("Could not connect to PostgreSQL pool")
+        try:
+            app.state.db_engine = get_async_engine(settings.sqlalchemy_database_url)
+        except Exception:
+            logger.exception("Could not initialize SQLAlchemy engine")
+        try:
+            engine, sessionmaker = create_engine_and_sessionmaker(settings.effective_database_url)
+            app.state.sql_engine = engine
+            app.state.sql_sessionmaker = sessionmaker
+        except Exception:
+            logger.exception("Could not initialize Group 3 SQLAlchemy engine")
+    else:
+        logger.error(
+            "DATABASE_URL is not configured; database routes will return 503"
+        )
+
     try:
         yield
     finally:
-        if app.state.postgres is not None:
+        if getattr(app.state, "postgres", None) is not None:
             await app.state.postgres.close()
             app.state.postgres = None
-            app.state.db = None
+        if getattr(app.state, "mongo_client", None) is not None:
+            await app.state.mongo_client.close()
+        if getattr(app.state, "sql_engine", None) is not None:
+            await app.state.sql_engine.dispose()
+        await close_postgres_pool()
+        await close_database_engine()
 
 
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+install_error_handlers(app)
+app.add_exception_handler(Group3ApiError, group3_api_error_handler)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.parsed_cors_origins if settings.parsed_cors_origins else ["*"],
-    allow_origin_regex=r".*",
+    allow_origins=settings.parsed_cors_origins,
+    allow_origin_regex=settings.dev_cors_origin_regex if settings.is_dev else None,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=allow_methods,
+    allow_headers=allow_headers,
 )
 
 
@@ -70,20 +135,9 @@ async def api_root() -> dict[str, str]:
     }
 
 
-@app.get("/ready", tags=["System"])
-async def ready() -> dict[str, str]:
-    if app.state.postgres is None:
-        return {"status": "ready", "database": "Durable Local Store"}
-    try:
-        await app.state.postgres.ping()
-        return {"status": "ready", "database": "PostgreSQL"}
-    except Exception:
-        return {"status": "ready", "database": "Durable Local Store"}
-
-
 @app.post("/api/v1/admin/clear-database", tags=["System"])
 async def clear_database() -> dict[str, str]:
-    if app.state.postgres is not None:
+    if getattr(app.state, "postgres", None) is not None:
         await app.state.postgres.pool.execute("TRUNCATE TABLE app_documents")
     from app.modules.inventory.service import fallback_inventory_store
     from app.modules.catalogue_search_units.service import fallback_catalogue_store
@@ -96,4 +150,70 @@ async def clear_database() -> dict[str, str]:
     return {"status": "ok", "message": "All database documents and fallback stores cleared"}
 
 
-app.include_router(api_router, prefix=settings.api_v1_prefix)
+@app.get("/ready", tags=["System"])
+async def ready() -> dict[str, Any]:
+    pool = getattr(app.state, "pg_pool", None)
+    engine = getattr(app.state, "db_engine", None)
+    sql_engine = getattr(app.state, "sql_engine", None)
+    postgres_db = getattr(app.state, "postgres", None)
+
+    if pool is None and engine is None and sql_engine is None and postgres_db is None:
+        code = (
+            "DATABASE_NOT_CONFIGURED"
+            if not settings.effective_database_url.strip()
+            else "DATABASE_UNAVAILABLE"
+        )
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": code,
+                "message": "PostgreSQL is not connected. Configure DATABASE_URL and start PostgreSQL.",
+            },
+        )
+
+    if postgres_db is not None:
+        try:
+            await postgres_db.ping()
+            return {"status": "ready", "database": "PostgreSQL"}
+        except Exception:
+            logger.exception("PostgreSQL document store readiness check failed")
+
+    if pool is not None:
+        try:
+            async with pool.acquire() as connection:
+                await connection.fetchval("SELECT 1")
+            return {
+                "status": "ready",
+                "database": database_name(settings.effective_database_url),
+            }
+        except Exception:
+            logger.exception("PostgreSQL pool readiness check failed")
+
+    if engine is not None:
+        health_info = await ping_database(engine)
+        if health_info.get("status") == "healthy":
+            return {"status": "ready", "database": "postgresql"}
+
+    if sql_engine is not None:
+        try:
+            from sqlalchemy import text
+
+            async with sql_engine.connect() as connection:
+                await connection.execute(text("SELECT 1"))
+            return {"status": "ready", "database": "postgresql"}
+        except Exception:
+            logger.exception("SQLAlchemy engine readiness check failed")
+
+    raise HTTPException(
+        status_code=503,
+        detail={
+            "code": "DATABASE_UNAVAILABLE",
+            "message": "PostgreSQL readiness check failed.",
+        },
+    )
+
+
+# Mount routes under both /api and /api/v1 for seamless cross-module compatibility
+app.include_router(api_router, prefix=settings.api_prefix)
+if settings.api_v1_prefix != settings.api_prefix:
+    app.include_router(api_router, prefix=settings.api_v1_prefix)

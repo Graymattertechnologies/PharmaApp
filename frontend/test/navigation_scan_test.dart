@@ -12,7 +12,7 @@ import 'package:pharmacy_app/core/ui/scan_selection_sheet.dart';
 
 void main() {
   testWidgets('Single global Camera entry point, scan selector, viewfinder and workflow navigation test', (WidgetTester tester) async {
-    await tester.pumpWidget(const PharmacyApp());
+    await tester.pumpWidget(PharmacyApp(home: MainShellScreen(onLogout: () {})));
     await tester.pumpAndSettle();
 
     // 1. Verify Shell and 5 Bottom Navigation destinations with Camera in center

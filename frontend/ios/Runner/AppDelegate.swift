@@ -12,5 +12,27 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let channel = FlutterMethodChannel(name: "pharmacy_app/reminder_queue",
+                                       binaryMessenger: engineBridge.binaryMessenger)
+    channel.setMethodCallHandler { call, result in
+      let defaults = UserDefaults.standard
+      switch call.method {
+      case "save":
+        defaults.set(call.arguments as? String, forKey: "pharmacy_app.reminder_queue")
+        result(nil)
+      case "load":
+        result(defaults.string(forKey: "pharmacy_app.reminder_queue"))
+      case "clear":
+        defaults.removeObject(forKey: "pharmacy_app.reminder_queue")
+        result(nil)
+      case "saveSettings":
+        defaults.set(call.arguments as? String, forKey: "pharmacy_app.reminder_settings")
+        result(nil)
+      case "loadSettings":
+        result(defaults.string(forKey: "pharmacy_app.reminder_settings"))
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 }

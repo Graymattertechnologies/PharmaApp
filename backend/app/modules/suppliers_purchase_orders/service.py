@@ -691,3 +691,35 @@ class SupplierPOService:
             ]
             receipts.sort(key=lambda x: x.created_at, reverse=True)
             return receipts
+
+
+from app.modules.suppliers.service import (  # noqa: E402
+    create_order,
+    create_supplier,
+    delete_order,
+    delete_supplier,
+    find_order,
+    find_supplier,
+    list_orders,
+    list_suppliers,
+    receive_order,
+    update_order,
+    update_supplier,
+)
+
+__all__ = [
+    "InMemoryStore",
+    "SupplierPOService",
+    "fallback_store",
+    "create_order",
+    "create_supplier",
+    "delete_order",
+    "delete_supplier",
+    "find_order",
+    "find_supplier",
+    "list_orders",
+    "list_suppliers",
+    "receive_order",
+    "update_order",
+    "update_supplier",
+]
