@@ -20,6 +20,7 @@ import 'modules/inventory_batches_stock_ledger/screens/inventory_dashboard_scree
 import 'modules/inventory_batches_stock_ledger/services/inventory_service.dart';
 import 'modules/offline_sync_reliability/module.dart';
 import 'modules/outward_sales_report_scanning/module.dart';
+import 'modules/purchase_invoice_scanning/module.dart';
 import 'modules/suppliers_purchase_orders/module.dart';
 import 'modules/udhaar_credit_payments/module.dart';
 import 'modules/whatsapp_notifications/module.dart';
@@ -206,6 +207,7 @@ class _PharmacyAppState extends State<PharmacyApp> {
             '/whatsapp-notifications': (_) =>
                 const WhatsappNotificationsScreen(),
             '/suppliers': (_) => const SuppliersPurchaseOrdersScreen(),
+            '/purchase-invoices': (_) => const PurchaseInvoiceScanningScreen(),
           },
         ),
       ),

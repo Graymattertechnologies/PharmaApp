@@ -5,6 +5,7 @@ import '../theme/text_styles.dart';
 import '../localization/app_localizations.dart';
 import '../../features/camera/screens/camera_capture_screen.dart';
 import '../../features/manual_transaction/screens/manual_transaction_screen.dart';
+import '../../modules/purchase_invoice_scanning/module.dart';
 
 /// Modal bottom sheet for choosing between Purchase Invoice (Stock In)
 /// and Sales Report (Stock Out) per Section 4.3.
@@ -87,9 +88,7 @@ class ScanSelectionSheet extends StatelessWidget {
                   Navigator.of(context).pop();
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const CameraCaptureScreen(
-                        scanType: DocumentScanType.invoice,
-                      ),
+                      builder: (_) => const PurchaseInvoiceScanningScreen(),
                     ),
                   );
                 },

@@ -4,30 +4,37 @@ import warnings
 
 os.environ["MONGODB_URL"] = ""
 os.environ["MONGODB_DATABASE"] = "pharmacy_app_test"
-os.environ.setdefault("APP_ENV", "dev")
+from app.core.config import get_settings
+settings = get_settings()
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import StaticPool
 
-from app.core.database import Base
-import app.core.database as db_module
-from app.main import app, settings
-from app.modules.customers_refills_prescriptions.dependencies import (
-    get_catalogue_service,
-    get_notification_service,
-    get_repository,
-    get_store_profile,
-    get_udhaar_service,
-)
-from app.modules.customers_refills_prescriptions.interfaces import (
-    DeliveryResult,
-    LedgerEntry,
-    MedicineInfo,
-    StoreProfile,
-)
-from app.modules.customers_refills_prescriptions.repository import InMemoryRepository
+try:
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import StaticPool
+    _has_sqlalchemy = True
+except ImportError:
+    _has_sqlalchemy = False
+
+if _has_sqlalchemy:
+    from app.core.database import Base
+    import app.core.database as db_module
+    from app.main import app, settings
+    from app.modules.customers_refills_prescriptions.dependencies import (
+        get_catalogue_service,
+        get_notification_service,
+        get_repository,
+        get_store_profile,
+        get_udhaar_service,
+    )
+    from app.modules.customers_refills_prescriptions.interfaces import (
+        DeliveryResult,
+        LedgerEntry,
+        MedicineInfo,
+        StoreProfile,
+    )
+    from app.modules.customers_refills_prescriptions.repository import InMemoryRepository
 
 # Filter upstream starlette testclient deprecation notice
 warnings.filterwarnings("ignore", message=".*Using `httpx` with `starlette.testclient` is deprecated.*")

@@ -53,6 +53,16 @@ class Settings(BaseSettings):
     app_base_url: str = "http://127.0.0.1:8000"
     support_email: str = ""
 
+    # Module 4 OCR, NVIDIA & OpenAI Integration
+    ocr_provider_order: str = "tesseract,nvidia,openai"
+    tesseract_cmd: str = ""
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4o-mini"
+    openai_base_url: str = "https://api.openai.com/v1"
+    nvidia_api_key: str = ""
+    nvidia_model: str = "meta/llama-3.2-11b-vision-instruct"
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+
     @property
     def effective_database_url(self) -> str:
         return self.database_url or self.DATABASE_URL or self.postgres_url or self.postgres_dsn
@@ -113,6 +123,10 @@ class Settings(BaseSettings):
             if origin.strip()
         ]
         return origins or ["*"]
+
+    @property
+    def parsed_ocr_provider_order(self) -> list[str]:
+        return [p.strip().lower() for p in self.ocr_provider_order.split(",") if p.strip()]
 
     @property
     def is_development(self) -> bool:
