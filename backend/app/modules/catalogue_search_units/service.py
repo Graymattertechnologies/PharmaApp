@@ -1,14 +1,19 @@
 """Business logic, validation rules, unit conversions, and persistence for Module 3: Medicine Catalogue."""
 
+from __future__ import annotations
+
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from difflib import SequenceMatcher
-import re
-import uuid
-from typing import Any, List, Optional
-from fastapi import HTTPException
 import json
 from pathlib import Path
+import re
+from typing import Any, List, Optional
+import uuid
+
+from fastapi import HTTPException
+
+from app.modules.customers_refills_prescriptions.interfaces import MedicineInfo
 
 
 class CatalogueError(ValueError):
@@ -544,3 +549,34 @@ class CatalogueService:
         fallback_catalogue_store.medicines[product_id] = med
         fallback_catalogue_store._save()
         return med
+
+
+# Must stay in sync with the medicine dropdown in
+# frontend/lib/screens/setup_refill_screen.dart.
+SEED_MEDICINES: tuple[MedicineInfo, ...] = (
+    MedicineInfo("m-telma", "Telma 40", "strip", "tablet"),
+    MedicineInfo("m-metformin", "Metformin 500", "strip", "tablet"),
+    MedicineInfo("m-glycomet", "Glycomet GP 2", "strip", "tablet"),
+    MedicineInfo("m-amlodipine", "Amlodipine 5", "strip", "tablet"),
+    MedicineInfo("m-thyronorm", "Thyronorm 50", "strip", "tablet"),
+    MedicineInfo("m-ecosprin", "Ecosprin 75", "strip", "tablet"),
+    MedicineInfo("m-atorva", "Atorva 10", "strip", "tablet"),
+    MedicineInfo("m-rosuvas", "Rosuvas 10", "strip", "tablet"),
+    MedicineInfo("m-dolo", "Dolo 650", "strip", "tablet"),
+    MedicineInfo("m-pantop", "Pantop 40", "strip", "tablet"),
+)
+
+
+class SeedCatalogueService:
+    """Read-only catalogue backed by a fixed, in-memory seed list."""
+
+    def __init__(self, medicines: tuple[MedicineInfo, ...] = SEED_MEDICINES) -> None:
+        self._medicines: dict[str, MedicineInfo] = {m.medicine_id: m for m in medicines}
+
+    async def get_medicine(self, store_id: str, medicine_id: str) -> MedicineInfo | None:
+        return self._medicines.get(medicine_id)
+
+    async def search_medicines(self, store_id: str, query: str, limit: int = 20) -> list[MedicineInfo]:
+        needle = query.strip().lower()
+        matches = [m for m in self._medicines.values() if needle in m.name.lower()]
+        return matches[:limit]

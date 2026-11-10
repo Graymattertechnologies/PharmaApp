@@ -1,54 +1,86 @@
-# Pharmacy Store Application — Team Repository
+# Pharmacy Store Application
 
-Shared starter repository for the 12-module Pharmacy Store Application. It establishes conventions and a minimal API scaffold; it is **not** the finished application.
+The project has two application folders: `backend` (FastAPI) and `frontend` (Flutter). The backend uses PostgreSQL as its primary database.
 
 ## Product principles
 - Mobile-first, practical for small/rural medical shops; support Telugu and English in the product UI.
 - The Inventory, Batches & Stock Ledger is the source of truth for stock. All stock changes must be recorded through controlled ledger movements.
 - Purchase-invoice OCR and end-of-day sales-report OCR create **drafts**. Stock changes only after a user reviews and confirms the document.
 - Duplicate report submissions/retries must not apply the same movement twice.
-- Do not put MongoDB credentials in frontend/mobile code. Only the backend connects to Atlas.
+- Do not put Postgres credentials in frontend/mobile code. Only the backend connects to the database.
 - Never silently delete posted stock movements; use a reversal or adjustment with an audit trail.
 
 ## Repository layout
 ```text
 backend/        FastAPI API scaffold, shared configuration, module packages and tests
-frontend/       Framework-neutral starting notes; add the team's chosen frontend here
-docs/           Architecture, API conventions, module ownership and data rules
+frontend/       Flutter pharmacy management app across all 12 modules
 .github/        Pull request and issue templates
 ```
 
-## Get started (backend)
-Requires Python 3.11+ (use the version selected by the team if already standardized).
+## Requirements
 
-1. Create and activate a virtual environment in `backend/`.
-2. Install dependencies: `pip install -r requirements.txt`.
-3. Copy the root `.env.example` to `backend/.env` and set `MONGODB_URL` and `MONGODB_DATABASE` if you want to test Atlas connectivity.
-4. From `backend/`, run `uvicorn app.main:app --reload`.
-5. Open `http://127.0.0.1:8000/docs`; check `http://127.0.0.1:8000/health` and `http://127.0.0.1:8000/ready`.
-6. Run `pytest` from `backend/`.
+- Python 3.11 or later
+- PostgreSQL 13 or later
+- Flutter/Dart versions allowed by `frontend/pubspec.yaml`
+- Chrome, Windows desktop, or an Android emulator/device
+- Tesseract OCR installed on the backend host for bill-image OCR
 
-The `/health` endpoint only verifies the API process. `/ready` reports whether the configured database can be reached. The API can start without a configured database to allow local scaffold work; database-dependent functionality will not work until Atlas is configured.
+## Configure PostgreSQL
 
-## Team workflow
-- Create one branch per task/module: `feature/<module-short-name>` or `fix/<issue-short-name>`.
-- Open a pull request; explain the change, tests run, API/schema changes, and screenshots when applicable.
-- Do not push directly to `main`; enable branch protection and at least one review in GitHub repository settings.
-- Keep pull requests focused. Avoid editing another module's files without coordinating with that module's owner.
-- Discuss shared API contracts and database changes before implementation. Do not independently change common conventions.
-- Never commit `.env`, access tokens, patient/customer data, database dumps, or real invoices.
+1. Start the local PostgreSQL service. If it is already listening on port 5432, do not start a second server.
+2. Create `pharmacy_store_dev` (or `medishop_dev`) only if it does not already exist. Do not drop or recreate a database that contains application data.
+3. Copy `backend/.env.example` to `backend/.env` if a local env file does not already exist. Set `DATABASE_URL` to the connection string for the intended database and set a unique `JWT_ACCESS_SECRET` of at least 32 bytes. Keep the env file and database credentials out of source control and out of the Flutter app.
+4. In PowerShell, initialize the schema and seed missing demo accounts:
 
-## Important docs
-- [Architecture](docs/architecture.md)
-- [Module ownership](docs/team-module-map.md)
-- [API conventions](docs/api-conventions.md)
-- [Data and stock-ledger rules](docs/data-and-stock-rules.md)
-- [Frontend starting notes](frontend/README.md)
+   ```powershell
+   Set-Location backend
+   .\.venv\Scripts\Activate.ps1
+   python -m scripts.init_db
+   python -m scripts.seed_demo
+   ```
 
-## Before calling a module complete
-- The feature works from UI through API to database.
-- Validation and permission checks are server-side.
-- Relevant tests pass; failure paths and retries have been tested.
-- Duplicate requests cannot create duplicate financial/stock effects.
-- No secrets or real customer/store data are included in commits.
-- API and setup documentation are updated.
+   If `backend/.venv` does not exist, create it with `python -m venv .venv`, then install `python -m pip install -r requirements.txt`.
+
+## Run the application
+
+Start the API in one PowerShell window:
+
+```powershell
+Set-Location backend
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Verify `http://127.0.0.1:8000/health` and `http://127.0.0.1:8000/ready`.
+
+Start Flutter in another PowerShell window:
+
+```powershell
+Set-Location frontend
+flutter pub get
+flutter run -d web-server --web-hostname 127.0.0.1 --web-port 5200 --dart-define=API_BASE_URL=http://127.0.0.1:8000
+```
+
+Open `http://127.0.0.1:5200`. FastAPI endpoints use the `/api` and `/api/v1` prefixes; interactive API docs are at `http://127.0.0.1:8000/docs`.
+
+## Verify changes
+
+```powershell
+Set-Location backend
+python -m pytest -q
+python -m compileall -q app scripts tests
+```
+
+```powershell
+Set-Location frontend
+flutter analyze
+flutter test
+flutter build web --dart-define=API_BASE_URL=http://127.0.0.1:8000
+```
+
+## Data and operational notes
+
+- Inventory quantities are recorded in `stock_movements`; stock adjustments are transactional. Review supplier invoice/OCR suggestions before adding stock.
+- Bill-image OCR requires both the Python packages and the Tesseract executable. OCR only suggests bill lines; it does not alter inventory.
+- Email delivery requires SMTP configuration. Without SMTP, recorded notifications remain available in the app.
+- The API remains available for liveness when PostgreSQL is unavailable, but `/ready` and database-backed operations return an explicit error; they never use a fallback database.
+- Never commit env files, tokens, database dumps, patient/customer data, or real invoices.
