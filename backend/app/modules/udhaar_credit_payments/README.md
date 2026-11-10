@@ -26,20 +26,7 @@ PostgreSQL stores one `udhaar_accounts` row per store/customer and append-only
 rounding errors. Composite store/customer foreign keys tie ledger rows to the
 existing customer ID.
 
-Opening balances submitted through the Customer create endpoint are recorded
-in this same ledger. The customer document remains the source for names, phone
-numbers, reminder preferences, and archive state; no duplicate customer is
-created by Udhaar.
-
-## Integration and database setup
-
-Store authorization is injected through `StoreAccessProvider`. Until the
-authentication module supplies that provider, the scaffold header fallback is
-restricted to development mode and production requests fail closed.
-
-Configure a private `DATABASE_URL` and `DATABASE_BACKEND=postgresql` in
-`backend/.env`. The migration chain is `20261022_0001` -> `20261023_0002` ->
-`20261023_0003`. The files are prepared but unapplied; obtain database-owner
-approval before running `alembic upgrade head` from `backend/`. A reminder
-history row means staff confirmed the action; it does not mean WhatsApp delivery
-occurred.
+## Rules
+- Follow the PostgreSQL and API guidance in the repository README.
+- Enforce authentication and store-level authorization on the backend.
+- Add tests for success, validation errors, permissions, retries, and relevant integration paths.
