@@ -12,6 +12,8 @@ def test_health_endpoint() -> None:
 
 def test_ready_without_database_configuration() -> None:
     with TestClient(app) as client:
+        app.state.db = None
+        app.state.pg_pool = None
         response = client.get("/ready")
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "DATABASE_NOT_CONFIGURED"

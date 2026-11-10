@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../theme/colors.dart';
 import '../theme/text_styles.dart';
 import '../localization/app_localizations.dart';
+import '../../features/camera/screens/camera_capture_screen.dart';
+import '../../features/manual_transaction/screens/manual_transaction_screen.dart';
+import '../../modules/purchase_invoice_scanning/module.dart';
 
-/// Modal bottom sheet for document types.
-/// The buttons are visually preserved per requirements,
-/// with external feature actions disabled.
+/// Modal bottom sheet for choosing between Purchase Invoice (Stock In)
+/// and Sales Report (Stock Out) per Section 4.3.
 class ScanSelectionSheet extends StatelessWidget {
   const ScanSelectionSheet({super.key});
 
@@ -56,7 +58,7 @@ class ScanSelectionSheet extends StatelessWidget {
               ),
               const SizedBox(height: 18),
 
-              // Sheet title & subtitle
+              // Sheet title & subtitle per Section 4.3
               Text(
                 strings.whatWouldYouLikeToScan,
                 style: AppTypography.screenTitle,
@@ -83,14 +85,19 @@ class ScanSelectionSheet extends StatelessWidget {
                 iconFg: AppColors.matchaDeep,
                 borderColor: AppColors.matcha,
                 onTap: () {
-                  // Button preserved for visuals, feature inactive per requirements
                   Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const PurchaseInvoiceScanningScreen(),
+                    ),
+                  );
                 },
               ),
               const SizedBox(height: 12),
 
               // Card 2: Sales Report / Bill Scan (Stock Out)
               _buildScanOptionCard(
+                key: const Key('outward_sales_scan_card'),
                 context: context,
                 title: strings.salesReport,
                 subtitle: strings.recordSoldMedicines,
@@ -102,8 +109,14 @@ class ScanSelectionSheet extends StatelessWidget {
                 iconFg: AppColors.carob,
                 borderColor: AppColors.chai,
                 onTap: () {
-                  // Button preserved for visuals, feature inactive per requirements
                   Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const CameraCaptureScreen(
+                        scanType: DocumentScanType.salesReport,
+                      ),
+                    ),
+                  );
                 },
               ),
               const SizedBox(height: 12),
@@ -121,8 +134,12 @@ class ScanSelectionSheet extends StatelessWidget {
                 iconFg: AppColors.matchaDeep,
                 borderColor: AppColors.pistache,
                 onTap: () {
-                  // Button preserved for visuals, feature inactive per requirements
                   Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ManualTransactionScreen(),
+                    ),
+                  );
                 },
               ),
             ],
@@ -133,6 +150,7 @@ class ScanSelectionSheet extends StatelessWidget {
   }
 
   Widget _buildScanOptionCard({
+    Key? key,
     required BuildContext context,
     required String title,
     required String subtitle,
@@ -153,12 +171,14 @@ class ScanSelectionSheet extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
+        key: key,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Icon Container
               Container(
                 width: 48,
                 height: 48,
@@ -169,6 +189,8 @@ class ScanSelectionSheet extends StatelessWidget {
                 child: Icon(icon, color: iconFg, size: 26),
               ),
               const SizedBox(width: 14),
+
+              // Title, Subtitle & Badge
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -185,6 +207,7 @@ class ScanSelectionSheet extends StatelessWidget {
                             fontSize: 16,
                           ),
                         ),
+                        // Supporting Badge (Stock In / Stock Out)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,

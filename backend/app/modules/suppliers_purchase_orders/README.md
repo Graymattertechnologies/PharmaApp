@@ -1,6 +1,7 @@
-# Module 4: Suppliers, Purchase Orders & Goods Receipt
+# Supplier Management, Purchase Orders & Goods Receipt (Module 4)
 
-**Status:** Implemented (Full Feature).
+**Owner:** Member 3 (Aditya Pakki)  
+**Status:** Implemented (Full Feature) & Verified with Automated Tests.
 
 ## Scope
 Complete procurement lifecycle for pharmacy stores:
@@ -15,20 +16,32 @@ Follows the modular-monolith `Router -> Service -> Repository -> Database` archi
 - `router.py`: Thin HTTP routing for `/api/v1/stores/{store_id}/suppliers` and `/api/v1/stores/{store_id}/purchase-orders`
 - `schemas.py`: Pydantic input/output schemas with full validation
 - `service.py`: Business logic, status state transitions, goods receipt verification
-- `repository.py`: Direct MongoDB operations on `suppliers`, `purchase_orders`, `goods_receipts`, `purchase_order_audits`
+- `repository.py`: Persistence operations on `suppliers`, `purchase_orders`, `goods_receipts`, `purchase_order_audits`
 - `models.py`: Internal domain models and audit structures
 
-## Endpoints
-- `POST /api/v1/stores/{store_id}/suppliers`: Create supplier
-- `GET /api/v1/stores/{store_id}/suppliers`: List suppliers
-- `GET /api/v1/stores/{store_id}/suppliers/{supplier_id}`: Get supplier detail
-- `PATCH /api/v1/stores/{store_id}/suppliers/{supplier_id}`: Update supplier
-- `DELETE /api/v1/stores/{store_id}/suppliers/{supplier_id}`: Soft delete supplier
-- `POST /api/v1/stores/{store_id}/purchase-orders`: Create PO
-- `GET /api/v1/stores/{store_id}/purchase-orders`: List POs
-- `GET /api/v1/stores/{store_id}/purchase-orders/{po_id}`: Get PO detail
-- `PATCH /api/v1/stores/{store_id}/purchase-orders/{po_id}`: Update PO
-- `POST /api/v1/stores/{store_id}/purchase-orders/{po_id}/send`: Mark PO as Sent
-- `POST /api/v1/stores/{store_id}/purchase-orders/{po_id}/cancel`: Cancel PO
-- `POST /api/v1/stores/{store_id}/purchase-orders/{po_id}/receipts`: Record Goods Receipt
-- `GET /api/v1/stores/{store_id}/purchase-orders/{po_id}/audit-history`: Retrieve audit log
+## Implemented API Endpoints (`/api/v1/stores/{store_id}`)
+
+### 1. Suppliers
+- `POST /suppliers`: Register new medicine supplier / distributor (auto-generates sequential code `SUP-000001`).
+- `GET /suppliers`: List suppliers for the store (supports `active_only` filter, `search`, `skip`, `limit`).
+- `GET /suppliers/{supplier_id}`: Retrieve single supplier by ID.
+- `PATCH /suppliers/{supplier_id}`: Update contact person, payment terms, or active state.
+- `DELETE /suppliers/{supplier_id}`: Soft delete supplier with active order dependency check.
+
+### 2. Purchase Orders
+- `POST /purchase-orders`: Create a purchase order in `Draft` status with multiple line items.
+- `GET /purchase-orders`: List purchase orders (supports `status` filter: Draft, Sent, Partially Received, Received, Cancelled).
+- `GET /purchase-orders/{po_id}`: Retrieve PO details with line-item progress.
+- `PATCH /purchase-orders/{po_id}`: Update draft purchase order.
+- `PATCH /purchase-orders/{po_id}/status`: Transition PO status.
+- `POST /purchase-orders/{po_id}/send`: Transition `Draft` PO to `Sent` (awaiting delivery). Does NOT modify inventory.
+- `POST /purchase-orders/{po_id}/cancel`: Cancel a PO before any goods receipts have been posted.
+- `POST /purchase-orders/{po_id}/items`: Add line item to draft PO.
+- `PATCH /purchase-orders/{po_id}/items/{item_index}`: Update line item on draft PO.
+- `DELETE /purchase-orders/{po_id}/items/{item_index}`: Remove line item from draft PO.
+- `GET /purchase-orders/{po_id}/audit-history`: Retrieve full PO audit log.
+
+### 3. Goods Receipts & Inward Stock Ledger
+- `POST /purchase-orders/{po_id}/receipts`: Physical count verification and posting.
+- `GET /purchase-orders/{po_id}/receipts`: List goods receipts recorded against a specific PO.
+- `GET /goods-receipts`: List all historical goods receipts for the store.

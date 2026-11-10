@@ -56,45 +56,50 @@ class BottomNavBar extends StatelessWidget {
 
               // 3. Central Prominent Scan Action (Section 4.1 & 4.3)
               Expanded(
-                child: InkWell(
-                  onTap: onScanTap,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: AppColors.matchaDeep,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.matchaDeep.withValues(
-                                alpha: 0.28,
+                child: Semantics(
+                  label: 'Outward Sales',
+                  button: true,
+                  child: InkWell(
+                    key: const Key('outward_sales_button'),
+                    onTap: onScanTap,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.matchaDeep,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.matchaDeep.withValues(
+                                  alpha: 0.28,
+                                ),
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
                               ),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_outlined,
+                            size: 22,
+                            color: Colors.white,
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.camera_alt_outlined,
-                          size: 22,
-                          color: Colors.white,
+                        const SizedBox(height: 3),
+                        Text(
+                          strings.navScan,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.matchaDeep,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        strings.navScan,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.matchaDeep,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -130,38 +135,60 @@ class BottomNavBar extends StatelessWidget {
     required String label,
     required bool isSelected,
   }) {
+    // Feature 1: Catalogue Medicine Search (index == 1)
+    // Feature 2: Suppliers and Purchase Orders (index == 2)
+    final bool isDisabledFeature = (index == 1 || index == 2);
+    final Key? itemKey = index == 1
+        ? const Key('catalogue_medicine_search_button')
+        : index == 2
+            ? const Key('suppliers_purchase_orders_button')
+            : null;
+
     return Expanded(
-      child: InkWell(
-        onTap: () => onTap(index),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? AppColors.matcha.withValues(alpha: 0.25)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
+      child: Semantics(
+        label: index == 1
+            ? 'Catalogue Medicine Search'
+            : index == 2
+                ? 'Suppliers and Purchase Orders'
+                : label,
+        button: true,
+        child: InkWell(
+          key: itemKey,
+          onTap: isDisabledFeature
+              ? () {
+                  // Intentionally disabled.
+                }
+              : () => onTap(index),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? AppColors.matcha.withValues(alpha: 0.25)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  isSelected ? selectedIcon : unselectedIcon,
+                  size: 22,
+                  color: isSelected ? AppColors.matchaDeep : AppColors.inkSoft,
+                ),
               ),
-              child: Icon(
-                isSelected ? selectedIcon : unselectedIcon,
-                size: 22,
-                color: isSelected ? AppColors.matchaDeep : AppColors.inkSoft,
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? AppColors.matchaDeep : AppColors.inkSoft,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? AppColors.matchaDeep : AppColors.inkSoft,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

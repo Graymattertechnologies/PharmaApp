@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/colors.dart';
+import '../theme/text_styles.dart';
 
 /// FilterChipsRow: horizontal scrollable single-selection chips (PART 4.7).
 class FilterChipsRow<T> extends StatelessWidget {

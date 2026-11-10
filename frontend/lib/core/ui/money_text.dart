@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/colors.dart';
 import '../theme/text_styles.dart';
 
 /// Formats paise / rupee decimals using Indian digit grouping (PART 4.7, D8).

@@ -4,10 +4,9 @@ Routes delegate all business logic to SupplierPOService and persistence to Suppl
 """
 
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 
 from app.common.auth import get_current_user, verify_store_access
-from app.common.exceptions import DatabaseNotConfiguredException
 from app.modules.suppliers_purchase_orders.schemas import (
     GoodsReceiptCreate,
     GoodsReceiptOut,
@@ -28,8 +27,6 @@ router = APIRouter(prefix="/stores/{store_id}", tags=["Suppliers & Purchase Orde
 
 def get_service(request: Request) -> SupplierPOService:
     db = getattr(request.app.state, "db", None)
-    if db is None:
-        raise DatabaseNotConfiguredException()
     return SupplierPOService(db=db)
 
 
@@ -281,6 +278,7 @@ async def record_goods_receipt(
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
     current_user: dict = Depends(get_current_user),
 ) -> GoodsReceiptOut:
+    """Physically verify and post goods receipt."""
     verify_store_access(store_id, current_user)
     service = get_service(request)
     result, is_created = await service.record_goods_receipt(
@@ -301,6 +299,7 @@ async def list_po_receipts(
     request: Request,
     current_user: dict = Depends(get_current_user),
 ) -> List[GoodsReceiptOut]:
+    """List historical goods receipts recorded against a purchase order."""
     verify_store_access(store_id, current_user)
     service = get_service(request)
     return await service.list_goods_receipts(store_id, po_id=po_id)
@@ -312,6 +311,7 @@ async def list_all_goods_receipts(
     request: Request,
     current_user: dict = Depends(get_current_user),
 ) -> List[GoodsReceiptOut]:
+    """List all historical goods receipts for the store."""
     verify_store_access(store_id, current_user)
     service = get_service(request)
     return await service.list_goods_receipts(store_id)

@@ -1,0 +1,1 @@
+export 'package:pharmacy_app/modules/outward_sales_report_scanning/widgets/sales_stock_deduction_summary_card.dart';

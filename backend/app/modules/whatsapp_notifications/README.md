@@ -1,12 +1,17 @@
-# WhatsApp & Notifications
+# WhatsApp & Notifications (Module 10)
 
-**Status:** Scaffold / not implemented.
+**Status:** Implemented
 
 ## Scope
-Define this module's user stories, screens, API contract, data ownership, validation, error cases, and tests before implementation.
+Bilingual (Telugu & English) WhatsApp message templates, manual and guided bulk WhatsApp reminder logging, refill reminder dispatch, and Udhaar WhatsApp reminder status tracking.
 
-## Rules
-- Follow `docs/api-conventions.md` and `docs/data-and-stock-rules.md`.
-- Enforce authentication and store-level authorization on the backend.
-- Add tests for success, validation errors, permissions, retries, and relevant integration paths.
-- Update this README when endpoints, collections, environment variables, or setup steps are added.
+## Endpoints
+- `GET /api/v1/stores/{store_id}/whatsapp/templates`
+- `GET /api/v1/stores/{store_id}/whatsapp/udhaar-reminders/status`
+- `GET /api/v1/stores/{store_id}/refills/{refill_id}/reminders`
+- `POST /api/v1/stores/{store_id}/refills/{refill_id}/reminders/send-now`
+- `POST /api/v1/stores/{store_id}/refills/{refill_id}/reminders/manual-sent`
+- `POST /api/v1/stores/{store_id}/refills/{refill_id}/reminders/call`
+- `POST /api/v1/stores/{store_id}/customers/{customer_id}/reminder-logs/manual-sent`
+- `GET /api/v1/stores/{store_id}/udhaar/reminders/status`
+- `POST /api/v1/stores/{store_id}/udhaar/{customer_id}/reminder`

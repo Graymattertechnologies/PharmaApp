@@ -1,30 +1,27 @@
-"""Business logic, validation rules, unit conversions, and service for Module 3: Medicine Catalogue."""
+"""Business logic, validation rules, unit conversions, and persistence for Module 3: Medicine Catalogue."""
+
+from __future__ import annotations
 
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from difflib import SequenceMatcher
-import uuid
+import json
+from pathlib import Path
+import re
 from typing import Any, List, Optional
+import uuid
 
-from app.common.exceptions import (
-    ConflictException,
-    NotFoundException,
-    PharmacyException,
-    ValidationException,
-)
-from app.modules.catalogue_search_units.repository import CatalogueRepository
+from fastapi import HTTPException
+
+from app.modules.customers_refills_prescriptions.interfaces import MedicineInfo
 
 
-class CatalogueError(ValidationException):
+class CatalogueError(ValueError):
     """Business rule violation for medicine catalogue."""
-    def __init__(self, message: str):
-        super().__init__(message=message, code="CATALOGUE_VALIDATION_ERROR")
 
 
-class ConversionError(ValidationException):
+class ConversionError(ValueError):
     """Business rule violation for pack and unit conversions."""
-    def __init__(self, message: str):
-        super().__init__(message=message, code="CONVERSION_ERROR")
 
 
 ALLOWED_FORMS = {"tablet", "strip", "bottle", "injection", "tube", "other"}
@@ -76,18 +73,21 @@ def conversion_factor(conversions: list, pack_unit: str) -> int:
 
 
 def packs_to_units(packs: int, factor: int) -> int:
+    """e.g. 2 strips of 15 tablets = 30 tablets."""
     if packs < 0 or factor < 1:
         raise ConversionError("Packs cannot be negative, and the factor must be at least 1.")
     return packs * factor
 
 
 def units_to_packs(units: int, factor: int) -> tuple[int, int]:
+    """e.g. 293 tablets with factor 15 = (19 strips, 8 loose tablets)."""
     if units < 0 or factor < 1:
         raise ConversionError("Units cannot be negative, and the factor must be at least 1.")
     return units // factor, units % factor
 
 
 def loose_unit_price(pack_price: float, factor: int) -> Decimal:
+    """Loose unit price = pack price / factor, rounded to 2 decimal places (paise)."""
     if factor < 1:
         raise ConversionError("The factor must be at least 1.")
     price = Decimal(str(pack_price)) / Decimal(factor)
@@ -107,6 +107,7 @@ def compute_search_score(document: dict, query: str) -> float:
     if not wanted:
         return 0.0
 
+    # Direct ID match
     doc_id = str(document.get("id") or document.get("_id") or "").lower()
     if wanted == doc_id or wanted in doc_id:
         return 1.0
@@ -192,13 +193,190 @@ def manufacturer_warnings(candidate: dict, existing: list) -> list:
 
 
 # ==============================================================================
-# CATALOGUE SERVICE
+# IN-MEMORY REPOSITORY & PERSISTENCE
 # ==============================================================================
+
+_FALLBACK_STORE_PATH = Path(__file__).resolve().parents[3] / "data" / "catalogue_store.json"
+
+
+class InMemoryCatalogueStore:
+    def __init__(self):
+        self.medicines: dict[str, dict[str, Any]] = {}
+        self._load()
+        if not self.medicines:
+            self.seed_sample_data()
+            self._save()
+
+    def _load(self):
+        try:
+            if _FALLBACK_STORE_PATH.exists():
+                with open(_FALLBACK_STORE_PATH, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    if isinstance(data, dict):
+                        self.medicines = data
+        except Exception:
+            pass
+
+    def _save(self):
+        try:
+            _FALLBACK_STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            with open(_FALLBACK_STORE_PATH, "w", encoding="utf-8") as f:
+                json.dump(self.medicines, f, indent=2, default=str)
+        except Exception:
+            pass
+
+    def clear(self):
+        self.medicines.clear()
+        self._save()
+
+    def seed_sample_data(self):
+        samples = [
+            {
+                "id": "med-000101",
+                "catalogue_scope": "shared",
+                "brand_name": "Dolo",
+                "generic_name": "Paracetamol",
+                "strength_value": 650.0,
+                "strength_unit": "mg",
+                "form": "tablet",
+                "category": "medicine",
+                "base_unit": "tablet",
+                "status": "active",
+                "manufacturer": "Micro Labs",
+                "unit_conversions": [{"pack_unit": "strip", "factor": 15}],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            },
+            {
+                "id": "med-000102",
+                "catalogue_scope": "shared",
+                "brand_name": "Dolo",
+                "generic_name": "Paracetamol",
+                "strength_value": 500.0,
+                "strength_unit": "mg",
+                "form": "tablet",
+                "category": "medicine",
+                "base_unit": "tablet",
+                "status": "active",
+                "manufacturer": "Micro Labs",
+                "unit_conversions": [{"pack_unit": "strip", "factor": 15}],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            },
+            {
+                "id": "med-000103",
+                "catalogue_scope": "shared",
+                "brand_name": "Pan",
+                "generic_name": "Pantoprazole",
+                "strength_value": 40.0,
+                "strength_unit": "mg",
+                "form": "tablet",
+                "category": "medicine",
+                "base_unit": "tablet",
+                "status": "active",
+                "manufacturer": "Alkem",
+                "unit_conversions": [{"pack_unit": "strip", "factor": 10}],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            },
+            {
+                "id": "med-000104",
+                "catalogue_scope": "shared",
+                "brand_name": "Cotton roll",
+                "generic_name": None,
+                "strength_value": None,
+                "strength_unit": None,
+                "form": "other",
+                "category": "clinic",
+                "base_unit": "piece",
+                "status": "active",
+                "manufacturer": "Sample Surgicals",
+                "unit_conversions": [{"pack_unit": "pack", "factor": 1}],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            },
+            {
+                "id": "med-000105",
+                "catalogue_scope": "shared",
+                "brand_name": "Azithral",
+                "generic_name": "Azithromycin",
+                "strength_value": 500.0,
+                "strength_unit": "mg",
+                "form": "tablet",
+                "category": "medicine",
+                "base_unit": "tablet",
+                "status": "active",
+                "manufacturer": "Alembic",
+                "unit_conversions": [{"pack_unit": "strip", "factor": 5}],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            },
+            {
+                "id": "med-000106",
+                "catalogue_scope": "shared",
+                "brand_name": "Betadine",
+                "generic_name": "Povidone Iodine",
+                "strength_value": 10.0,
+                "strength_unit": "%",
+                "form": "tube",
+                "category": "derma",
+                "base_unit": "tube",
+                "status": "inactive",
+                "manufacturer": "Win-Medicare",
+                "unit_conversions": [{"pack_unit": "box", "factor": 1}],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            },
+            {
+                "id": "med-000456",
+                "catalogue_scope": "shared",
+                "brand_name": "Crocin 500 Advance",
+                "generic_name": "Paracetamol",
+                "strength_value": 500.0,
+                "strength_unit": "mg",
+                "form": "tablet",
+                "category": "medicine",
+                "base_unit": "tablet",
+                "status": "active",
+                "manufacturer": "GlaxoSmithKline",
+                "unit_conversions": [{"pack_unit": "strip", "factor": 15}],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            },
+            {
+                "id": "med-000112",
+                "catalogue_scope": "shared",
+                "brand_name": "Amoxil 500",
+                "generic_name": "Amoxicillin",
+                "strength_value": 500.0,
+                "strength_unit": "mg",
+                "form": "tablet",
+                "category": "medicine",
+                "base_unit": "tablet",
+                "status": "active",
+                "manufacturer": "GSK",
+                "unit_conversions": [{"pack_unit": "strip", "factor": 10}],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            },
+            {
+                "id": "med-000113",
+                "catalogue_scope": "shared",
+                "brand_name": "Cetzine 10",
+                "generic_name": "Cetirizine",
+                "strength_value": 10.0,
+                "strength_unit": "mg",
+                "form": "tablet",
+                "category": "medicine",
+                "base_unit": "tablet",
+                "status": "active",
+                "manufacturer": "GSK",
+                "unit_conversions": [{"pack_unit": "strip", "factor": 10}],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            },
+        ]
+        for s in samples:
+            self.medicines[s["id"]] = s
+
+
+fallback_catalogue_store = InMemoryCatalogueStore()
+
 
 class CatalogueService:
     def __init__(self, db: Any = None):
         self.db = db
-        self.repo = CatalogueRepository(db=db)
 
     async def create_medicine(self, data: dict) -> dict:
         check_new_medicine(data)
@@ -212,30 +390,49 @@ class CatalogueService:
                 same_strength_unit = _clean(item.get("strength_unit")) == _clean(data.get("strength_unit"))
                 same_form = _clean(item.get("form")) == _clean(data.get("form"))
                 if same_name and same_strength_val and same_strength_unit and same_form:
-                    raise ConflictException(
-                        "This active medicine already exists in the catalogue.",
-                        code="DUPLICATE_MEDICINE",
-                    )
+                    raise HTTPException(status_code=409, detail="This active medicine already exists in the catalogue.")
 
         warnings = manufacturer_warnings(data, existing_all)
 
         med_id = f"MED-{uuid.uuid4().hex[:6].upper()}"
-        now_str = datetime.now(timezone.utc).isoformat()
         doc = {
             **data,
             "id": med_id,
             "productId": med_id,
             "status": "active",
-            "is_deleted": False,
-            "created_at": now_str,
-            "updated_at": now_str,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
         }
 
-        await self.repo.insert_medicine(doc)
+        if self.db is not None:
+            products_col = self.db["products"]
+            insert_doc = {**doc}
+            await products_col.insert_one(insert_doc)
+        else:
+            fallback_catalogue_store.medicines[med_id] = doc
+            fallback_catalogue_store._save()
+
         return {"id": med_id, "brand_name": doc["brand_name"], "warnings": warnings}
 
+    async def _ensure_seed_products(self) -> None:
+        if self.db is not None:
+            products_col = self.db["products"]
+            existing = await products_col.find({}).limit(1).to_list(1)
+            if not existing:
+                for s in fallback_catalogue_store.medicines.values():
+                    await products_col.insert_one(dict(s))
+
     async def get_medicine(self, product_id: str) -> Optional[dict]:
-        return await self.repo.get_medicine_by_id(product_id)
+        await self._ensure_seed_products()
+        if self.db is not None:
+            products_col = self.db["products"]
+            conds: list[dict[str, Any]] = [{"id": product_id}, {"productId": product_id}]
+            doc = await products_col.find_one({"$or": conds})
+            if doc:
+                doc["id"] = str(doc.get("id") or doc.get("productId") or doc.get("_id"))
+                return doc
+            return None
+        return fallback_catalogue_store.medicines.get(product_id)
 
     async def list_medicines(
         self,
@@ -245,7 +442,40 @@ class CatalogueService:
         form: Optional[str] = None,
         limit: int = 100,
     ) -> List[dict]:
-        return await self.repo.list_medicines(status=status, scope=scope, category=category, form=form, limit=limit)
+        await self._ensure_seed_products()
+        if self.db is not None:
+            products_col = self.db["products"]
+            query: dict[str, Any] = {}
+            if status != "all":
+                query["status"] = status
+            if scope:
+                query["catalogue_scope"] = scope
+            if category:
+                query["category"] = category
+            if form:
+                query["form"] = form
+            cursor = products_col.find(query).limit(limit)
+            docs = await cursor.to_list(length=limit)
+            out = []
+            for d in docs:
+                d["id"] = str(d.get("id") or d.get("productId") or d.pop("_id", ""))
+                out.append(d)
+            return out
+
+        # In-memory store
+        items = list(fallback_catalogue_store.medicines.values())
+        filtered = []
+        for m in items:
+            if status != "all" and m.get("status") != status:
+                continue
+            if scope and m.get("catalogue_scope") != scope:
+                continue
+            if category and m.get("category") != category:
+                continue
+            if form and m.get("form") != form:
+                continue
+            filtered.append(m)
+        return filtered[:limit]
 
     async def search_medicines(
         self,
@@ -265,7 +495,7 @@ class CatalogueService:
         check_changes(changes)
         med = await self.get_medicine(product_id)
         if not med:
-            raise NotFoundException("Medicine not found.", code="MEDICINE_NOT_FOUND")
+            raise HTTPException(status_code=404, detail="Medicine not found.")
 
         # Ensure edit does not create a duplicate active medicine
         new_name = changes.get("brand_name", med.get("brand_name"))
@@ -281,22 +511,72 @@ class CatalogueService:
                 same_strength_unit = _clean(item.get("strength_unit")) == _clean(new_strength_unit)
                 same_form = _clean(item.get("form")) == _clean(new_form)
                 if same_name and same_strength_val and same_strength_unit and same_form:
-                    raise ConflictException(
-                        "Another active medicine with this name, strength, and form already exists.",
-                        code="DUPLICATE_MEDICINE",
-                    )
+                    raise HTTPException(status_code=409, detail="Another active medicine with this name, strength, and form already exists.")
 
-        updated = await self.repo.update_medicine(product_id, changes)
-        if not updated:
-            raise NotFoundException("Medicine not found.", code="MEDICINE_NOT_FOUND")
-        return updated
+        updated_fields = {
+            **changes,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+        if self.db is not None:
+            products_col = self.db["products"]
+            q = {"$or": [{"id": product_id}, {"productId": product_id}]}
+            await products_col.update_one(q, {"$set": updated_fields})
+            return await self.get_medicine(product_id)  # type: ignore
+
+        med.update(updated_fields)
+        fallback_catalogue_store.medicines[product_id] = med
+        fallback_catalogue_store._save()
+        return med
 
     async def deactivate_medicine(self, product_id: str) -> dict:
         med = await self.get_medicine(product_id)
         if not med:
-            raise NotFoundException("Medicine not found.", code="MEDICINE_NOT_FOUND")
+            raise HTTPException(status_code=404, detail="Medicine not found.")
 
-        updated = await self.repo.update_medicine(product_id, {"status": "inactive"})
-        if not updated:
-            raise NotFoundException("Medicine not found.", code="MEDICINE_NOT_FOUND")
-        return updated
+        # Deactivation rule: medicines are never deleted, only marked inactive
+        updated_fields = {
+            "status": "inactive",
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        if self.db is not None:
+            products_col = self.db["products"]
+            q = {"$or": [{"id": product_id}, {"productId": product_id}]}
+            await products_col.update_one(q, {"$set": updated_fields})
+            return await self.get_medicine(product_id)  # type: ignore
+
+        med.update(updated_fields)
+        fallback_catalogue_store.medicines[product_id] = med
+        fallback_catalogue_store._save()
+        return med
+
+
+# Must stay in sync with the medicine dropdown in
+# frontend/lib/screens/setup_refill_screen.dart.
+SEED_MEDICINES: tuple[MedicineInfo, ...] = (
+    MedicineInfo("m-telma", "Telma 40", "strip", "tablet"),
+    MedicineInfo("m-metformin", "Metformin 500", "strip", "tablet"),
+    MedicineInfo("m-glycomet", "Glycomet GP 2", "strip", "tablet"),
+    MedicineInfo("m-amlodipine", "Amlodipine 5", "strip", "tablet"),
+    MedicineInfo("m-thyronorm", "Thyronorm 50", "strip", "tablet"),
+    MedicineInfo("m-ecosprin", "Ecosprin 75", "strip", "tablet"),
+    MedicineInfo("m-atorva", "Atorva 10", "strip", "tablet"),
+    MedicineInfo("m-rosuvas", "Rosuvas 10", "strip", "tablet"),
+    MedicineInfo("m-dolo", "Dolo 650", "strip", "tablet"),
+    MedicineInfo("m-pantop", "Pantop 40", "strip", "tablet"),
+)
+
+
+class SeedCatalogueService:
+    """Read-only catalogue backed by a fixed, in-memory seed list."""
+
+    def __init__(self, medicines: tuple[MedicineInfo, ...] = SEED_MEDICINES) -> None:
+        self._medicines: dict[str, MedicineInfo] = {m.medicine_id: m for m in medicines}
+
+    async def get_medicine(self, store_id: str, medicine_id: str) -> MedicineInfo | None:
+        return self._medicines.get(medicine_id)
+
+    async def search_medicines(self, store_id: str, query: str, limit: int = 20) -> list[MedicineInfo]:
+        needle = query.strip().lower()
+        matches = [m for m in self._medicines.values() if needle in m.name.lower()]
+        return matches[:limit]

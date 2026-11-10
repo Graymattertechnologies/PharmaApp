@@ -37,6 +37,38 @@ from app.modules.suppliers_purchase_orders.schemas import (
 )
 
 
+class InMemoryStore:
+    """In-memory datastore for unit tests or environments where PostgreSQL is unconfigured."""
+
+    def __init__(self):
+        self.suppliers: dict[str, dict[str, Any]] = {}
+        self.purchase_orders: dict[str, dict[str, Any]] = {}
+        self.goods_receipts: dict[str, dict[str, Any]] = {}
+        self.stock_transactions: list[dict[str, Any]] = []
+        self.idempotency_keys: dict[str, dict[str, Any]] = {}
+        self.counters: dict[str, int] = {
+            "supplier_code": 100,
+            "po_number": 101,
+            "gr_number": 101,
+        }
+
+    def clear(self):
+        self.suppliers.clear()
+        self.purchase_orders.clear()
+        self.goods_receipts.clear()
+        self.stock_transactions.clear()
+        self.idempotency_keys.clear()
+        self.counters = {
+            "supplier_code": 100,
+            "po_number": 101,
+            "gr_number": 101,
+        }
+
+
+# Global fallback store when db connection is None
+fallback_store = InMemoryStore()
+
+
 class SupplierPOService:
     def __init__(self, db: Any = None):
         if db is None:
@@ -819,3 +851,35 @@ class SupplierPOService:
     async def list_goods_receipts(self, store_id: str, po_id: Optional[str] = None) -> List[GoodsReceiptOut]:
         docs = await self.repo.list_goods_receipts(store_id, po_id=po_id)
         return [GoodsReceiptOut(**d) for d in docs]
+
+
+from app.modules.suppliers.service import (  # noqa: E402
+    create_order,
+    create_supplier,
+    delete_order,
+    delete_supplier,
+    find_order,
+    find_supplier,
+    list_orders,
+    list_suppliers,
+    receive_order,
+    update_order,
+    update_supplier,
+)
+
+__all__ = [
+    "InMemoryStore",
+    "SupplierPOService",
+    "fallback_store",
+    "create_order",
+    "create_supplier",
+    "delete_order",
+    "delete_supplier",
+    "find_order",
+    "find_supplier",
+    "list_orders",
+    "list_suppliers",
+    "receive_order",
+    "update_order",
+    "update_supplier",
+]

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../models/supplier.dart';
@@ -7,23 +7,7 @@ import '../models/batch.dart';
 import '../models/purchase_order.dart';
 import '../models/goods_receipt.dart';
 import '../models/customer.dart';
-class SalesReportLine {
-  final String genericName;
-  final String matchedProductId;
-  final int calculatedLooseUnits;
-  SalesReportLine({this.genericName = '', this.matchedProductId = '', this.calculatedLooseUnits = 0});
-}
-
-class SalesReport {
-  final List<SalesReportLine> lines;
-  final String reportReference;
-  final String authorizer;
-  SalesReport({
-    this.lines = const [],
-    this.reportReference = '',
-    this.authorizer = '',
-  });
-}
+import '../../features/sales/models/sales_report.dart';
 
 /// Central state repository and service for offline testing & live API binding.
 /// Contains realistic Indian pharmacy data per PART 4.10.

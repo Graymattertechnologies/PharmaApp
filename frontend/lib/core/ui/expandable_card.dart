@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/colors.dart';
+import '../theme/text_styles.dart';
 
 /// Reusable Expandable Card with animated expansion, chevron, and subtle outline
 class ExpandableCard extends StatefulWidget {

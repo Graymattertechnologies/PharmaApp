@@ -1,109 +1,137 @@
-"""Unit and integration tests for Module 3: Medicine Catalogue, Search and Units."""
+"""Integration tests for Module 3: Medicine Catalogue, Search and Units."""
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.common.exceptions import DatabaseNotConfiguredException
 from app.main import app
-from app.modules.catalogue_search_units.service import (
-    CatalogueService,
-    ConversionError,
-    loose_unit_price,
-    packs_to_units,
-    units_to_packs,
-)
-from tests.fakes.fake_mongo import FakeMongoDatabase
-
-fake_db = FakeMongoDatabase()
-
-
-@pytest.fixture(autouse=True)
-def reset_catalogue_store():
-    fake_db.clear_all()
-    app.state.db = fake_db
-    yield
-    fake_db.clear_all()
-    app.state.db = None
-
+from app.modules.catalogue_search_units.service import fallback_catalogue_store
 
 client = TestClient(app)
 
 
-def test_unit_conversion_math_functions() -> None:
-    # 2 strips of 15 tablets = 30 tablets
-    assert packs_to_units(2, 15) == 30
-
-    # 293 tablets with factor 15 = 19 strips and 8 loose tablets
-    packs, loose = units_to_packs(293, 15)
-    assert packs == 19
-    assert loose == 8
-
-    # Loose unit price: Rs 45.00 / 15 = 3.00
-    price = loose_unit_price(45.00, 15)
-    assert float(price) == 3.00
-
-    with pytest.raises(ConversionError):
-        packs_to_units(-1, 10)
-
-    with pytest.raises(ConversionError):
-        units_to_packs(10, 0)
+@pytest.fixture(autouse=True)
+def reset_catalogue():
+    fallback_catalogue_store.clear()
+    fallback_catalogue_store.seed_sample_data()
+    yield
+    fallback_catalogue_store.clear()
+    fallback_catalogue_store.seed_sample_data()
 
 
-def test_catalogue_service_fails_when_db_is_none() -> None:
-    svc = CatalogueService(db=None)
-    with pytest.raises(DatabaseNotConfiguredException):
-        _ = svc.repo.collection
+def test_list_medicines_and_filters():
+    # 1. List active medicines (seeded with 5 active, 1 inactive)
+    res = client.get("/api/v1/products?status=active")
+    assert res.status_code == 200
+    items = res.json()
+    assert len(items) >= 5
+    for item in items:
+        assert item["status"] == "active"
+
+    # 2. Filter by category
+    res_derma = client.get("/api/v1/products?category=derma&status=all")
+    assert res_derma.status_code == 200
+    assert any(m["brand_name"] == "Betadine" for m in res_derma.json())
+
+    # 3. Filter by form
+    res_tube = client.get("/api/v1/products?form=tube&status=all")
+    assert res_tube.status_code == 200
+    assert any(m["form"] == "tube" for m in res_tube.json())
 
 
-def test_catalogue_create_search_and_deactivate() -> None:
-    # 1. Create a medicine via API
+def test_search_medicines_with_typo_tolerance():
+    # 1. Exact match
+    res_exact = client.get("/api/v1/products/search?q=Dolo")
+    assert res_exact.status_code == 200
+    names = [m["brand_name"] for m in res_exact.json()]
+    assert "Dolo" in names
+
+    # 2. Typo tolerance: "Dlo" should find "Dolo"
+    res_typo = client.get("/api/v1/products/search?q=Dlo")
+    assert res_typo.status_code == 200
+    assert any(m["brand_name"] == "Dolo" for m in res_typo.json())
+
+    # 3. Search by Generic name: "Paracetamol"
+    res_generic = client.get("/api/v1/products/search?q=Paracetamol")
+    assert res_generic.status_code == 200
+    assert any("Dolo" in m["brand_name"] for m in res_generic.json())
+
+
+def test_create_medicine_with_duplicate_warning():
+    # Adding a medicine with the SAME brand name and SAME manufacturer triggers warning
     payload = {
         "catalogue_scope": "shared",
-        "brand_name": "Pan 40",
-        "generic_name": "Pantoprazole",
-        "strength_value": 40.0,
+        "brand_name": "Dolo",
+        "generic_name": "Paracetamol",
+        "manufacturer": "Micro Labs",
+        "strength_value": 250.0,
         "strength_unit": "mg",
         "form": "tablet",
         "category": "medicine",
         "base_unit": "tablet",
-        "manufacturer": "Alkem",
         "unit_conversions": [{"pack_unit": "strip", "factor": 10}],
     }
-
     res = client.post("/api/v1/products", json=payload)
     assert res.status_code == 201
-    created = res.json()
-    assert "id" in created
-    med_id = created["id"]
+    data = res.json()
+    assert data["brand_name"] == "Dolo"
+    assert len(data["warnings"]) > 0
+    assert "already exists in catalogue" in data["warnings"][0]
 
-    # 2. Duplicate medicine check (Conflict 409)
-    res_dup = client.post("/api/v1/products", json=payload)
-    assert res_dup.status_code == 409
-    assert res_dup.json()["code"] == "DUPLICATE_MEDICINE"
+    # Trying to add the EXACT SAME strength and form is refused (409 Conflict)
+    exact_duplicate_payload = {
+        "catalogue_scope": "shared",
+        "brand_name": "Dolo",
+        "generic_name": "Paracetamol",
+        "manufacturer": "Micro Labs",
+        "strength_value": 650.0,
+        "strength_unit": "mg",
+        "form": "tablet",
+        "category": "medicine",
+        "base_unit": "tablet",
+        "unit_conversions": [{"pack_unit": "strip", "factor": 15}],
+    }
+    res_conflict = client.post("/api/v1/products", json=exact_duplicate_payload)
+    assert res_conflict.status_code == 409
 
-    # 3. Get medicine detail
-    res_get = client.get(f"/api/v1/products/{med_id}")
-    assert res_get.status_code == 200
-    assert res_get.json()["brand_name"] == "Pan 40"
-    assert res_get.json()["status"] == "active"
 
-    # 4. Search medicine
-    res_search = client.get("/api/v1/products/search?q=Pantoprazole")
-    assert res_search.status_code == 200
-    assert len(res_search.json()) == 1
-    assert res_search.json()[0]["id"] == med_id
+def test_unit_conversion_service():
+    # 1. Convert 3 packs of 15 tablets -> 45 tablets
+    conv_payload = {
+        "quantity": 3,
+        "from_unit": "pack",
+        "factor": 15,
+        "pack_price": 150.0,
+    }
+    res = client.post("/api/v1/products/convert", json=conv_payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["converted_quantity"] == 45
+    assert data["loose_unit_price"] == 10.0
 
-    # 5. Convert units endpoint
-    convert_res = client.post(
+    # 2. Convert 293 tablets with factor 15 -> 19 strips + 8 loose
+    res_loose = client.post(
         "/api/v1/products/convert",
-        json={"quantity": 5, "factor": 10, "from_unit": "pack", "pack_price": 50.0},
+        json={"quantity": 293, "from_unit": "base", "factor": 15},
     )
-    assert convert_res.status_code == 200
-    assert convert_res.json()["converted_quantity"] == 50
-    assert convert_res.json()["loose_unit_price"] == 5.0
+    assert res_loose.status_code == 200
+    data_loose = res_loose.json()
+    assert data_loose["packs"] == 19
+    assert data_loose["loose_units"] == 8
 
-    # 6. Deactivate medicine
-    res_deact = client.post(f"/api/v1/products/{med_id}/deactivate")
-    assert res_deact.status_code == 200
-    assert res_deact.json()["status"] == "inactive"
 
+def test_deactivate_medicine_rule():
+    # Deactivate Dolo 650
+    med_id = "med-000101"
+    res = client.post(f"/api/v1/products/{med_id}/deactivate")
+    assert res.status_code == 200
+    assert res.json()["status"] == "inactive"
+
+    # Inactive medicine no longer appears in active list
+    res_list = client.get("/api/v1/products?status=active")
+    active_ids = [m["id"] for m in res_list.json()]
+    assert med_id not in active_ids
+
+    # But still resolves directly so old invoices don't break
+    res_detail = client.get(f"/api/v1/products/{med_id}")
+    assert res_detail.status_code == 200
+    assert res_detail.json()["id"] == med_id

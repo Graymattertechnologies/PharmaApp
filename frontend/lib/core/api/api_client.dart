@@ -32,6 +32,7 @@ class ApiClient {
 
   static String _defaultBaseUrl() {
     if (kIsWeb) {
+      // Always use localhost for web — works on both IPv4 and IPv6 in Chrome
       return 'http://localhost:8000/api/v1';
     }
     if (defaultTargetPlatform == TargetPlatform.android) {
@@ -374,6 +375,7 @@ class ApiClient {
     }
   }
 
+  /// Calls PUT /sales-reports/{reportId}/lines to sync resolved lines with the backend
   Future<Map<String, dynamic>?> updateSalesReportLines({
     required String reportId,
     required List<Map<String, dynamic>> lines,
@@ -387,6 +389,8 @@ class ApiClient {
     }
   }
 
+  /// Calls POST /sales-reports/{reportId}/confirm-and-post which deducts stock
+  /// AND marks the backend sales report as POSTED in a single atomic operation.
   Future<Map<String, dynamic>?> confirmSalesReport({
     required String reportId,
     required String idempotencyKey,
@@ -400,8 +404,9 @@ class ApiClient {
       );
       if (res is Map<String, dynamic>) return res;
       return null;
+    } on ApiException {
+      rethrow;
     } catch (e) {
-      if (e is ApiException) rethrow;
       throw ApiException('Could not confirm sales report: $e');
     }
   }
@@ -460,6 +465,8 @@ class ApiClient {
     }
   }
 
+  /// Strict variant used by Manual Transaction. It preserves backend errors
+  /// and always completes with either a result or a recoverable exception.
   Future<Map<String, dynamic>> postSalesDeductionStrict({
     required String storeId,
     required Map<String, dynamic> payload,

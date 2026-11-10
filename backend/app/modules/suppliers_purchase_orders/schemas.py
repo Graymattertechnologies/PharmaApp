@@ -7,10 +7,14 @@ Includes:
 - Pagination and filter support
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class PurchaseOrderStatus(str, Enum):
@@ -26,9 +30,9 @@ class PurchaseOrderStatus(str, Enum):
 class AuditFieldsOut(BaseModel):
     store_id: str
     created_by: str = "system"
-    created_date: datetime
+    created_date: datetime = Field(default_factory=_utc_now)
     modified_by: str = "system"
-    modified_date: datetime
+    modified_date: datetime = Field(default_factory=_utc_now)
     is_deleted: bool = False
 
 
@@ -71,16 +75,29 @@ class SupplierOut(SupplierBase):
     code: str
     active: bool = True
     created_by: str = "system"
-    created_date: datetime
+    created_date: datetime = Field(default_factory=_utc_now)
     modified_by: str = "system"
-    modified_date: datetime
+    modified_date: datetime = Field(default_factory=_utc_now)
     is_deleted: bool = False
 
-    # Backwards compatibility alias
+    @model_validator(mode="before")
+    @classmethod
+    def _sync_audit_dates(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            d = dict(data)
+            if "created_date" not in d and "created_at" in d:
+                d["created_date"] = d["created_at"]
+            if "modified_date" not in d and "updated_at" in d:
+                d["modified_date"] = d["updated_at"]
+            return d
+        return data
+
+    @computed_field
     @property
     def created_at(self) -> datetime:
         return self.created_date
 
+    @computed_field
     @property
     def updated_at(self) -> datetime:
         return self.modified_date
@@ -144,16 +161,29 @@ class PurchaseOrderOut(BaseModel):
     notes: Optional[str] = None
     sent_at: Optional[datetime] = None
     created_by: str = "system"
-    created_date: datetime
+    created_date: datetime = Field(default_factory=_utc_now)
     modified_by: str = "system"
-    modified_date: datetime
+    modified_date: datetime = Field(default_factory=_utc_now)
     is_deleted: bool = False
 
-    # Backwards compatibility alias
+    @model_validator(mode="before")
+    @classmethod
+    def _sync_audit_dates(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            d = dict(data)
+            if "created_date" not in d and "created_at" in d:
+                d["created_date"] = d["created_at"]
+            if "modified_date" not in d and "updated_at" in d:
+                d["modified_date"] = d["updated_at"]
+            return d
+        return data
+
+    @computed_field
     @property
     def created_at(self) -> datetime:
         return self.created_date
 
+    @computed_field
     @property
     def updated_at(self) -> datetime:
         return self.modified_date
@@ -235,13 +265,24 @@ class GoodsReceiptOut(BaseModel):
     stock_movements: List[StockTransactionRecord]
     po_status_after_receipt: PurchaseOrderStatus
     created_by: str = "system"
-    created_date: datetime
+    created_date: datetime = Field(default_factory=_utc_now)
     modified_by: str = "system"
-    modified_date: datetime
+    modified_date: datetime = Field(default_factory=_utc_now)
     is_deleted: bool = False
 
-    # Backwards compatibility alias
+    @model_validator(mode="before")
+    @classmethod
+    def _sync_audit_dates(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            d = dict(data)
+            if "created_date" not in d and "created_at" in d:
+                d["created_date"] = d["created_at"]
+            if "modified_date" not in d and "updated_at" in d:
+                d["modified_date"] = d["updated_at"]
+            return d
+        return data
+
+    @computed_field
     @property
     def created_at(self) -> datetime:
         return self.created_date
-

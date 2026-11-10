@@ -101,14 +101,16 @@ class StatusChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: status == StatusType.active || status == StatusType.inactive
-                ? 7
-                : 12,
-            color: fg,
-          ),
-          const SizedBox(width: 4),
+          if (icon != null) ...[
+            Icon(
+              icon,
+              size: status == StatusType.active || status == StatusType.inactive
+                  ? 7
+                  : 12,
+              color: fg,
+            ),
+            const SizedBox(width: 4),
+          ],
           Text(
             label,
             style: TextStyle(
