@@ -1,9 +1,35 @@
 
 from datetime import date, datetime, timezone, timedelta
+import uuid
+from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Body, HTTPException, Query, Request
+
+from app.modules.inventory_batches_stock_ledger.sql_sync import mirror_adjustment_to_sql
 
 router = APIRouter()
+
+
+def _col(db: Any, name: str):
+    col = getattr(db, name, None)
+    if col is not None:
+        return col
+    if hasattr(db, "__getitem__"):
+        try:
+            return db[name]
+        except Exception:
+            return None
+    return None
+
+
+async def _find_product(db: Any, product_id: Any):
+    products_col = _col(db, "products")
+    if products_col is None or product_id is None:
+        return None
+    prod = await products_col.find_one({"_id": product_id})
+    if prod is None:
+        prod = await products_col.find_one({"id": str(product_id)})
+    return prod
 
 
 def _database(request: Request):
@@ -71,19 +97,41 @@ async def _expiry_rows(db, store_id):
         timezone(timedelta(hours=5, minutes=30))
     ).date()
     rows = []
+    seen_keys: set[tuple[str, str]] = set()
 
-    async for batch in db.batches.find({"store_id": store_id}):
-        product = await db.products.find_one(
-            {"_id": batch.get("product_id")}
-        )
-        if product is None:
+    batch_sources = []
+    batches_col = _col(db, "batches")
+    if batches_col is not None:
+        async for batch in batches_col.find({"store_id": store_id}):
+            batch_sources.append(("batches", batch))
+
+    # Include InventoryService batches (app_documents["inventoryBatches"]) when live
+    inv_batches_col = _col(db, "inventoryBatches")
+    if inv_batches_col is not None:
+        async for batch in inv_batches_col.find({"store_id": store_id}):
+            batch_sources.append(("inventoryBatches", batch))
+
+    balances_col = _col(db, "stock_balances")
+    for source_name, batch in batch_sources:
+        pid = batch.get("product_id")
+        batch_no = str(batch.get("batch_number", "") or "")
+        dedupe_key = (str(pid or ""), batch_no.upper())
+        if dedupe_key in seen_keys:
             continue
 
-        balance = await db.stock_balances.find_one({
-            "store_id": store_id,
-            "batch_id": batch.get("_id"),
-            "product_id": batch.get("product_id"),
-        }) or {}
+        product = await _find_product(db, pid)
+        if product is None and source_name == "batches":
+            continue
+        product = product or {}
+        seen_keys.add(dedupe_key)
+
+        balance = {}
+        if balances_col is not None:
+            balance = await balances_col.find_one({
+                "store_id": store_id,
+                "batch_id": batch.get("_id"),
+                "product_id": pid,
+            }) or {}
 
         expiry_date = batch.get("expiry_date")
         status, days_left = _expiry_status(
@@ -94,30 +142,47 @@ async def _expiry_rows(db, store_id):
             expiry_output = expiry_date.isoformat()
         elif isinstance(expiry_date, str):
             try:
-                expiry_output = date.fromisoformat(
-                    expiry_date.strip()[:10]
-                ).isoformat()
+                raw_exp = expiry_date.strip()[:10]
+                if len(raw_exp) == 7:
+                    raw_exp = f"{raw_exp}-28"
+                expiry_output = date.fromisoformat(raw_exp).isoformat()
             except ValueError:
                 expiry_output = None
         else:
             expiry_output = None
 
-        quantity = float(balance.get("quantity_base", 0) or 0)
+        raw_qty = balance.get("quantity_base")
+        if raw_qty is None:
+            raw_qty = batch.get("quantity_base")
+        if raw_qty is None:
+            raw_qty = batch.get("quantity")
+        quantity = float(raw_qty or 0)
+
         pack_size = int(product.get("pack_size_base", 0) or 0)
+        pack_unit = product.get("pack_unit", "pack")
+        if pack_size <= 0 and isinstance(product.get("unit_conversions"), list) and product["unit_conversions"]:
+            first_conv = product["unit_conversions"][0]
+            if isinstance(first_conv, dict):
+                pack_size = int(first_conv.get("factor", 0) or 0)
+                pack_unit = first_conv.get("pack_unit", pack_unit)
 
         rows.append({
             "batch_id": str(batch.get("_id", "")),
-            "product_id": str(batch.get("product_id", "")),
-            "product_name": product.get("name", "Unknown product"),
-            "batch_number": batch.get("batch_number", ""),
+            "product_id": str(pid or ""),
+            "product_name": (
+                product.get("name")
+                or product.get("brand_name")
+                or batch.get("medicine_name")
+                or "Unknown product"
+            ),
+            "batch_number": batch_no,
             "expiry_date": expiry_output,
             "days_left": days_left,
             "status": status,
             "quantity_base": quantity,
-            "base_unit": product.get("base_unit", ""),
+            "base_unit": product.get("base_unit", "tablet"),
             "pack_equivalent": (
-                f"{quantity / pack_size:g} "
-                f"{product.get('pack_unit', 'pack')}"
+                f"{quantity / pack_size:g} {pack_unit}"
                 if pack_size > 0 else None
             ),
         })
@@ -234,7 +299,10 @@ async def _low_stock_rows(db, store_id):
         if product_id is None:
             continue
         try:
-            quantity = float(balance.get("quantity_base", 0) or 0)
+            raw = balance.get("quantity_base")
+            if raw is None:
+                raw = balance.get("current_stock")
+            quantity = float(raw or 0)
         except (TypeError, ValueError):
             continue
 
@@ -243,7 +311,7 @@ async def _low_stock_rows(db, store_id):
 
     rows = []
     async for product in db.products.find({}):
-        product_id = product.get("_id")
+        product_id = product.get("_id") or product.get("id")
         if product_id is None:
             continue
 
@@ -255,7 +323,11 @@ async def _low_stock_rows(db, store_id):
         if quantity <= threshold:
             rows.append({
                 "product_id": str(product_id),
-                "product_name": product.get("name", "Unknown product"),
+                "product_name": (
+                    product.get("name")
+                    or product.get("brand_name")
+                    or "Unknown product"
+                ),
                 "quantity_base": quantity,
                 "reorder_level_base": threshold,
                 "base_unit": product.get("base_unit", ""),
@@ -306,6 +378,35 @@ async def low_stock_summary(store_id: str, request: Request):
     }
 
 
+@router.put("/stores/{store_id}/inventory/low-stock/{product_id}/reorder-level")
+async def set_low_stock_reorder_level(
+    store_id: str,
+    product_id: str,
+    request: Request,
+    payload: dict[str, Any] = Body(default={}),
+):
+    db = _database(request)
+    level = float(payload.get("reorder_level_base", 0) or 0)
+    if level < 0:
+        raise HTTPException(status_code=422, detail="reorder_level_base must be >= 0")
+
+    settings = await db.stock_settings.find_one({"store_id": store_id}) or {"store_id": store_id}
+    thresholds = dict(settings.get("low_stock_thresholds") or {})
+    if level == 0:
+        thresholds.pop(product_id, None)
+    else:
+        thresholds[product_id] = level
+
+    settings_col = _col(db, "stock_settings")
+    if settings_col is not None:
+        await settings_col.update_one(
+            {"store_id": store_id},
+            {"$set": {"store_id": store_id, "low_stock_thresholds": thresholds}},
+            upsert=True,
+        )
+    return {"product_id": product_id, "reorder_level_base": level}
+
+
 @router.get("/stores/{store_id}/inventory/reconciliation")
 async def reconciliation_status(store_id: str, request: Request):
     _database(request)
@@ -314,3 +415,311 @@ async def reconciliation_status(store_id: str, request: Request):
         "Reconciliation is unavailable because the inventory movement "
         "service has not been implemented. No stock was changed.",
     )
+
+
+def _recon_summary(doc: dict[str, Any]) -> dict[str, Any]:
+    lines = doc.get("lines") or []
+    counted = sum(1 for l in lines if l.get("counted_base") is not None)
+    variances = sum(
+        1
+        for l in lines
+        if l.get("counted_base") is not None
+        and abs(float(l["counted_base"]) - float(l["system_base"])) > 1e-6
+    )
+    return {
+        "id": doc["id"],
+        "status": doc["status"],
+        "scope": doc.get("scope", "FULL_STORE"),
+        "created_by": doc.get("created_by", "user_owner"),
+        "created_at": doc["created_at"],
+        "lines_total": len(lines),
+        "lines_counted": counted,
+        "lines_with_variance": variances,
+        "note": doc.get("note"),
+        "approved_by": doc.get("approved_by"),
+    }
+
+
+@router.get("/stores/{store_id}/inventory/reconciliations")
+async def list_reconciliations(
+    store_id: str,
+    request: Request,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+):
+    db = _database(request)
+    recon_col = _col(db, "reconciliations")
+    docs: list[dict[str, Any]] = []
+    if recon_col is not None:
+        async for doc in recon_col.find({"store_id": store_id}):
+            docs.append(doc)
+    docs.sort(key=lambda d: str(d.get("created_at", "")), reverse=True)
+    total = len(docs)
+    start = (page - 1) * page_size
+    return {
+        "items": [_recon_summary(d) for d in docs[start:start + page_size]],
+        "total": total,
+    }
+
+
+@router.post("/stores/{store_id}/inventory/reconciliations", status_code=201)
+async def start_reconciliation(
+    store_id: str,
+    request: Request,
+    payload: dict[str, Any] = Body(default={}),
+):
+    db = _database(request)
+    recon_col = _col(db, "reconciliations")
+    if recon_col is None:
+        raise HTTPException(status_code=503, detail="Reconciliation storage is unavailable")
+
+    async for existing in recon_col.find({"store_id": store_id}):
+        if existing.get("status") in ("IN_PROGRESS", "PENDING_APPROVAL"):
+            raise HTTPException(
+                status_code=409,
+                detail="An open reconciliation session already exists for this store.",
+            )
+
+    rows = await _expiry_rows(db, store_id)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    recon_id = f"RECON-{uuid.uuid4().hex[:8].upper()}"
+    created_by = request.headers.get("X-User-Id", "user_owner")
+    lines = [
+        {
+            "batch_id": r["batch_id"],
+            "product_id": r["product_id"],
+            "product_name": r["product_name"],
+            "batch_number": r["batch_number"],
+            "expiry_date": r["expiry_date"],
+            "base_unit": r["base_unit"] or "tablet",
+            "system_base": float(r["quantity_base"]),
+            "counted_base": None,
+            "transaction_id": None,
+        }
+        for r in rows
+    ]
+    doc = {
+        "_id": recon_id,
+        "id": recon_id,
+        "store_id": store_id,
+        "status": "IN_PROGRESS",
+        "scope": "FULL_STORE",
+        "created_by": created_by,
+        "created_at": now_iso,
+        "note": payload.get("note"),
+        "approved_by": None,
+        "lines": lines,
+    }
+    await recon_col.insert_one(doc)
+    return _recon_summary(doc)
+
+
+@router.get("/stores/{store_id}/inventory/reconciliations/{recon_id}")
+async def get_reconciliation_detail(
+    store_id: str,
+    recon_id: str,
+    request: Request,
+    view: str = Query(default="all"),
+    q: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=200),
+):
+    db = _database(request)
+    recon_col = _col(db, "reconciliations")
+    doc = await recon_col.find_one({"id": recon_id, "store_id": store_id}) if recon_col is not None else None
+    if doc is None:
+        raise HTTPException(status_code=404, detail=f"Reconciliation '{recon_id}' not found")
+
+    lines = list(doc.get("lines") or [])
+    if view == "uncounted":
+        lines = [l for l in lines if l.get("counted_base") is None]
+    elif view == "variance":
+        lines = [
+            l for l in lines
+            if l.get("counted_base") is not None
+            and abs(float(l["counted_base"]) - float(l["system_base"])) > 1e-6
+        ]
+
+    if q and q.strip():
+        term = q.strip().casefold()
+        lines = [
+            l for l in lines
+            if term in str(l.get("product_name", "")).casefold()
+            or term in str(l.get("batch_number", "")).casefold()
+        ]
+
+    total = len(lines)
+    start = (page - 1) * page_size
+    return {
+        "recon": _recon_summary(doc),
+        "lines": lines[start:start + page_size],
+        "total": total,
+    }
+
+
+@router.put("/stores/{store_id}/inventory/reconciliations/{recon_id}/counts")
+async def save_reconciliation_counts(
+    store_id: str,
+    recon_id: str,
+    request: Request,
+    payload: dict[str, Any] = Body(default={}),
+):
+    db = _database(request)
+    recon_col = _col(db, "reconciliations")
+    doc = await recon_col.find_one({"id": recon_id, "store_id": store_id}) if recon_col is not None else None
+    if doc is None:
+        raise HTTPException(status_code=404, detail=f"Reconciliation '{recon_id}' not found")
+    if doc.get("status") != "IN_PROGRESS":
+        raise HTTPException(status_code=400, detail="Counts can only be edited while IN_PROGRESS")
+
+    updates = {
+        str(c["batch_id"]): (float(c["counted_base"]) if c.get("counted_base") is not None else None)
+        for c in (payload.get("counts") or [])
+        if "batch_id" in c
+    }
+    for line in doc.get("lines") or []:
+        if line["batch_id"] in updates:
+            val = updates[line["batch_id"]]
+            if val is not None and val < 0:
+                raise HTTPException(status_code=422, detail="Counted quantity cannot be negative")
+            line["counted_base"] = val
+
+    await recon_col.update_one(
+        {"id": recon_id, "store_id": store_id},
+        {"$set": {"lines": doc["lines"]}},
+    )
+    return _recon_summary(doc)
+
+
+@router.post("/stores/{store_id}/inventory/reconciliations/{recon_id}/submit")
+async def submit_reconciliation(
+    store_id: str,
+    recon_id: str,
+    request: Request,
+):
+    db = _database(request)
+    recon_col = _col(db, "reconciliations")
+    doc = await recon_col.find_one({"id": recon_id, "store_id": store_id}) if recon_col is not None else None
+    if doc is None:
+        raise HTTPException(status_code=404, detail=f"Reconciliation '{recon_id}' not found")
+    if doc.get("status") != "IN_PROGRESS":
+        raise HTTPException(status_code=400, detail="Only IN_PROGRESS reconciliations can be submitted")
+
+    doc["status"] = "PENDING_APPROVAL"
+    await recon_col.update_one(
+        {"id": recon_id, "store_id": store_id},
+        {"$set": {"status": "PENDING_APPROVAL"}},
+    )
+    return _recon_summary(doc)
+
+
+@router.post("/stores/{store_id}/inventory/reconciliations/{recon_id}/approve")
+async def approve_reconciliation(
+    store_id: str,
+    recon_id: str,
+    request: Request,
+):
+    db = _database(request)
+    recon_col = _col(db, "reconciliations")
+    doc = await recon_col.find_one({"id": recon_id, "store_id": store_id}) if recon_col is not None else None
+    if doc is None:
+        raise HTTPException(status_code=404, detail=f"Reconciliation '{recon_id}' not found")
+    if doc.get("status") not in ("IN_PROGRESS", "PENDING_APPROVAL"):
+        raise HTTPException(status_code=400, detail="Reconciliation is already finalized or cancelled")
+
+    approver = request.headers.get("X-User-Id", "user_owner")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    inv_batches_col = _col(db, "inventoryBatches")
+    batches_col = _col(db, "batches")
+    balances_col = _col(db, "stock_balances")
+    movements_col = _col(db, "stockMovements")
+
+    for line in doc.get("lines") or []:
+        if line.get("counted_base") is None:
+            continue
+        delta = float(line["counted_base"]) - float(line["system_base"])
+        if abs(delta) <= 1e-6:
+            continue
+
+        tx_id = f"ADJ-{uuid.uuid4().hex[:8].upper()}"
+        line["transaction_id"] = tx_id
+        pid = line.get("product_id", "")
+        batch_no = line.get("batch_number", "")
+
+        if inv_batches_col is not None and pid and batch_no:
+            await inv_batches_col.update_one(
+                {"store_id": store_id, "product_id": pid, "batch_number": batch_no},
+                {"$set": {"quantity": int(round(float(line["counted_base"]))), "updated_at": now_iso}},
+            )
+        if batches_col is not None:
+            await batches_col.update_one(
+                {"_id": line["batch_id"], "store_id": store_id},
+                {"$set": {"quantity_base": float(line["counted_base"]), "updated_at": now_iso}},
+            )
+        if balances_col is not None and pid:
+            bal = await balances_col.find_one({"store_id": store_id, "product_id": pid})
+            if bal is not None:
+                cur = float(bal.get("current_stock") if bal.get("current_stock") is not None else bal.get("quantity_base", 0))
+                new_val = max(0.0, cur + delta)
+                field = "current_stock" if "current_stock" in bal else "quantity_base"
+                await balances_col.update_one(
+                    {"store_id": store_id, "product_id": pid},
+                    {"$set": {field: int(round(new_val)) if field == "current_stock" else new_val, "updated_at": now_iso}},
+                )
+        if movements_col is not None:
+            await movements_col.insert_one({
+                "movement_id": tx_id,
+                "store_id": store_id,
+                "product_id": pid,
+                "product_name": line.get("product_name", pid),
+                "batch_number": batch_no,
+                "quantity": int(round(delta)),
+                "unit": line.get("base_unit", "tablet"),
+                "movement_type": "RECONCILIATION_ADJ",
+                "source_doc_type": "RECONCILIATION",
+                "source_doc_id": recon_id,
+                "source_doc_number": recon_id,
+                "posted_by": approver,
+                "created_at": now_iso,
+            })
+
+        await mirror_adjustment_to_sql(
+            db=db,
+            store_id=store_id,
+            product_id=pid,
+            batch_number=batch_no,
+            counted_base=float(line["counted_base"]),
+            delta_quantity=delta,
+            recon_id=recon_id,
+            approved_by=approver,
+        )
+
+    doc["status"] = "APPROVED"
+    doc["approved_by"] = approver
+    await recon_col.update_one(
+        {"id": recon_id, "store_id": store_id},
+        {"$set": {"status": "APPROVED", "approved_by": approver, "lines": doc["lines"]}},
+    )
+    return _recon_summary(doc)
+
+
+@router.post("/stores/{store_id}/inventory/reconciliations/{recon_id}/cancel")
+async def cancel_reconciliation(
+    store_id: str,
+    recon_id: str,
+    request: Request,
+):
+    db = _database(request)
+    recon_col = _col(db, "reconciliations")
+    doc = await recon_col.find_one({"id": recon_id, "store_id": store_id}) if recon_col is not None else None
+    if doc is None:
+        raise HTTPException(status_code=404, detail=f"Reconciliation '{recon_id}' not found")
+    if doc.get("status") == "APPROVED":
+        raise HTTPException(status_code=400, detail="Approved reconciliation cannot be cancelled")
+
+    doc["status"] = "CANCELLED"
+    await recon_col.update_one(
+        {"id": recon_id, "store_id": store_id},
+        {"$set": {"status": "CANCELLED"}},
+    )
+    return _recon_summary(doc)

@@ -266,7 +266,8 @@ class _Module5InventoryScreenState extends State<Module5InventoryScreen> {
   @override
   void initState() {
     super.initState();
-    _inventoryService = InventoryService();
+    _inventoryService = InventoryService(initialStoreId: 'default_store');
+    _inventoryService.syncAllFromBackend();
   }
 
   @override

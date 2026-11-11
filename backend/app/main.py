@@ -37,8 +37,12 @@ allow_headers = [
     "Authorization",
     "Content-Type",
     "Idempotency-Key",
+    "If-None-Match",
+    "X-Request-Id",
     "X-User-Id",
+    "X-User-Role",
     "X-Store-Id",
+    "X-Store-Ids",
     "X-Store-Role",
     "X-Store-Name",
 ]

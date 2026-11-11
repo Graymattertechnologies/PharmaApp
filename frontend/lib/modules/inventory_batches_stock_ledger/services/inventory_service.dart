@@ -16,6 +16,8 @@ class InventoryService extends ChangeNotifier {
   // Store Scoping
   String _currentStoreId = 'STR-001';
   final Map<String, String> availableStores = {
+    'default_store': 'MediShop Demo Pharmacy (Default)',
+    'main_store': 'Main Store (POS & Scans)',
     'STR-001': 'Balaji Medical & General Stores (Main)',
     'STR-002': 'Apollo Corner Pharmacy (Branch 2)',
   };
@@ -105,7 +107,10 @@ class InventoryService extends ChangeNotifier {
     },
   ];
 
-  InventoryService() {
+  InventoryService({String? initialStoreId}) {
+    if (initialStoreId != null && initialStoreId.isNotEmpty) {
+      _currentStoreId = initialStoreId;
+    }
     _seedInitialData();
   }
 
@@ -219,7 +224,7 @@ class InventoryService extends ChangeNotifier {
     if (res is Map<String, dynamic> && res['status'] == 'route-ready') {
       _isBackendConnected = true;
       final dbName = res['database'] ?? 'pharmacy_store_dev';
-      _backendDbStatus = 'connected (MongoDB Atlas - $dbName)';
+      _backendDbStatus = 'connected (PostgreSQL - $dbName)';
       notifyListeners();
       return true;
     } else {
@@ -230,10 +235,43 @@ class InventoryService extends ChangeNotifier {
     }
   }
 
-  /// Fetches inventory balance projections from backend GET /stores/{store_id}/inventory
+  /// Fetches inventory balance projections and batches from backend GET /stores/{store_id}/inventory
   Future<void> fetchInventoryFromBackend() async {
     final res = await _httpGet('/stores/$_currentStoreId/inventory?limit=100');
     if (res is Map<String, dynamic> && res['items'] is List) {
+      final rawItems = (res['items'] as List).whereType<Map<String, dynamic>>().toList();
+      final fetchedBatches = <BatchItem>[];
+      for (final item in rawItems) {
+        final pid = item['product_id']?.toString() ?? '';
+        if (pid.isEmpty) continue;
+        final pName = item['product_name']?.toString() ?? pid;
+        final unit = item['base_unit']?.toString() ?? 'TABLET';
+
+        if (!catalogueProducts.any((c) => c['id'] == pid)) {
+          catalogueProducts.add({
+            'id': pid,
+            'name': pName,
+            'unit': unit,
+            'threshold': 20.0,
+            'category': 'Pharmacy',
+          });
+        }
+
+        final encodedPid = Uri.encodeComponent(pid);
+        final batchList = await _httpGet('/stores/$_currentStoreId/products/$encodedPid/batches');
+        if (batchList is List) {
+          for (final b in batchList.whereType<Map<String, dynamic>>()) {
+            fetchedBatches.add(BatchItem.fromJson({
+              ...b,
+              'product_name': b['product_name'] ?? pName,
+            }));
+          }
+        }
+      }
+      if (fetchedBatches.isNotEmpty) {
+        _batches.removeWhere((b) => b.storeId == _currentStoreId);
+        _batches.addAll(fetchedBatches);
+      }
       _isBackendConnected = true;
       notifyListeners();
     }

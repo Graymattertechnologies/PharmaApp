@@ -65,6 +65,8 @@ async def seed_suppliers(db: Any, store_id: str = "main_store") -> int:
     for item in SUPPLIER_SEEDS:
         doc = dict(item)
         doc["store_id"] = store_id
+        if store_id != "main_store":
+            doc["id"] = f"{store_id}_{doc['id']}"
         code = doc["code"]
         update_data = {
             "$setOnInsert": {

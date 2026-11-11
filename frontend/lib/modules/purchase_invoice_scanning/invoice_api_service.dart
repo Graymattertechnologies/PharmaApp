@@ -90,6 +90,24 @@ class InvoiceConfirmResult {
   });
 }
 
+class InvoicePostInventoryResult {
+  final bool success;
+  final String? transactionId;
+  final int itemsAdded;
+  final int totalBaseUnitsAdded;
+  final String? errorMessage;
+  final int statusCode;
+
+  const InvoicePostInventoryResult({
+    required this.success,
+    this.transactionId,
+    this.itemsAdded = 0,
+    this.totalBaseUnitsAdded = 0,
+    this.errorMessage,
+    this.statusCode = 200,
+  });
+}
+
 class InvoiceApiService {
   final String baseUrl;
   final String storeId;
@@ -440,6 +458,42 @@ class InvoiceApiService {
       );
     } catch (e) {
       return InvoiceConfirmResult(success: false, errorMessage: 'Confirmation error: $e', statusCode: 0);
+    }
+  }
+
+  Future<InvoicePostInventoryResult> postToInventory(String invoiceId) async {
+    final uri = Uri.parse(
+      '$baseUrl/api/v1/stores/$storeId/purchase-invoices/$invoiceId/post-inventory',
+    );
+    try {
+      final response = await _client.post(
+        uri,
+        headers: const {'content-type': 'application/json'},
+      ).timeout(const Duration(seconds: 30));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        return InvoicePostInventoryResult(
+          success: true,
+          transactionId: data['transaction_id']?.toString(),
+          itemsAdded: (data['items_added'] as num?)?.toInt() ?? 0,
+          totalBaseUnitsAdded: (data['total_base_units_added'] as num?)?.toInt() ?? 0,
+          statusCode: 200,
+        );
+      }
+      final errData = jsonDecode(response.body);
+      final detail = errData is Map ? errData['detail'] : null;
+      final msg = detail is Map ? detail['message']?.toString() : detail?.toString();
+      return InvoicePostInventoryResult(
+        success: false,
+        errorMessage: msg ?? 'Posting to inventory failed (${response.statusCode})',
+        statusCode: response.statusCode,
+      );
+    } catch (e) {
+      return InvoicePostInventoryResult(
+        success: false,
+        errorMessage: 'Failed to post stock inward: $e',
+        statusCode: 0,
+      );
     }
   }
 

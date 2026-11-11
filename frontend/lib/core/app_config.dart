@@ -16,7 +16,7 @@ class AppConfig {
     return 'http://127.0.0.1:8000/api/v1';
   }
 
-  static const storeId = String.fromEnvironment('STORE_ID', defaultValue: 'store_001');
+  static const storeId = String.fromEnvironment('STORE_ID', defaultValue: 'main_store');
   static const userId = String.fromEnvironment('USER_ID', defaultValue: 'user_owner');
   static const role = String.fromEnvironment('USER_ROLE', defaultValue: 'OWNER');
 

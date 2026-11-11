@@ -41,6 +41,10 @@ from app.modules.inventory_batches_stock_ledger.schemas import (
     ReconciliationReport,
     StockMovementRecord,
 )
+from app.modules.inventory_batches_stock_ledger.sql_sync import (
+    mirror_inward_to_sql,
+    mirror_outward_to_sql,
+)
 
 
 def _now_iso() -> str:
@@ -450,7 +454,19 @@ class InventoryService:
             posted_at=now,
         )
 
-        # 4. Save Idempotency Record
+        # 4. Mirror into M5 SQL tables (only when backed by live PgCompatDatabase)
+        await mirror_inward_to_sql(
+            db=self.db,
+            store_id=store_id,
+            prepared_lines=prepared_lines,
+            source_type=request.source_type,
+            source_id=request.source_id,
+            source_number=request.source_number,
+            posted_by=request.verified_by,
+            movements=movements,
+        )
+
+        # 5. Save Idempotency Record
         if request.idempotency_key and request.idempotency_key.strip():
             idemp_id = f"{store_id}:{request.source_type}:{request.idempotency_key.strip()}"
             idemp_doc = {
@@ -862,6 +878,17 @@ class InventoryService:
                 fallback_sales_report_store.reports[sales_report_doc["id"]] = sales_report_doc
             except Exception:
                 pass
+
+        await mirror_outward_to_sql(
+            db=self.db,
+            store_id=store_id,
+            allocations=allocations_out,
+            source_type=request.source_type,
+            source_id=request.source_id,
+            source_number=request.source_number,
+            posted_by=request.posted_by,
+            movements=movements,
+        )
 
         # 4. Save Idempotency Record
         if request.idempotency_key and request.idempotency_key.strip():

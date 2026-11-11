@@ -54,6 +54,7 @@ from app.modules.inventory_batches_stock_ledger.schemas import (
 )
 from app.modules.inventory_batches_stock_ledger.service import InventoryService
 from app.modules.inventory_batches_stock_ledger.sql_repository import InventorySqlRepository
+from app.modules.inventory_batches_stock_ledger.sql_sync import mirror_sql_movement_to_docs
 
 router = APIRouter(prefix="/stores/{store_id}", tags=["Inventory, Batches & Stock Ledger"])
 
@@ -198,7 +199,19 @@ async def register_batch(
     session_factory = get_session_factory()
     async with session_factory() as session:
         repo = InventorySqlRepository(session)
-        return await repo.register_batch(store_id, payload)
+        batch = await repo.register_batch(store_id, payload)
+    await mirror_sql_movement_to_docs(
+        db=getattr(request.app.state, "db", None),
+        store_id=store_id,
+        product_id=batch.product_id,
+        batch_number=batch.batch_number,
+        delta_quantity=batch.current_quantity,
+        expiry_date=batch.expiry_date,
+        movement_type="PURCHASE_IN",
+        source_doc_id=batch.id,
+        source_doc_number=batch.batch_number,
+    )
+    return batch
 
 
 @router.post("/inventory/movements", response_model=StockTransactionResponse, status_code=status.HTTP_201_CREATED)
@@ -211,7 +224,18 @@ async def post_stock_movement(
     session_factory = get_session_factory()
     async with session_factory() as session:
         repo = InventorySqlRepository(session)
-        return await repo.post_stock_movement(store_id, payload)
+        tx = await repo.post_stock_movement(store_id, payload)
+    await mirror_sql_movement_to_docs(
+        db=getattr(request.app.state, "db", None),
+        store_id=store_id,
+        product_id=tx.product_id,
+        batch_number=tx.batch_number,
+        delta_quantity=tx.quantity,
+        movement_type=str(tx.movement_type),
+        source_doc_id=tx.id,
+        source_doc_number=tx.batch_number or "",
+    )
+    return tx
 
 
 @router.post("/inventory/movements/reversal", response_model=StockTransactionResponse, status_code=status.HTTP_201_CREATED)
@@ -306,7 +330,20 @@ async def fefo_dispense(
     session_factory = get_session_factory()
     async with session_factory() as session:
         repo = InventorySqlRepository(session)
-        return await repo.fefo_dispense(store_id, payload)
+        res = await repo.fefo_dispense(store_id, payload)
+    db = getattr(request.app.state, "db", None)
+    for tx in res.transactions_created:
+        await mirror_sql_movement_to_docs(
+            db=db,
+            store_id=store_id,
+            product_id=tx.product_id,
+            batch_number=tx.batch_number,
+            delta_quantity=tx.quantity,
+            movement_type=str(tx.movement_type),
+            source_doc_id=tx.id,
+            source_doc_number=tx.batch_number or "",
+        )
+    return res
 
 
 # ==============================================================================

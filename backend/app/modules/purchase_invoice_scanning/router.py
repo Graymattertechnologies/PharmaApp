@@ -985,6 +985,143 @@ async def confirm_purchase_invoice(
     return resp
 
 
+async def _resolve_catalogue_product(db: Any, raw_pid: Optional[str], raw_name: Optional[str]) -> tuple[str, str]:
+    """Match an invoice line item against app_documents['products'] when available."""
+    fallback_id = (raw_pid or raw_name or "UNMAPPED-ITEM").strip()
+    fallback_name = (raw_name or raw_pid or "Invoice Item").strip()
+    if db is None:
+        return fallback_id[:32], fallback_name
+
+    products_col = getattr(db, "products", None) or (db["products"] if hasattr(db, "__getitem__") else None)
+    if products_col is None:
+        return fallback_id[:32], fallback_name
+
+    clean_pid = (raw_pid or "").strip().lower()
+    clean_name = (raw_name or "").strip().lower()
+    async for doc in products_col.find({}):
+        doc_id = str(doc.get("id") or doc.get("_id") or "")
+        brand = str(doc.get("brand_name") or doc.get("name") or "")
+        generic = str(doc.get("generic_name") or "")
+        if clean_pid and doc_id.lower() == clean_pid:
+            return doc_id, brand or fallback_name
+        if clean_name and (brand.lower() == clean_name or clean_name in brand.lower() or (generic and generic.lower() == clean_name)):
+            return doc_id, brand or fallback_name
+    return fallback_id[:32], fallback_name
+
+
+@router.post(
+    "/{invoice_id}/post-inventory",
+    summary="Post confirmed purchase invoice items into inward stock ledger",
+)
+async def post_confirmed_invoice_to_inventory(
+    store_id: str,
+    invoice_id: str,
+    request: Request,
+) -> dict[str, Any]:
+    """Authorize and post a CONFIRMED purchase invoice into shared Inventory (M5/M6/M8)."""
+    from app.modules.inventory_batches_stock_ledger.schemas import InwardItemInput, InwardStockRequest
+    from app.modules.inventory_batches_stock_ledger.service import InventoryService
+
+    pool = _ensure_pg(request)
+    invoice = await get_purchase_invoice(pool, store_id, invoice_id)
+    if not invoice:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "INVOICE_NOT_FOUND", "message": f"Invoice '{invoice_id}' not found"},
+        )
+    if invoice.get("payment_status") != "CONFIRMED":
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "INVOICE_NOT_CONFIRMED",
+                "message": "Only CONFIRMED invoices can be posted to inventory.",
+            },
+        )
+
+    raw_items = invoice.get("items") or []
+    if not raw_items:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "NO_INVOICE_ITEMS", "message": "Invoice has no line items to post."},
+        )
+
+    db = getattr(request.app.state, "db", None)
+    supplier_name = invoice.get("supplier_name") or invoice.get("supplier_id")
+    inward_items: list[InwardItemInput] = []
+
+    for item in raw_items:
+        qty_val = float(item.get("quantity") or item.get("received_quantity") or 0)
+        free_val = float(item.get("free_quantity") or 0)
+        total_units = int(round(qty_val + free_val))
+        if total_units <= 0:
+            continue
+
+        pid, pname = await _resolve_catalogue_product(
+            db,
+            item.get("product_id"),
+            item.get("raw_medicine_name") or item.get("product_name"),
+        )
+        batch_no = str(item.get("batch_number") or f"INV-{invoice_id[-6:]}").strip().upper()
+        exp_raw = item.get("expiry_date")
+        if isinstance(exp_raw, date):
+            exp_str = exp_raw.isoformat()
+        elif isinstance(exp_raw, str) and exp_raw.strip():
+            exp_str = exp_raw.strip()
+        else:
+            exp_str = "2099-12"
+
+        unit_raw = str(item.get("unit") or "tablet").strip().lower()
+        if unit_raw in ("units", "unit", "tab", "tabs", "tablets"):
+            unit_raw = "tablet"
+        elif unit_raw in ("strips",):
+            unit_raw = "strip"
+        elif unit_raw in ("boxes",):
+            unit_raw = "box"
+
+        rate_paise = int(round(float(item.get("unit_cost_price") or item.get("purchase_rate") or 0) * 100))
+        inward_items.append(
+            InwardItemInput(
+                product_id=pid,
+                product_name=pname,
+                batch_number=batch_no,
+                expiry_date=exp_str,
+                quantity_entered=total_units,
+                unit_entered=unit_raw,
+                damaged_or_short=0,
+                supplier_name=supplier_name,
+                purchase_rate_paise=max(0, rate_paise),
+            )
+        )
+
+    if not inward_items:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "ZERO_QUANTITY_ITEMS", "message": "Invoice items must have positive quantity."},
+        )
+
+    inv_svc = InventoryService(db)
+    target_doc_store = "main_store" if store_id == "default_store" else store_id
+    idem_key = f"PINV-POST-{store_id}-{invoice_id}"
+    inward_req = InwardStockRequest(
+        source_type="PURCHASE_INVOICE",
+        source_id=invoice_id,
+        source_number=invoice.get("invoice_number") or invoice_id,
+        verified_by="pharmacist_operator",
+        items=inward_items,
+        idempotency_key=idem_key,
+    )
+    res = await inv_svc.receive_stock(target_doc_store, inward_req)
+    return {
+        "success": True,
+        "invoice_id": invoice_id,
+        "store_id": store_id,
+        "transaction_id": res.transaction_id,
+        "items_added": res.items_count,
+        "total_base_units_added": res.total_base_units_added,
+        "posted_at": res.posted_at,
+    }
+
+
 @router.post(
     "/{invoice_id}/cancel",
     summary="Cancel temporary invoice processing session and clean up temporary storage",

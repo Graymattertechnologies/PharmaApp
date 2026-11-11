@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
+import '../core/widgets/module_drawer.dart';
 import '../l10n/strings.dart';
 import '../utils/app_sounds.dart';
 
@@ -155,6 +156,7 @@ class _AppShellState extends State<AppShell> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
+      drawer: const ModuleDrawer(activeModuleNumber: 0),
       body: Column(
         children: [
           _buildHeader(),
@@ -235,6 +237,14 @@ class _AppShellState extends State<AppShell> {
                   tooltip: tr('back'),
                   icon: const Icon(Icons.arrow_back, color: Colors.white),
                   onPressed: () => Navigator.of(context).maybePop(),
+                )
+              else
+                Builder(
+                  builder: (ctx) => IconButton(
+                    tooltip: 'All Modules',
+                    icon: const Icon(Icons.apps_rounded, color: Colors.white),
+                    onPressed: () => Scaffold.of(ctx).openDrawer(),
+                  ),
                 ),
               const SizedBox(width: 4),
               const Icon(Icons.local_pharmacy_rounded, color: Colors.white),

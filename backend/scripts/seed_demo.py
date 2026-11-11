@@ -1,7 +1,7 @@
 """Master idempotent demo seed script for full local pharmacy development."""
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import asyncpg
@@ -73,7 +73,7 @@ async def seed_all(db: Any) -> dict[str, int]:
     }
 
 
-async def seed_demo_data() -> None:
+async def seed_demo_data() -> str:
     settings = get_settings()
     if not settings.DATABASE_URL.strip():
         raise RuntimeError("Set DATABASE_URL in backend/.env before seeding.")
@@ -173,27 +173,75 @@ async def seed_demo_data() -> None:
                     shop_id,
                     owner_id,
                 )
+
+                # Seed starter relational inventory_items for the demo shop idempotently
+                now_dt = datetime.now(timezone.utc)
+                starter_items = [
+                    ("Dolo 650mg Tablet", "8901001000101", "BAT-MAIN-01", now_dt + timedelta(days=540), 120, 32.0, 20),
+                    ("Augmentin 625 Duo", "8901001000102", "BAT-MAIN-02", now_dt + timedelta(days=20), 8, 210.0, 15),
+                    ("Pan 40 Tablet", "8901001000103", "BAT-MAIN-03", now_dt + timedelta(days=400), 90, 115.0, 20),
+                    ("Azithral 500 Tablet", "8901001000105", "BAT-AZ-01", now_dt + timedelta(days=25), 5, 130.0, 10),
+                    ("Betadine Ointment", "8901001000106", "BAT-BT-01", now_dt + timedelta(days=600), 40, 95.0, 10),
+                    ("Cetzine 10 Tablet", "8901001000113", "BAT-CT-01", now_dt + timedelta(days=480), 75, 22.0, 15),
+                ]
+                for med_name, barcode, batch_no, exp_dt, qty, price, reorder in starter_items:
+                    item_id = await conn.fetchval(
+                        """INSERT INTO inventory_items
+                           (store_id, medicine_name, barcode, batch_number, expiry_date,
+                            quantity, selling_price, reorder_level, created_by, archived,
+                            created_at, updated_at)
+                           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE, $10, $10)
+                           ON CONFLICT (store_id, barcode, batch_number) DO NOTHING
+                           RETURNING id""",
+                        shop_id,
+                        med_name,
+                        barcode,
+                        batch_no,
+                        exp_dt,
+                        qty,
+                        price,
+                        reorder,
+                        owner_id,
+                        now_dt,
+                    )
+                    if item_id is not None and qty > 0:
+                        await conn.execute(
+                            """INSERT INTO stock_movements
+                               (store_id, item_id, movement_type, quantity, reason,
+                                created_by, client_ref, created_at)
+                               VALUES ($1, $2, 'IN', $3, 'Opening demo stock', $4, $5, $6)
+                               ON CONFLICT DO NOTHING""",
+                            shop_id,
+                            item_id,
+                            qty,
+                            owner_id,
+                            f"opening-stock:{item_id}",
+                            now_dt,
+                        )
     finally:
         await pool.close()
 
     print("Demo administrator, owner, and shop are ready.")
     print("Credentials are configured in backend/.env.")
+    return str(shop_id)
 
 
 async def main() -> None:
+    shop_id = await seed_demo_data()
+
     settings = get_settings()
     if settings.asyncpg_url.strip():
         db = await create_postgres_database(settings.asyncpg_url)
         try:
             results = await seed_all(db)
+            if shop_id:
+                await seed_suppliers(db, store_id=shop_id)
             print("Idempotent Demo Seeding Completed:")
             print(f"  Products: {results['catalogue']} inserted")
             print(f"  Suppliers: {results['suppliers']} inserted")
             print(f"  Inventory Batches: {results['inventory']} inserted")
         finally:
             await db.close()
-
-    await seed_demo_data()
 
 
 if __name__ == "__main__":

@@ -302,10 +302,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildOwnerDashboard() {
     final actions = [
-      ('Purchase Invoices (M4)', Icons.receipt_long_rounded, '/purchase-invoices'),
-      (tr('navMyShop'), Icons.storefront_rounded, '/shop'),
+      ('Medicine Catalogue & Units (M2)', Icons.medication_rounded, '/catalogue'),
+      ('Suppliers & Purchase Orders (M3)', Icons.local_shipping_outlined, '/suppliers'),
+      ('Purchase Invoices OCR (M4)', Icons.receipt_long_rounded, '/purchase-invoices'),
+      ('Inventory, Batches & Ledger (M5)', Icons.inventory_2_rounded, '/inventory'),
+      ('Expiry Alerts (M6)', Icons.event_busy_rounded, '/expiry'),
+      ('Low Stock Alerts (M6)', Icons.warning_amber_rounded, '/low-stock'),
+      ('Stock Reconciliation (M6)', Icons.fact_check_outlined, '/reconcile'),
+      ('Outward Sales Scanning (M7)', Icons.point_of_sale_rounded, '/outward-sales'),
+      ('Customers & Refills (M8)', Icons.people_outline_rounded, '/customers'),
       (tr('prescriptions'), Icons.medical_services_rounded, '/prescriptions'),
-      (tr('inventory'), Icons.inventory_2_rounded, '/inventory'),
+      ('Udhaar / Credit Ledger (M9)', Icons.account_balance_wallet_outlined, '/udhaar'),
+      ('WhatsApp & Reminders (M10)', Icons.chat_bubble_outline_rounded, '/whatsapp-notifications'),
+      ('Sales Report & Today KPIs (M11)', Icons.analytics_outlined, '/sales-report'),
+      ('Offline Sync & Health (M12)', Icons.sync_rounded, '/offline-sync'),
+      (tr('navMyShop'), Icons.storefront_rounded, '/shop'),
       ('Report an issue', Icons.report_problem_rounded, '/issues'),
     ];
     final stats = _ownerStats;

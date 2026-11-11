@@ -118,21 +118,35 @@ CREATE TABLE IF NOT EXISTS stock_movements (
 );
 
 CREATE TABLE IF NOT EXISTS customers (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    store_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+    id VARCHAR(64) PRIMARY KEY,
+    store_id VARCHAR(128) NOT NULL,
     name TEXT NOT NULL,
     phone TEXT,
     balance DOUBLE PRECISION NOT NULL DEFAULT 0,
-    created_by UUID,
+    created_by TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS balance DOUBLE PRECISION NOT NULL DEFAULT 0;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS created_by TEXT;
+DO $$
+BEGIN
+    ALTER TABLE customers ALTER COLUMN honorific SET DEFAULT TRUE;
+    ALTER TABLE customers ALTER COLUMN whatsapp_same SET DEFAULT FALSE;
+    ALTER TABLE customers ALTER COLUMN reminder_language SET DEFAULT 'te';
+    ALTER TABLE customers ALTER COLUMN whatsapp_consent SET DEFAULT FALSE;
+    ALTER TABLE customers ALTER COLUMN delivers_to_home SET DEFAULT FALSE;
+    ALTER TABLE customers ALTER COLUMN opening_udhaar_balance SET DEFAULT 0;
+    ALTER TABLE customers ALTER COLUMN archived SET DEFAULT FALSE;
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
 CREATE INDEX IF NOT EXISTS customers_store_idx ON customers (store_id);
 
 CREATE TABLE IF NOT EXISTS customer_payments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     store_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
-    customer_id UUID NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    customer_id TEXT NOT NULL,
     amount DOUBLE PRECISION NOT NULL,
     note TEXT,
     created_by UUID,
@@ -143,7 +157,7 @@ CREATE TABLE IF NOT EXISTS bills (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     store_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
     invoice_number TEXT NOT NULL UNIQUE,
-    customer_id UUID REFERENCES customers(id) ON DELETE SET NULL,
+    customer_id TEXT,
     customer_name TEXT,
     customer_phone TEXT,
     items JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -165,18 +179,32 @@ CREATE TABLE IF NOT EXISTS bills (
 CREATE INDEX IF NOT EXISTS bills_store_created_idx ON bills (store_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS prescriptions (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    shop_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
-    patient_name TEXT NOT NULL,
+    id VARCHAR(64) PRIMARY KEY,
+    store_id VARCHAR(128) NOT NULL DEFAULT '',
+    shop_id TEXT,
+    customer_id VARCHAR(64),
+    patient_name TEXT,
     patient_phone TEXT,
-    medicine_name TEXT NOT NULL,
+    medicine_name TEXT,
     quantity INTEGER NOT NULL DEFAULT 1,
     status TEXT NOT NULL DEFAULT 'pending',
     notes TEXT,
-    created_by UUID,
+    created_by TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS shop_id TEXT;
+ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS patient_name TEXT;
+ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS patient_phone TEXT;
+ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS medicine_name TEXT;
+ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS quantity INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS created_by TEXT;
+DO $$
+BEGIN
+    ALTER TABLE prescriptions ALTER COLUMN customer_id DROP NOT NULL;
+    ALTER TABLE prescriptions ALTER COLUMN photo_upload_enabled SET DEFAULT FALSE;
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
 
 CREATE TABLE IF NOT EXISTS notifications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -263,8 +291,8 @@ CREATE TABLE IF NOT EXISTS invitations (
 );
 
 CREATE TABLE IF NOT EXISTS suppliers (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    store_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+    id VARCHAR(64) PRIMARY KEY,
+    store_id VARCHAR(128) NOT NULL,
     name TEXT NOT NULL,
     contact_name TEXT,
     phone TEXT,
@@ -275,12 +303,13 @@ CREATE TABLE IF NOT EXISTS suppliers (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ACTIVE';
 CREATE INDEX IF NOT EXISTS suppliers_store_idx ON suppliers (store_id);
 
 CREATE TABLE IF NOT EXISTS purchase_orders (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    store_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
-    supplier_id UUID REFERENCES suppliers(id) ON DELETE SET NULL,
+    id VARCHAR(64) PRIMARY KEY,
+    store_id VARCHAR(128) NOT NULL,
+    supplier_id VARCHAR(64),
     po_number TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'ORDERED',
     expected_date TEXT,
@@ -290,11 +319,14 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE purchase_orders ADD COLUMN IF NOT EXISTS expected_date TEXT;
+ALTER TABLE purchase_orders ADD COLUMN IF NOT EXISTS total DOUBLE PRECISION NOT NULL DEFAULT 0;
+ALTER TABLE purchase_orders ADD COLUMN IF NOT EXISTS created_by UUID;
 CREATE INDEX IF NOT EXISTS purchase_orders_store_idx ON purchase_orders (store_id);
 
 CREATE TABLE IF NOT EXISTS purchase_order_items (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    purchase_order_id UUID NOT NULL REFERENCES purchase_orders(id) ON DELETE CASCADE,
+    purchase_order_id VARCHAR(64) NOT NULL,
     medicine_name TEXT NOT NULL,
     barcode TEXT,
     batch_number TEXT,

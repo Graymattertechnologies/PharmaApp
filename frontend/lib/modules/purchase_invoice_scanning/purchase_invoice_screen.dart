@@ -1558,20 +1558,26 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
           'expiry_date': l.expiryDate.text.trim(),
           'quantity': qty,
           'received_quantity': qty,
-          'free_quantity': 0.0,
-          'unit': 'units',
-          'base_unit': 'units',
-          'pack_size': 1.0,
+          'free_quantity': double.tryParse(l.freeQty.text) ?? 0.0,
+          'unit': l.unit.text.trim().isNotEmpty ? l.unit.text.trim() : 'tablet',
+          'base_unit': l.unit.text.trim().isNotEmpty ? l.unit.text.trim() : 'tablet',
+          'pack_size': double.tryParse(l.packSize.text) ?? 1.0,
           'mrp': mrp,
           'unit_cost_price': rate,
           'purchase_rate': rate,
-          'tax_rate': 0.0,
-          'tax_percent': 0.0,
+          'tax_rate': double.tryParse(l.taxPercent.text) ?? 0.0,
+          'tax_percent': double.tryParse(l.taxPercent.text) ?? 0.0,
           'line_total': total,
         };
       }).toList(),
     };
-    await _apiService.updateDraft(invoiceId, updatePayload);
+    final updateResult = await _apiService.updateDraft(invoiceId, updatePayload);
+    if (!mounted) return;
+    if (!updateResult.success) {
+      setState(() => _isConfirming = false);
+      _showNotice(updateResult.errorMessage ?? 'Failed to save draft changes.');
+      return;
+    }
 
     final idemKey = 'inward-${DateTime.now().millisecondsSinceEpoch}';
     final result = await _apiService.confirmInvoice(invoiceId, idemKey);
@@ -1580,7 +1586,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
     setState(() => _isConfirming = false);
 
     if (result.success) {
-      _showNotice('Invoice confirmed successfully (status: CONFIRMED)!');
+      _showNotice('Invoice confirmed! You can now post stock inward to inventory.');
       if (mounted) {
         showDialog(
           context: context,
@@ -1594,7 +1600,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
             ),
             content: Text(
               'Purchase invoice "$invoiceId" has been confirmed and saved to PostgreSQL.\n\n'
-              'Note: As per Module 4 specifications, stock ledgers and inventory are preserved and will be posted upon inventory authorization.',
+              'Click "Post Stock Inward" to add these batches and quantities into live Inventory (M5/M6/M8), or close to keep inventory unchanged for now.',
               style: const TextStyle(fontSize: 13, height: 1.4),
             ),
             actions: [
@@ -1606,7 +1612,28 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     _selectedFile = null;
                   });
                 },
-                child: const Text('OK', style: TextStyle(color: CareStockColors.matcha, fontWeight: FontWeight.bold)),
+                child: const Text('Done Later'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: CareStockColors.matcha),
+                onPressed: () async {
+                  final postRes = await _apiService.postToInventory(invoiceId);
+                  if (!ctx.mounted) return;
+                  Navigator.of(ctx).pop();
+                  if (!mounted) return;
+                  if (postRes.success) {
+                    _showNotice(
+                      'Stock Inward posted: ${postRes.itemsAdded} items (+${postRes.totalBaseUnitsAdded} base units).',
+                    );
+                    setState(() {
+                      _view = _View.home;
+                      _selectedFile = null;
+                    });
+                  } else {
+                    _showNotice(postRes.errorMessage ?? 'Failed to post stock inward');
+                  }
+                },
+                child: const Text('Post Stock Inward'),
               ),
             ],
           ),

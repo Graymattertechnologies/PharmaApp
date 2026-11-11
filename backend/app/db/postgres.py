@@ -304,11 +304,11 @@ async def create_postgres_database(dsn: str) -> PostgresDatabase:
 def normalize_database_url(database_url: str) -> str:
     url = database_url.strip()
     if url.startswith("postgresql://"):
-        return "postgresql+psycopg://" + url.removeprefix("postgresql://")
+        return "postgresql+asyncpg://" + url.removeprefix("postgresql://")
     if url.startswith("postgres://"):
-        return "postgresql+psycopg://" + url.removeprefix("postgres://")
-    if url.startswith("postgresql+asyncpg://"):
-        return "postgresql+psycopg://" + url.removeprefix("postgresql+asyncpg://")
+        return "postgresql+asyncpg://" + url.removeprefix("postgres://")
+    if url.startswith("postgresql+psycopg://"):
+        return "postgresql+asyncpg://" + url.removeprefix("postgresql+psycopg://")
     return url
 
 

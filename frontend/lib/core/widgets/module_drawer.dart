@@ -1,24 +1,32 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
-import '../../modules/authentication_store_roles/module.dart';
 import '../../modules/catalogue_search_units/module.dart';
 import '../../modules/suppliers_purchase_orders/module.dart';
 import '../../modules/purchase_invoice_scanning/module.dart';
-import '../../modules/expiry_low_stock_reconciliation/module.dart';
 import '../../modules/outward_sales_report_scanning/module.dart';
 import '../../modules/customers_refills_prescriptions/module.dart';
 import '../../modules/udhaar_credit_payments/module.dart';
 import '../../modules/whatsapp_notifications/module.dart';
-import '../../modules/today_dashboard_reports/module.dart';
 import '../../modules/offline_sync_reliability/module.dart';
+import '../../screens/expiry_dashboard_screen.dart';
+import '../../screens/low_stock_screen.dart';
+import '../../screens/reconciliation_screen.dart';
+import '../../screens/sales_report_screen.dart';
+import '../../screens/prescriptions_screen.dart';
+import '../../screens/new_bill_screen.dart';
+import '../../api_session.dart';
+import '../../main.dart' show Module5InventoryScreen;
 
 class ModuleDrawer extends StatelessWidget {
   final int activeModuleNumber;
 
-  const ModuleDrawer({super.key, this.activeModuleNumber = 5});
+  const ModuleDrawer({super.key, this.activeModuleNumber = 0});
 
   @override
   Widget build(BuildContext context) {
+    final role = ApiSession.user['role']?.toString() ?? '';
+    final shopId = ApiSession.user['ownerStoreId']?.toString();
+
     return Drawer(
       backgroundColor: Colors.white,
       child: SafeArea(
@@ -44,7 +52,7 @@ class ModuleDrawer extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '12-Member Modular Architecture',
+                          'All 12 Modules Navigation',
                           style: TextStyle(fontSize: 11, color: Colors.white70),
                         ),
                       ],
@@ -58,9 +66,9 @@ class ModuleDrawer extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
                   const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                     child: Text(
-                      'ACTIVE SCOPE (OUR MODULE)',
+                      'ALL PHARMACY MODULES',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
@@ -71,42 +79,21 @@ class ModuleDrawer extends StatelessWidget {
                   ),
                   _buildModuleItem(
                     context: context,
-                    moduleNumber: 5,
-                    title: 'Inventory, Batches & Stock Ledger',
-                    member: 'Member 5 (Us)',
-                    icon: Icons.inventory_2_rounded,
-                    isActive: activeModuleNumber == 5,
-                    onTap: () {
-                      Navigator.of(context).pop();
-                    },
-                  ),
-                  const Divider(height: 24),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    child: Text(
-                      'OTHER TEAM MODULES (SCAFFOLDED)',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                        color: AppTheme.slateMuted,
-                      ),
-                    ),
-                  ),
-                  _buildModuleItem(
-                    context: context,
                     moduleNumber: 1,
-                    title: 'Authentication & Store Setup',
-                    member: 'Member 1',
+                    title: 'Dashboard & Store Setup',
+                    member: 'M1 • Auth, Shops & Profile',
                     icon: Icons.admin_panel_settings_outlined,
                     isActive: activeModuleNumber == 1,
-                    onTap: () => _navigateTo(context, const AuthenticationModuleScreen()),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).pushNamed('/dashboard');
+                    },
                   ),
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 2,
                     title: 'Catalogue, Search & Units',
-                    member: 'Member 2',
+                    member: 'M2 • Medicine Catalogue & Packs',
                     icon: Icons.search_rounded,
                     isActive: activeModuleNumber == 2,
                     onTap: () {
@@ -121,7 +108,7 @@ class ModuleDrawer extends StatelessWidget {
                     context: context,
                     moduleNumber: 3,
                     title: 'Suppliers & Purchase Orders',
-                    member: 'Member 3',
+                    member: 'M3 • Vendors, POs & Receipts',
                     icon: Icons.local_shipping_outlined,
                     isActive: activeModuleNumber == 3,
                     onTap: () => _navigateTo(context, const SuppliersPurchaseOrdersScreen()),
@@ -130,43 +117,97 @@ class ModuleDrawer extends StatelessWidget {
                     context: context,
                     moduleNumber: 4,
                     title: 'Purchase Invoice Scanning (OCR)',
-                    member: 'Member 4',
+                    member: 'M4 • Inward Bill Upload & Review',
                     icon: Icons.document_scanner_outlined,
                     isActive: activeModuleNumber == 4,
                     onTap: () => _navigateTo(context, const PurchaseInvoiceScanningScreen()),
                   ),
                   _buildModuleItem(
                     context: context,
+                    moduleNumber: 5,
+                    title: 'Inventory, Batches & Stock Ledger',
+                    member: 'M5 • Batches & Stock Movements',
+                    icon: Icons.inventory_2_rounded,
+                    isActive: activeModuleNumber == 5,
+                    onTap: () {
+                      if (activeModuleNumber == 5) {
+                        Navigator.of(context).pop();
+                      } else {
+                        _navigateTo(context, const Module5InventoryScreen());
+                      }
+                    },
+                  ),
+                  _buildModuleItem(
+                    context: context,
                     moduleNumber: 6,
-                    title: 'Expiry & Low Stock Alerts',
-                    member: 'Member 6',
-                    icon: Icons.warning_amber_rounded,
+                    title: 'Expiry Alerts',
+                    member: 'M6 • Near-Expiry Batch Tracking',
+                    icon: Icons.event_busy_rounded,
                     isActive: activeModuleNumber == 6,
-                    onTap: () => _navigateTo(context, const ExpiryLowStockReconciliationScreen()),
+                    onTap: () => _navigateTo(context, const ExpiryDashboardScreen()),
+                  ),
+                  _buildModuleItem(
+                    context: context,
+                    moduleNumber: 6,
+                    title: 'Low Stock & Reconciliation',
+                    member: 'M6 • Thresholds & Stock Audits',
+                    icon: Icons.warning_amber_rounded,
+                    isActive: false,
+                    onTap: () => _navigateTo(context, const LowStockScreen()),
+                  ),
+                  _buildModuleItem(
+                    context: context,
+                    moduleNumber: 6,
+                    title: 'Stock Reconciliation Counts',
+                    member: 'M6 • Physical Audit Sessions',
+                    icon: Icons.fact_check_outlined,
+                    isActive: false,
+                    onTap: () => _navigateTo(context, const ReconciliationScreen()),
                   ),
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 7,
                     title: 'Outward Sales Scanning (OCR)',
-                    member: 'Member 7',
+                    member: 'M7 • Sales Register & Stock Out',
                     icon: Icons.point_of_sale_rounded,
                     isActive: activeModuleNumber == 7,
                     onTap: () => _navigateTo(context, const OutwardSalesReportScanningScreen()),
                   ),
                   _buildModuleItem(
                     context: context,
+                    moduleNumber: 7,
+                    title: 'Create Customer Bill',
+                    member: 'M7 • Fast POS Billing',
+                    icon: Icons.receipt_rounded,
+                    isActive: false,
+                    onTap: () => _navigateTo(context, const NewBillScreen()),
+                  ),
+                  _buildModuleItem(
+                    context: context,
                     moduleNumber: 8,
-                    title: 'Customers, Refills & Prescriptions',
-                    member: 'Member 8',
+                    title: 'Customers & Refills',
+                    member: 'M8 • Patient Profiles & Refills',
                     icon: Icons.people_outline_rounded,
                     isActive: activeModuleNumber == 8,
                     onTap: () => _navigateTo(context, const CustomersRefillsPrescriptionsScreen()),
                   ),
                   _buildModuleItem(
                     context: context,
+                    moduleNumber: 8,
+                    title: 'Prescriptions Register',
+                    member: 'M8 • Prescription Tracking',
+                    icon: Icons.medical_services_outlined,
+                    isActive: false,
+                    onTap: () => _navigateTo(
+                      context,
+                      PrescriptionsScreen(userRole: role, shopId: shopId),
+                    ),
+                  ),
+                  _buildModuleItem(
+                    context: context,
                     moduleNumber: 9,
                     title: 'Udhaar / Credit & Payments',
-                    member: 'Member 9',
+                    member: 'M9 • Customer Credit Ledger',
                     icon: Icons.account_balance_wallet_outlined,
                     isActive: activeModuleNumber == 9,
                     onTap: () => _navigateTo(context, const UdhaarCreditPaymentsScreen()),
@@ -175,7 +216,7 @@ class ModuleDrawer extends StatelessWidget {
                     context: context,
                     moduleNumber: 10,
                     title: 'WhatsApp & Notifications',
-                    member: 'Member 10',
+                    member: 'M10 • Reminders & Alerts',
                     icon: Icons.chat_bubble_outline_rounded,
                     isActive: activeModuleNumber == 10,
                     onTap: () => _navigateTo(context, const WhatsappNotificationsScreen()),
@@ -183,17 +224,17 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 11,
-                    title: 'Today Dashboard & Reports',
-                    member: 'Member 11',
+                    title: 'Sales & Today Reports',
+                    member: 'M11 • Daily KPIs & Revenue',
                     icon: Icons.analytics_outlined,
                     isActive: activeModuleNumber == 11,
-                    onTap: () => _navigateTo(context, const TodayDashboardReportsScreen()),
+                    onTap: () => _navigateTo(context, const SalesReportScreen()),
                   ),
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 12,
                     title: 'Offline Sync & Reliability',
-                    member: 'Member 12',
+                    member: 'M12 • Outbox Sync & Health',
                     icon: Icons.sync_rounded,
                     isActive: activeModuleNumber == 12,
                     onTap: () => _navigateTo(context, const OfflineSyncReliabilityScreen()),

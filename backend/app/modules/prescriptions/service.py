@@ -152,9 +152,22 @@ async def create(
     if data.get("notes"):
         document["notes"] = str(data["notes"]).strip()
     await pool.execute(
-        "INSERT INTO prescriptions (id, shop_id, patient_name, medicine_name, quantity, status, created_at, updated_at, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-        prescription_id, document["shop_id"], document["patient_name"], document["medicine_name"],
-        document["quantity"], document["status"], document["created_at"], document["updated_at"], document.get("created_by")
+        """INSERT INTO prescriptions
+           (id, store_id, shop_id, patient_name, patient_phone, medicine_name,
+            quantity, status, notes, created_at, updated_at, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)""",
+        prescription_id,
+        document["shop_id"],
+        document["shop_id"],
+        document["patient_name"],
+        document.get("patient_phone"),
+        document["medicine_name"],
+        document["quantity"],
+        document["status"],
+        document.get("notes"),
+        document["created_at"],
+        document["updated_at"],
+        document.get("created_by"),
     )
     if actor_id:
         await audit.record(
