@@ -1,9 +1,6 @@
 import asyncio
-import os
 import warnings
 
-os.environ["MONGODB_URL"] = ""
-os.environ["MONGODB_DATABASE"] = "pharmacy_app_test"
 from app.core.config import get_settings
 settings = get_settings()
 
@@ -130,13 +127,16 @@ def isolate_unit_tests_database(monkeypatch: pytest.MonkeyPatch):
     original_db_url = settings.database_url
     original_db_url_upper = settings.DATABASE_URL
     original_pg_url = settings.postgres_url
+    original_pg_dsn = settings.postgres_dsn
     monkeypatch.setattr(settings, "database_url", "")
     monkeypatch.setattr(settings, "DATABASE_URL", "")
     monkeypatch.setattr(settings, "postgres_url", "")
+    monkeypatch.setattr(settings, "postgres_dsn", "")
     yield
     settings.database_url = original_db_url
     settings.DATABASE_URL = original_db_url_upper
     settings.postgres_url = original_pg_url
+    settings.postgres_dsn = original_pg_dsn
 
 
 @pytest.fixture(scope="module")

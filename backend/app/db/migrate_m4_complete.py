@@ -210,8 +210,11 @@ END $$;
 DO $$
 BEGIN
     IF NOT EXISTS (
-        SELECT 1 FROM information_schema.table_constraints
-        WHERE constraint_name = 'uq_store_supplier_invoice' AND table_name = 'purchase_invoices'
+        SELECT 1 FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE c.relname = 'uq_store_supplier_invoice' AND n.nspname = current_schema()
+    ) AND NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'uq_store_supplier_invoice'
     ) THEN
         ALTER TABLE purchase_invoices
         ADD CONSTRAINT uq_store_supplier_invoice
@@ -222,8 +225,11 @@ END $$;
 DO $$
 BEGIN
     IF NOT EXISTS (
-        SELECT 1 FROM information_schema.table_constraints
-        WHERE constraint_name = 'uq_store_pinv_idempotency' AND table_name = 'purchase_invoices'
+        SELECT 1 FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE c.relname = 'uq_store_pinv_idempotency' AND n.nspname = current_schema()
+    ) AND NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'uq_store_pinv_idempotency'
     ) THEN
         ALTER TABLE purchase_invoices
         ADD CONSTRAINT uq_store_pinv_idempotency

@@ -66,7 +66,11 @@ def _matches(document: dict[str, Any], query: dict[str, Any]) -> bool:
                     return False
                 elif operator == "$lte" and not (actual is not None and actual <= operand):
                     return False
+                elif operator == "$ne" and actual == operand:
+                    return False
                 elif operator == "$in" and actual not in operand:
+                    return False
+                elif operator == "$nin" and actual in operand:
                     return False
         elif actual != expected:
             return False
@@ -90,6 +94,7 @@ def _apply_update(document: dict[str, Any], update: dict[str, Any], inserting: b
 @dataclass
 class PostgresResult:
     value: Any = None
+    upserted_id: Any = None
 
 
 class PostgresCursor:
@@ -99,6 +104,7 @@ class PostgresCursor:
         self._rows: list[dict[str, Any]] | None = None
         self._sort_field: str | None = None
         self._sort_direction = 1
+        self._skip = 0
         self._limit: int | None = None
 
     async def _ensure(self) -> None:
@@ -108,15 +114,25 @@ class PostgresCursor:
         if self._sort_field is not None:
             field = self._sort_field
             self._rows.sort(
-                key=lambda row: (_get_field(row, field) is None, _get_field(row, field)),
+                key=lambda row: (_get_field(row, field) is None, str(_get_field(row, field) or "")),
                 reverse=self._sort_direction < 0,
             )
+        if self._skip:
+            self._rows = self._rows[self._skip :]
         if self._limit is not None:
             self._rows = self._rows[: self._limit]
 
-    def sort(self, field: str, direction: int) -> "PostgresCursor":
-        self._sort_field = field
-        self._sort_direction = direction
+    def skip(self, count: int) -> "PostgresCursor":
+        self._skip = count
+        return self
+
+    def sort(self, field: str | list[tuple[str, int]], direction: int = 1) -> "PostgresCursor":
+        if isinstance(field, list):
+            if field:
+                self._sort_field, self._sort_direction = field[0]
+        else:
+            self._sort_field = field
+            self._sort_direction = direction
         return self
 
     def limit(self, count: int) -> "PostgresCursor":
@@ -127,6 +143,13 @@ class PostgresCursor:
         await self._ensure()
         rows = self._rows if length is None else self._rows[:length]
         return copy.deepcopy(rows)
+
+    def __aiter__(self) -> AsyncIterator[dict[str, Any]]:
+        async def _iterate() -> AsyncIterator[dict[str, Any]]:
+            for row in await self.to_list():
+                yield row
+
+        return _iterate()
 
 
 class PostgresCollection:
@@ -187,7 +210,8 @@ class PostgresCollection:
             if not upsert:
                 return PostgresResult()
             base = {k: v for k, v in query.items() if not k.startswith("$") and not isinstance(v, dict)}
-            return await self.insert_one(_apply_update(base, update, inserting=True))
+            res = await self.insert_one(_apply_update(base, update, inserting=True))
+            return PostgresResult(value=res.value, upserted_id=res.value)
         updated = _apply_update(existing, update)
         document_id = self._document_id(existing)
         await self.database.pool.execute(
@@ -208,6 +232,32 @@ class PostgresCollection:
         updated = _apply_update(existing, update)
         await self.update_one(query, {"$set": updated})
         return updated
+
+    async def count_documents(self, query: dict[str, Any] | None = None) -> int:
+        documents = await self._all()
+        return sum(1 for d in documents if not query or _matches(d, query))
+
+    async def delete_one(self, query: dict[str, Any]) -> PostgresResult:
+        existing = await self.find_one(query)
+        if existing is None:
+            return PostgresResult()
+        document_id = self._document_id(existing)
+        await self.database.pool.execute(
+            "DELETE FROM app_documents WHERE collection = $1 AND document_id = $2",
+            self.name,
+            document_id,
+        )
+        return PostgresResult(document_id)
+
+    async def find_one_and_delete(self, query: dict[str, Any]) -> dict[str, Any] | None:
+        existing = await self.find_one(query)
+        if existing is None:
+            return None
+        await self.delete_one(query)
+        return existing
+
+    async def create_index(self, *args: Any, **kwargs: Any) -> str:
+        return "ok"
 
     async def distinct(self, field: str, query: dict[str, Any] | None = None) -> list[Any]:
         documents = await self._all()

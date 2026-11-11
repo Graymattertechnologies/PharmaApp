@@ -22,8 +22,6 @@ class Settings(BaseSettings):
     DATABASE_URL: str = ""
     database_url: str = ""
     postgres_url: str = ""
-    mongodb_url: str = ""
-    mongodb_database: str = "pharmacy_store_dev"
     cors_origins: str = "*"
     prescription_storage_dir: str = "data/prescriptions"
 
@@ -87,7 +85,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_jwt_secret_and_sync_db(self) -> "Settings":
-        resolved = self.database_url or self.DATABASE_URL or self.postgres_url
+        resolved = self.database_url or self.DATABASE_URL or self.postgres_url or self.postgres_dsn
         if resolved:
             if not self.database_url:
                 self.database_url = resolved
@@ -95,6 +93,8 @@ class Settings(BaseSettings):
                 self.DATABASE_URL = resolved
             if not self.postgres_url:
                 self.postgres_url = resolved
+            if not self.postgres_dsn:
+                self.postgres_dsn = self.asyncpg_url
 
         if len(self.jwt_access_secret.encode("utf-8")) < 32:
             raise ValueError("JWT_ACCESS_SECRET must be at least 32 bytes.")
@@ -157,11 +157,9 @@ class Settings(BaseSettings):
     @property
     def normalized_database_backend(self) -> str:
         backend = self.database_backend.strip().lower()
-        if backend in {"postgres", "postgresql"}:
+        if backend in {"postgres", "postgresql", ""}:
             return "postgresql"
-        if backend in {"mongo", "mongodb"}:
-            return "mongodb"
-        raise ValueError("DATABASE_BACKEND must be 'mongodb' or 'postgresql'")
+        raise ValueError("DATABASE_BACKEND must be 'postgresql'")
 
 
 @lru_cache

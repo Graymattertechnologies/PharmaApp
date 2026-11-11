@@ -43,7 +43,7 @@ def get_soft_delete_fields(user_id: str = "system") -> Dict[str, Any]:
 
 
 def store_query(store_id: str, extra: Optional[Dict[str, Any]] = None, include_deleted: bool = False) -> Dict[str, Any]:
-    """Builds a MongoDB filter scoped by store_id and excluding logically deleted records."""
+    """Builds a document filter scoped by store_id and excluding logically deleted records."""
     query: Dict[str, Any] = {"store_id": store_id}
     if not include_deleted:
         query["is_deleted"] = {"$ne": True}

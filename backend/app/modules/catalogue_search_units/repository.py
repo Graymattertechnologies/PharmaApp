@@ -1,6 +1,6 @@
 """Repository layer for Module 3: Medicine Catalogue, Search and Units.
 
-All MongoDB persistence and database collection access for medicines.
+All PostgreSQL document persistence and database collection access for medicines.
 """
 
 from datetime import datetime, timezone

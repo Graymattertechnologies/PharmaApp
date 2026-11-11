@@ -2,15 +2,14 @@
 
 import asyncio
 from datetime import datetime, timezone
-import os
 from typing import Any
 
 import asyncpg
-from pymongo import AsyncMongoClient
 
 from app.common.identity import is_probably_email, normalize_email, normalize_phone
 from app.common.security import hash_password
 from app.core.config import get_settings
+from app.db.postgres import create_postgres_database
 from scripts.seed_catalogue import seed_catalogue
 from scripts.seed_suppliers import seed_suppliers
 
@@ -182,11 +181,9 @@ async def seed_demo_data() -> None:
 
 
 async def main() -> None:
-    mongo_url = os.environ.get("MONGODB_URL", "")
-    db_name = os.environ.get("MONGODB_DATABASE", "pharmacy_store_dev")
-    if mongo_url:
-        client = AsyncMongoClient(mongo_url)
-        db = client[db_name]
+    settings = get_settings()
+    if settings.asyncpg_url.strip():
+        db = await create_postgres_database(settings.asyncpg_url)
         try:
             results = await seed_all(db)
             print("Idempotent Demo Seeding Completed:")
@@ -194,8 +191,7 @@ async def main() -> None:
             print(f"  Suppliers: {results['suppliers']} inserted")
             print(f"  Inventory Batches: {results['inventory']} inserted")
         finally:
-            await client.close()
-        return
+            await db.close()
 
     await seed_demo_data()
 

@@ -41,7 +41,7 @@ class DatabaseNotConfiguredException(PharmacyException):
     status_code = 503
     code = "DATABASE_NOT_CONFIGURED"
 
-    def __init__(self, message: str = "Database connection is not configured. Set MONGODB_URL to enable database access."):
+    def __init__(self, message: str = "Database connection is not configured. Set DATABASE_URL to enable database access."):
         super().__init__(message=message, code=self.code, status_code=self.status_code)
 
 

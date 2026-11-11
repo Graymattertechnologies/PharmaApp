@@ -5,9 +5,6 @@ from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
-from pymongo import ReturnDocument
-from pymongo.errors import DuplicateKeyError
-
 from app.modules.customers_refills_prescriptions.dependencies import ApiError
 from app.modules.customers_refills_prescriptions.interfaces import LedgerEntry
 
@@ -68,7 +65,7 @@ def oldest_unpaid_credit_date(account: dict[str, Any]) -> date | None:
     return None
 
 
-class MongoUdhaarService:
+class DocumentUdhaarService:
     """Append-only credit/payment history with an atomic per-customer balance."""
 
     def __init__(self, db: Any) -> None:
@@ -101,7 +98,7 @@ class MongoUdhaarService:
         try:
             await self._accounts.insert_one(fresh)
             return fresh
-        except DuplicateKeyError:
+        except ValueError:
             existing = await self._accounts.find_one({"store_id": store_id, "customer_id": customer_id})
             if existing is None:
                 raise
@@ -164,7 +161,7 @@ class MongoUdhaarService:
             update["$inc"] = {"balance_paise": -amount_paise}
 
         updated = await self._accounts.find_one_and_update(
-            query, update, return_document=ReturnDocument.AFTER
+            query, update, return_document=True
         )
         if updated is None:
             account = await self._accounts.find_one({"store_id": store_id, "customer_id": customer_id})

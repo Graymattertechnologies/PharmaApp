@@ -3,8 +3,6 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
-from pymongo import ReturnDocument
-
 
 class Repository(ABC):
     @abstractmethod
@@ -189,7 +187,7 @@ class InMemoryRepository(Repository):
         self._idempotency[(doc["store_id"], doc["scope"], doc["key"])] = dict(doc)
 
 
-class MongoRepository(Repository):
+class DocumentRepository(Repository):
     def __init__(self, db: Any) -> None:
         self._db = db
 
@@ -241,7 +239,7 @@ class MongoRepository(Repository):
         return await self._customers.find_one_and_update(
             {"_id": customer_id, "store_id": store_id},
             {"$set": updates},
-            return_document=ReturnDocument.AFTER,
+            return_document=True,
         )
 
     async def insert_refill(self, doc: dict[str, Any]) -> dict[str, Any]:
@@ -262,7 +260,7 @@ class MongoRepository(Repository):
         return await self._refills.find_one_and_update(
             {"_id": refill_id, "store_id": store_id},
             {"$set": updates},
-            return_document=ReturnDocument.AFTER,
+            return_document=True,
         )
 
     async def insert_reminder_event(self, doc: dict[str, Any]) -> dict[str, Any]:

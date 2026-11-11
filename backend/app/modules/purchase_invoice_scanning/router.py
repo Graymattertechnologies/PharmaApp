@@ -1,7 +1,6 @@
 """API router for Module 4: Purchase Invoice Scanning & Inward.
 
 Database: PostgreSQL (via psycopg v3 + psycopg_pool).
-This router does NOT use MongoDB. Other modules keep their MongoDB connections.
 """
 
 from datetime import date, datetime, timezone

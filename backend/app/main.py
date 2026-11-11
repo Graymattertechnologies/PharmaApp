@@ -49,7 +49,6 @@ async def lifespan(app: FastAPI):
     app.state.postgres: PostgresDatabase | None = None
     app.state.pg_pool = None
     app.state.db_engine = None
-    app.state.mongo_client = None
     app.state.db = None
     app.state.sql_engine = None
     app.state.sql_sessionmaker = None
@@ -60,9 +59,9 @@ async def lifespan(app: FastAPI):
     app.state.inventory_service = None
     app.state.notification_service = None
 
-    if settings.postgres_dsn.strip():
+    if settings.asyncpg_url.strip():
         try:
-            app.state.postgres = await create_postgres_database(settings.postgres_dsn)
+            app.state.postgres = await create_postgres_database(settings.asyncpg_url)
             app.state.db = app.state.postgres
         except Exception as e:
             logger.warning("Could not connect to PostgreSQL document store: %s. Running in durable fallback mode.", e)
@@ -102,8 +101,7 @@ async def lifespan(app: FastAPI):
         if getattr(app.state, "postgres", None) is not None:
             await app.state.postgres.close()
             app.state.postgres = None
-        if getattr(app.state, "mongo_client", None) is not None:
-            await app.state.mongo_client.close()
+        app.state.db = None
         if getattr(app.state, "sql_engine", None) is not None:
             await app.state.sql_engine.dispose()
         if getattr(app.state, "m4_pg_pool", None) is not None:

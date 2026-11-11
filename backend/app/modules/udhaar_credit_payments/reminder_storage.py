@@ -7,7 +7,6 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import Depends, Request
-from pymongo.errors import DuplicateKeyError
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +16,7 @@ from app.db.postgres import get_db_session
 from app.modules.customers_refills_prescriptions.dependencies import ApiError
 
 
-class MongoUdhaarReminderStorage:
+class DocumentUdhaarReminderStorage:
     def __init__(self, db: Any) -> None:
         self._logs = db["udhaar_reminder_log"]
 
@@ -56,7 +55,7 @@ class MongoUdhaarReminderStorage:
         }
         try:
             await self._logs.insert_one(row)
-        except DuplicateKeyError:
+        except ValueError:
             existing = await self.get_by_key(store_id, key)
             if existing is None or existing["customer_id"] != customer_id:
                 raise ApiError(409, "Idempotency key reused for another reminder", "IDEMPOTENCY_KEY_REUSED")
@@ -132,8 +131,8 @@ class PostgresUdhaarReminderStorage:
 async def get_udhaar_reminder_storage(
     request: Request,
     session: AsyncSession | None = Depends(get_db_session),
-) -> MongoUdhaarReminderStorage | PostgresUdhaarReminderStorage:
-    if getattr(request.app.state, "database_backend", "mongodb") == "postgresql":
+) -> DocumentUdhaarReminderStorage | PostgresUdhaarReminderStorage:
+    if getattr(request.app.state, "database_backend", "postgresql") == "postgresql":
         if session is None:
             raise ApiError(503, "PostgreSQL is not configured", "DATABASE_NOT_CONFIGURED")
         return PostgresUdhaarReminderStorage(session)
@@ -141,7 +140,7 @@ async def get_udhaar_reminder_storage(
     if storage is None:
         db = getattr(request.app.state, "db", None)
         if db is None:
-            raise ApiError(503, "MongoDB is not configured", "DATABASE_NOT_CONFIGURED")
-        storage = MongoUdhaarReminderStorage(db)
+            raise ApiError(503, "PostgreSQL is not configured", "DATABASE_NOT_CONFIGURED")
+        storage = DocumentUdhaarReminderStorage(db)
         request.app.state.udhaar_reminder_storage = storage
     return storage

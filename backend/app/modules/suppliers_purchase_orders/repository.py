@@ -1,6 +1,6 @@
 """Repository layer for Module 4: Suppliers, Purchase Orders & Goods Receipt.
 
-Contains all persistence and database query logic for MongoDB collections:
+Contains all persistence and database query logic for collections:
 - suppliers
 - purchase_orders
 - goods_receipts

@@ -13,7 +13,7 @@ def _database(request: Request):
             status_code=503,
             detail={
                 "code": "DATABASE_NOT_CONFIGURED",
-                "message": "MongoDB is not configured",
+                "message": "PostgreSQL is not configured",
             },
         )
     return db

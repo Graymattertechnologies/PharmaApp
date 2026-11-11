@@ -15,7 +15,7 @@ from app.modules.customers_refills_prescriptions.interfaces import (
     StoreProfile,
     UdhaarService,
 )
-from app.modules.customers_refills_prescriptions.repository import MongoRepository, Repository
+from app.modules.customers_refills_prescriptions.repository import DocumentRepository, Repository
 from app.modules.customers_refills_prescriptions.postgres_repository import PostgresRepository
 from app.db.postgres import get_db_session
 from app.core.config import get_settings
@@ -41,14 +41,14 @@ def get_repository(
     repo = getattr(request.app.state, "module8_repository", None)
     if repo is not None:
         return repo
-    if getattr(request.app.state, "database_backend", "mongodb") == "postgresql":
+    if getattr(request.app.state, "database_backend", "postgresql") == "postgresql":
         if session is None:
             raise ApiError(503, "PostgreSQL is not configured", "DATABASE_NOT_CONFIGURED")
         return PostgresRepository(session)
     db = getattr(request.app.state, "db", None)
     if db is None:
-        raise ApiError(503, "MongoDB is not configured", "DATABASE_NOT_CONFIGURED")
-    repo = MongoRepository(db)
+        raise ApiError(503, "PostgreSQL is not configured", "DATABASE_NOT_CONFIGURED")
+    repo = DocumentRepository(db)
     request.app.state.module8_repository = repo
     return repo
 
@@ -137,7 +137,7 @@ def get_udhaar_service(
     request: Request, session: AsyncSession | None = Depends(get_db_session)
 ) -> UdhaarService:
     service = getattr(request.app.state, "udhaar_service", None)
-    if getattr(request.app.state, "database_backend", "mongodb") == "postgresql":
+    if getattr(request.app.state, "database_backend", "postgresql") == "postgresql":
         if session is None:
             if getattr(request.app.state, "sql_sessionmaker", None) is None:
                 return _UnavailableUdhaarService()
@@ -146,9 +146,6 @@ def get_udhaar_service(
 
         return PostgresUdhaarService(session)
     if service is None:
-        # Module 9 (Udhaar) may not be deployed yet. Reads degrade to a zero
-        # balance so customers still work standalone; writing an opening
-        # balance requires the real ledger and fails with a clear error.
         return _UnavailableUdhaarService()
     return service
 

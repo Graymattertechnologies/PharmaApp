@@ -297,10 +297,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
           ),
         ],
       ),
-    ),
-  ),
-),
-);
+    );
 
     for (final controller in [
       nameController,
@@ -600,10 +597,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
           ),
         ],
       ),
-    ),
-  ),
-),
-);
+    );
     // Capture before dispose; the dialog is gone either way.
     final quantityText = quantityController.text.trim();
     final batchText = batchController.text.trim();
@@ -1005,10 +999,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
           ),
         ],
       ),
-    ),
-  ),
-),
-);
+    );
     // Capture before dispose; the dialog is gone either way.
     final quantityText = quantityController.text.trim();
     final reasonText = reasonController.text.trim().isEmpty
@@ -1166,10 +1157,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
           ),
         ],
       ),
-    ),
-  ),
-),
-);
+    );
     if (confirmed != true) return;
     try {
       final response = await http.delete(
@@ -1510,6 +1498,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
     ),
   ),
 ),
-);
+      ),
+    );
   }
 }

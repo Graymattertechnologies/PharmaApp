@@ -10,9 +10,10 @@ Encapsulates all database interactions for:
 """
 
 from typing import Any, Dict, List, Optional
-from pymongo import ASCENDING
 
 from app.common.exceptions import DatabaseNotConfiguredException
+
+ASCENDING = 1
 
 
 class InventoryRepository:

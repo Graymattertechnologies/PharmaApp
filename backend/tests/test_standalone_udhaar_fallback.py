@@ -22,9 +22,9 @@ def standalone_client():
     app.dependency_overrides[get_repository] = lambda: repo
     app.dependency_overrides[get_store_profile] = lambda: StoreProfile("s1", "Standalone")
     with TestClient(app) as test_client:
-        # Exercise the standalone Mongo-era fallback without routing requests to
+        # Exercise the standalone fallback without routing requests to
         # the developer's live PostgreSQL database.
-        app.state.database_backend = "mongodb"
+        app.state.sql_sessionmaker = None
         yield test_client
     app.dependency_overrides.clear()
 

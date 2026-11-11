@@ -2,9 +2,10 @@
 
 import asyncio
 from datetime import datetime, timezone
-import os
 from typing import Any, Dict, List
-from pymongo import AsyncMongoClient
+
+from app.core.config import get_settings
+from app.db.postgres import create_postgres_database
 
 SUPPLIER_SEEDS: List[Dict[str, Any]] = [
     {
@@ -95,19 +96,17 @@ async def seed_suppliers(db: Any, store_id: str = "main_store") -> int:
 
 
 async def main():
-    mongo_url = os.environ.get("MONGODB_URL", "")
-    db_name = os.environ.get("MONGODB_DATABASE", "pharmacy_store_dev")
-    if not mongo_url:
-        print("MONGODB_URL is not set. Please set MONGODB_URL before running seed scripts.")
+    settings = get_settings()
+    if not settings.asyncpg_url.strip():
+        print("DATABASE_URL is not set. Please set DATABASE_URL before running seed scripts.")
         return
 
-    client = AsyncMongoClient(mongo_url)
-    db = client[db_name]
+    db = await create_postgres_database(settings.asyncpg_url)
     try:
         count = await seed_suppliers(db)
         print(f"Suppliers seeded successfully: {count} new suppliers inserted.")
     finally:
-        await client.close()
+        await db.close()
 
 
 if __name__ == "__main__":
