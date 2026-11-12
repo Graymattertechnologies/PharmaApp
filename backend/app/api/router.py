@@ -8,6 +8,9 @@ from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.bills.router import router as bills_router
 from app.modules.catalogue_search_units.router import router as catalogue_router
+from app.modules.customer_order_notifications.router import (
+    router as customer_order_notifications_router,
+)
 from app.modules.customers.router import router as customers_router
 from app.modules.customers_refills_prescriptions.router import (
     router as customers_refills_prescriptions_router,
@@ -77,6 +80,7 @@ api_router.include_router(customers_router)
 api_router.include_router(customers_refills_prescriptions_router, tags=["Customers, Refills & Prescriptions"])
 api_router.include_router(udhaar_credit_payments_router, tags=["Udhaar / Credit & Payments"])
 api_router.include_router(whatsapp_notifications_router, tags=["WhatsApp & Notifications"])
+api_router.include_router(customer_order_notifications_router, tags=["Customer Order Notifications"])
 api_router.include_router(bills_router)
 api_router.include_router(reports_router)
 api_router.include_router(prescriptions_router)

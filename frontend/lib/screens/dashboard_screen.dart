@@ -314,6 +314,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       (tr('prescriptions'), Icons.medical_services_rounded, '/prescriptions'),
       ('Udhaar / Credit Ledger (M9)', Icons.account_balance_wallet_outlined, '/udhaar'),
       ('WhatsApp & Reminders (M10)', Icons.chat_bubble_outline_rounded, '/whatsapp-notifications'),
+      ('Customer Order Notifications (M13)', Icons.notifications_active_outlined, '/customer-orders'),
       ('Sales Report & Today KPIs (M11)', Icons.analytics_outlined, '/sales-report'),
       ('Offline Sync & Health (M12)', Icons.sync_rounded, '/offline-sync'),
       (tr('navMyShop'), Icons.storefront_rounded, '/shop'),

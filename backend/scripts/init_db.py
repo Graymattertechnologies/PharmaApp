@@ -14,6 +14,7 @@ from app.modules.inventory_batches_stock_ledger.models import (  # noqa: F401
     StockBalanceTable,
     StockTransactionTable,
 )
+import app.modules.customer_order_notifications.models  # noqa: F401  (registers its tables on AppOrmBase)
 
 
 async def initialize_database() -> None:

@@ -15,6 +15,7 @@ import 'features/dashboard/screens/purchases_screen.dart';
 import 'features/dashboard/screens/summary_screen.dart';
 import 'features/dashboard/screens/today_screen.dart';
 import 'l10n/app_strings.dart';
+import 'modules/customer_order_notifications/module.dart';
 import 'modules/customers_refills_prescriptions/module.dart';
 import 'modules/inventory_batches_stock_ledger/screens/inventory_dashboard_screen.dart';
 import 'modules/inventory_batches_stock_ledger/services/inventory_service.dart';
@@ -209,6 +210,7 @@ class _PharmacyAppState extends State<PharmacyApp> {
             '/udhaar': (_) => const UdhaarCreditPaymentsScreen(),
             '/whatsapp-notifications': (_) =>
                 const WhatsappNotificationsScreen(),
+            '/customer-orders': (_) => const CustomerOrderNotificationsScreen(),
             '/suppliers': (_) => const SuppliersPurchaseOrdersScreen(),
             '/purchase-invoices': (_) => const PurchaseInvoiceScanningScreen(),
             '/catalogue': (_) => const CatalogueModuleScreen(),
