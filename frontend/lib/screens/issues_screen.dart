@@ -393,11 +393,12 @@ class _AdminIssuesScreenState extends State<AdminIssuesScreen> {
     );
     noteController.dispose();
     if (note == null) return;
+    final issueId = issue['_id'] ?? issue['id'];
     try {
       final response = await http
           .patch(
             Uri.parse(
-              '$_apiBaseUrl/api/issues/${issue['_id']}/status',
+              '$_apiBaseUrl/api/issues/$issueId/status',
             ),
             headers: ApiSession.headers,
             body: jsonEncode({'status': next, 'note': note}),

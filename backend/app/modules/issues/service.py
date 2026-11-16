@@ -94,7 +94,44 @@ async def list_issues(
     args.append(100)
     query += " ORDER BY created_at DESC LIMIT $" + str(len(args))
     rows = await pool.fetch(query, *args)
-    return [dict(row) for row in rows]
+    results = [dict(row) for row in rows]
+
+    # Also include tickets from the persistent tickets table in PostgreSQL
+    try:
+        t_query = "SELECT * FROM tickets WHERE 1=1"
+        t_args = []
+        if actor.get("role") != "SUPER_ADMIN":
+            uid = str(actor.get("sub") or actor.get("_id") or "")
+            sid = str(actor.get("ownerStoreId") or actor.get("storeId") or "")
+            t_query += " AND (created_by_user_id = $1 OR store_id = $2)"
+            t_args.extend([uid, sid])
+        if status in STATUSES:
+            t_args.append(status)
+            t_query += " AND status = $" + str(len(t_args))
+        t_rows = await pool.fetch(t_query, *t_args)
+        for t in t_rows:
+            results.append({
+                "id": str(t["id"]),
+                "_id": str(t["id"]),
+                "store_id": str(t["store_id"]),
+                "created_by": str(t["created_by_user_id"]),
+                "created_by_role": "SHOP_OWNER",
+                "created_by_name": "Medical Store Owner",
+                "category": t["category"],
+                "title": f"[{t['ticket_number']}] {t['subject']}",
+                "description": t["description"],
+                "status": t["status"],
+                "admin_notes": t["resolution_note"],
+                "resolution_note": t["resolution_note"],
+                "created_at": t["created_at"],
+                "updated_at": t["updated_at"],
+                "is_ticket": True,
+            })
+    except Exception as e:
+        logger.warning(f"Could not load tickets from database: {e}")
+
+    results.sort(key=lambda x: str(x.get("created_at") or ""), reverse=True)
+    return results
 
 
 async def find_issue(db: Any, issue_id: str) -> dict[str, Any]:
@@ -114,6 +151,32 @@ async def update_status(
 ) -> dict[str, Any]:
     if status not in STATUSES:
         raise ApiError(400, "INVALID_STATUS", "Status must be OPEN, IN_PROGRESS or RESOLVED")
+
+    # Check if this issue is a ticket in PostgreSQL
+    try:
+        t_row = await pool.fetchrow(
+            """UPDATE tickets
+               SET status = $1, resolution_note = COALESCE($2, resolution_note),
+                   updated_at = $3, resolved_at = CASE WHEN $1 = 'RESOLVED' THEN $3 ELSE resolved_at END
+               WHERE id::text = $4
+               RETURNING *""",
+            status,
+            cleaned_note,
+            now,
+            str(issue_id),
+        )
+        if t_row:
+            return {
+                "id": str(t_row["id"]),
+                "_id": str(t_row["id"]),
+                "title": t_row["subject"],
+                "status": status,
+                "resolution_note": cleaned_note,
+                "updated_at": now.isoformat(),
+            }
+    except Exception as e:
+        logger.warning(f"Error checking ticket in update_status: {e}")
+
     issue = await find_issue(db, issue_id)
     now = datetime.now(timezone.utc)
     cleaned_note = note.strip()[:500] if note and note.strip() else None

@@ -46,6 +46,16 @@ class _TicketsListScreenState extends ConsumerState<TicketsListScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else if (Navigator.of(context, rootNavigator: true).canPop()) {
+              Navigator.of(context, rootNavigator: true).pop();
+            }
+          },
+        ),
         title: Text(TicketStrings.supportTickets),
         actions: [
           TextButton.icon(

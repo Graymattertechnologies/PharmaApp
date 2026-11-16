@@ -17,12 +17,14 @@ class AppStrings {
   // NAVIGATION & SHELL
   String get appTitle => isTe ? 'మెడికల్ స్టోర్' : 'Pharmacy Store';
   String get navHome => isTe ? 'హోమ్' : 'Home';
+  String get navMyShop => isTe ? 'నా దుకాణం' : 'My Shop';
   String get navMedicines => isTe ? 'మందులు' : 'Medicines';
   String get navPurchasing => isTe ? 'కొనుగోళ్లు' : 'Purchasing';
   String get navSales => isTe ? 'అమ్మకాలు' : 'Sales';
   String get navTransactions => isTe ? 'లావాదేవీలు' : 'Transactions';
-  String get navScan => isTe ? 'కెమెరా' : 'Camera';
+  String get navScan => isTe ? 'కెమెరా' : 'Scan';
   String get navMore => isTe ? 'మరిన్ని' : 'More';
+  String get navSettings => isTe ? 'సెట్టింగ్‌లు' : 'Settings';
   String get settingsAndPreferences => isTe ? 'సెట్టింగ్‌లు & ప్రాధాన్యతలు' : 'Settings & Preferences';
   String get language => isTe ? 'భాష' : 'Language';
 

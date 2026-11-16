@@ -229,7 +229,9 @@ async def ready() -> dict[str, Any]:
     )
 
 
-# Mount routes under both /api and /api/v1 for seamless cross-module compatibility
-app.include_router(api_router, prefix=settings.api_prefix)
-if settings.api_v1_prefix != settings.api_prefix:
+# Mount routes under /, /api, and /api/v1 for seamless cross-module and offline-sync compatibility
+app.include_router(api_router)
+if settings.api_prefix:
+    app.include_router(api_router, prefix=settings.api_prefix)
+if settings.api_v1_prefix and settings.api_v1_prefix != settings.api_prefix:
     app.include_router(api_router, prefix=settings.api_v1_prefix)

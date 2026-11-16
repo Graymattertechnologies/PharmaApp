@@ -24,7 +24,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   final _notes = TextEditingController();
   final _nameFocus = FocusNode();
   final _phoneFocus = FocusNode();
-  String _language = 'te';
+  String _language = 'en';
   bool _agrees = true;
   bool _saving = false;
   bool _phoneTouched = false;
@@ -50,7 +50,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
       !_checkingPhone && !_duplicatePhone;
   bool get _dirty => _name.text != (_originalName ?? '') ||
       _phone.text != (_originalPhone ?? '') || _address.text != (_originalAddress ?? '') ||
-      _notes.text != (_originalNotes ?? '') || _language != (_originalLanguage ?? 'te') ||
+      _notes.text != (_originalNotes ?? '') || _language != (_originalLanguage ?? 'en') ||
       _agrees != (_originalAgrees ?? true);
 
   @override
@@ -124,7 +124,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     _address.clear();
     _notes.clear();
     _digits = '';
-    _language = 'te';
+    _language = 'en';
     _agrees = true;
     _phoneTouched = false;
     _phoneAvailable = false;

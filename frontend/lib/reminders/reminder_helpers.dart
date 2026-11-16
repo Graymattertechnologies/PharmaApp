@@ -330,7 +330,7 @@ class ReminderSettings {
     this.quietHoursEnd = '08:00',
     this.maxRemindersPerCycle = 5,
     this.minHoursBetweenReminders = 20,
-    this.defaultLanguage = 'te',
+    this.defaultLanguage = 'en',
     this.shopName = '',
     this.sendingMode = 'click_to_chat',
   });
@@ -360,7 +360,7 @@ class ReminderSettings {
         maxRemindersPerCycle: json['maxRemindersPerCycle'] as int? ?? 5,
         minHoursBetweenReminders:
             json['minHoursBetweenReminders'] as int? ?? 20,
-        defaultLanguage: json['defaultLanguage'] as String? ?? 'te',
+        defaultLanguage: json['defaultLanguage'] as String? ?? 'en',
         shopName: json['shopName'] as String? ?? '',
         sendingMode: json['sendingMode'] as String? ?? 'click_to_chat',
       );

@@ -42,7 +42,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
   String? _busyRefillId;
   bool _started = false;
   List<Refill>? _pendingCustomerReminder;
-  String _pendingLanguage = 'te';
+  String _pendingLanguage = 'en';
   int _dueCount = 0;
   int _weekCount = 0;
   bool _confirming = false;

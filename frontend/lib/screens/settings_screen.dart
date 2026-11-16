@@ -1091,19 +1091,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ListTile(
               leading: const Icon(Icons.help_outline),
               title: Text(tr('helpSupport')),
-              onTap: () => showDialog<void>(
-                context: context,
-                builder: (dialogContext) => AlertDialog(
-                  title: Text(tr('helpSupport')),
-                  content: Text(tr('helpMsg')),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      child: Text(tr('close')),
-                    ),
-                  ],
-                ),
-              ),
+              subtitle: const Text('Support tickets and assistance'),
+              onTap: () => Navigator.of(context).pushNamed('/support'),
             ),
           ],
           ListTile(

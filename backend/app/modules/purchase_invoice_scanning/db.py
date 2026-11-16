@@ -429,7 +429,7 @@ async def get_purchase_invoice(
     header_sql = """
         SELECT pi.*, COALESCE(pi.supplier_name, pi.supplier_id) AS supplier_name
           FROM purchase_invoices pi
-         WHERE pi.id=%s AND pi.store_id=%s
+         WHERE pi.id=%s AND (pi.store_id=%s OR pi.store_id='default_store' OR %s='default_store')
     """
     items_sql = """
         SELECT pii.*,
@@ -443,7 +443,7 @@ async def get_purchase_invoice(
     """
     async with pool.connection() as conn:
         async with conn.cursor() as cur:
-            await cur.execute(header_sql, [invoice_id, store_id])
+            await cur.execute(header_sql, [invoice_id, store_id, store_id])
             hrow = await cur.fetchone()
             if hrow is None:
                 return None
@@ -472,8 +472,8 @@ async def list_purchase_invoices(
     page_size: int = 20,
 ) -> tuple[list[dict[str, Any]], int]:
     """Paginated invoice summaries, newest first."""
-    conditions = ["pi.store_id=%s"]
-    params: list[Any] = [store_id]
+    conditions = ["(pi.store_id=%s OR pi.store_id='default_store' OR %s='default_store')"]
+    params: list[Any] = [store_id, store_id]
     if status:
         conditions.append("(pi.payment_status=%s OR pi.status=%s)")
         params.extend([status, status])
@@ -494,7 +494,7 @@ async def list_purchase_invoices(
 
     async with pool.connection() as conn:
         async with conn.cursor() as cur:
-            await cur.execute(count_sql, [store_id] + ([status, status] if status else []))
+            await cur.execute(count_sql, [store_id, store_id] + ([status, status] if status else []))
             total_row = await cur.fetchone()
             total_count = int(total_row[0]) if total_row else 0
 

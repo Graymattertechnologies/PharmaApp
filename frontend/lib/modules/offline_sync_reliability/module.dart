@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../app_config.dart';
+import 'app/router.dart';
+import 'app/theme.dart';
 import 'core/auth_session.dart';
 import 'core/connectivity_monitor.dart';
 import 'data/local/app_database.dart';
@@ -28,7 +32,12 @@ const _defaultApiBaseUrl = String.fromEnvironment(
 );
 
 class OfflineSyncReliabilityScreen extends StatefulWidget {
-  const OfflineSyncReliabilityScreen({super.key});
+  const OfflineSyncReliabilityScreen({
+    super.key,
+    this.initialRoute = '/',
+  });
+
+  final String initialRoute;
 
   @override
   State<OfflineSyncReliabilityScreen> createState() =>
@@ -56,7 +65,15 @@ class _OfflineSyncReliabilityScreenState
 
     const session = DevAuthSession();
     final connectivity = PlusConnectivityMonitor();
-    final client = ApiClient(baseUrl: _defaultApiBaseUrl, session: session);
+    final effectiveBaseUrl = () {
+      final base = AppConfig.baseUrl;
+      final uri = Uri.tryParse(base);
+      final origin = (uri != null && uri.hasScheme && uri.hasAuthority)
+          ? '${uri.scheme}://${uri.authority}'
+          : 'http://127.0.0.1:8000';
+      return '$origin/api';
+    }();
+    final client = ApiClient(baseUrl: effectiveBaseUrl, session: session);
     final api = HttpSyncApi(client);
     final manager = SyncManager(
       dao: dao,
@@ -126,9 +143,47 @@ class _OfflineSyncReliabilityScreenState
             initialTranslationsProvider.overrideWithValue(b.translations),
             tourRepositoryProvider.overrideWithValue(b.tourRepo),
           ],
-          child: const MedicalStoreApp(),
+          child: _M12RouterView(initialRoute: widget.initialRoute),
         );
       },
+    );
+  }
+}
+
+class _M12RouterView extends StatefulWidget {
+  const _M12RouterView({required this.initialRoute});
+
+  final String initialRoute;
+
+  @override
+  State<_M12RouterView> createState() => _M12RouterViewState();
+}
+
+class _M12RouterViewState extends State<_M12RouterView> {
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    _router = buildRouter(initialLocation: widget.initialRoute);
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return Theme(
+      data: buildTheme(brightness),
+      child: Router(
+        routerDelegate: _router.routerDelegate,
+        routeInformationParser: _router.routeInformationParser,
+        routeInformationProvider: _router.routeInformationProvider,
+      ),
     );
   }
 }

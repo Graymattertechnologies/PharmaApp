@@ -30,7 +30,7 @@ class _CustomersListScreenState extends State<CustomersListScreen>
   List<Refill> _due = [];
   final Map<String, Customer> _customers = {};
   Refill? _pending;
-  String _pendingLanguage = 'te';
+  String _pendingLanguage = 'en';
   ReminderSettings _settings = const ReminderSettings();
 
   bool _started = false;

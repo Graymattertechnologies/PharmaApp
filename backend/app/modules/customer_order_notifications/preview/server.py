@@ -43,7 +43,15 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from sqlalchemy import event, func, select  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # noqa: E402
 
-from app.db.models import Base, Customer  # noqa: E402
+from app.db.models import (  # noqa: E402
+    Base,
+    Customer,
+    IdempotencyKey,
+    Prescription,
+    Refill,
+    ReminderEvent,
+    ReminderLog,
+)
 from app.modules.catalogue_search_units.service import SeedCatalogueService  # noqa: E402
 from app.modules.customer_order_notifications.models import (  # noqa: E402
     SpecialOrder,
@@ -62,7 +70,17 @@ from app.modules.customers_refills_prescriptions.router import router as custome
 STORE_ID = "s1"
 STORE_NAME = "Sri Sai Medicals"
 DEFAULT_DB_FILE = Path(tempfile.gettempdir()) / "customer_orders_preview.sqlite"
-TABLES = [Customer.__table__, SpecialOrder.__table__, SpecialOrderItem.__table__, SpecialOrderMessage.__table__]
+TABLES = [
+    Customer.__table__,
+    Refill.__table__,
+    ReminderEvent.__table__,
+    ReminderLog.__table__,
+    Prescription.__table__,
+    IdempotencyKey.__table__,
+    SpecialOrder.__table__,
+    SpecialOrderItem.__table__,
+    SpecialOrderMessage.__table__,
+]
 
 SAMPLE_CUSTOMERS = [
     # id, name, mobile, WhatsApp consent, message language

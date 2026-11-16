@@ -13,28 +13,29 @@ import '../../more/screens/more_menu_screen.dart';
 /// Main navigation shell preserving tab states per Section 4.1.
 /// 5 navigation destinations with central prominent Scan action.
 class MainShellScreen extends StatefulWidget {
+  final int initialIndex;
   final VoidCallback onLogout;
 
-  const MainShellScreen({super.key, required this.onLogout});
+  const MainShellScreen({
+    super.key,
+    this.initialIndex = 0,
+    required this.onLogout,
+  });
 
   @override
   State<MainShellScreen> createState() => _MainShellScreenState();
 }
 
 class _MainShellScreenState extends State<MainShellScreen> {
-  int _currentIndex = 0;
+  late int _currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex;
+  }
 
   void _navigateToTab(int index) {
-    if (index == 1) {
-      // Feature 1: Catalogue Medicine Search functionality is disabled per requirements.
-      // Button remains visible and unchanged, but clicking performs no action.
-      return;
-    }
-    if (index == 2) {
-      // Feature 2: Suppliers and Purchase Orders functionality is disabled per requirements.
-      // Button remains visible and unchanged, but clicking performs no action.
-      return;
-    }
     setState(() => _currentIndex = index);
   }
 
@@ -48,18 +49,20 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
     final titles = [
       strings.navHome,
-      strings.medicineCatalogue,
+      strings.navMyShop,
       strings.navTransactions,
-      strings.navMore,
+      strings.navSettings,
     ];
 
     return AppScaffold(
-      appBar: AppTopBar(
-        title: titles[_currentIndex],
-        subtitle: 'Sri Balaji Medical Store',
-        showLanguageToggle: true,
-        automaticallyImplyLeading: false,
-      ),
+      appBar: _currentIndex == 2
+          ? null // TransactionsHubScreen manages its own top bar and tabs
+          : AppTopBar(
+              title: titles[_currentIndex],
+              subtitle: 'Sri Balaji Medical Store',
+              showLanguageToggle: true,
+              automaticallyImplyLeading: false,
+            ),
       bottomNavigationBar: BottomNavBar(
         currentIndex: _currentIndex,
         onTap: _navigateToTab,
@@ -69,12 +72,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
         index: _currentIndex,
         children: [
           DashboardScreen(
-            onNavigateToPurchasing: () {
-              // Intentionally disabled: Suppliers and Purchase Orders.
-            },
-            onNavigateToMedicines: () {
-              // Intentionally disabled: Catalogue Medicine Search.
-            },
+            onNavigateToPurchasing: () => _navigateToTab(2),
+            onNavigateToMedicines: () => _navigateToTab(1),
           ),
           const MedicineListScreen(),
           const TransactionsHubScreen(),

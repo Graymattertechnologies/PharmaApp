@@ -319,35 +319,40 @@ class _POListScreenState extends State<POListScreen> {
                     const SizedBox(height: 10),
                     Expanded(
                       child: pos.isEmpty
-                          ? EmptyState(
-                              icon: Icons.receipt_long_outlined,
-                              title:
-                                  (_searchQuery.isNotEmpty ||
-                                      _currentFilter != POFilter.all)
-                                  ? 'No matching orders found'
-                                  : 'No purchase orders found',
-                              subtitle:
-                                  (_searchQuery.isNotEmpty ||
-                                      _currentFilter != POFilter.all)
-                                  ? 'Try adjusting your search query or status filter.'
-                                  : null,
-                              actionLabel:
-                                  (_searchQuery.isNotEmpty ||
-                                      _currentFilter != POFilter.all)
-                                  ? strings.clearFilters
-                                  : strings.newPurchaseOrder,
-                              onAction: () {
-                                if (_searchQuery.isNotEmpty ||
-                                    _currentFilter != POFilter.all) {
-                                  _clearFilters();
-                                } else {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => const CreatePOScreen(),
-                                    ),
-                                  );
-                                }
-                              },
+                          ? ListView(
+                              padding: EdgeInsets.zero,
+                              children: [
+                                EmptyState(
+                                  icon: Icons.receipt_long_outlined,
+                                  title:
+                                      (_searchQuery.isNotEmpty ||
+                                          _currentFilter != POFilter.all)
+                                      ? 'No matching orders found'
+                                      : 'No purchase orders found',
+                                  subtitle:
+                                      (_searchQuery.isNotEmpty ||
+                                          _currentFilter != POFilter.all)
+                                      ? 'Try adjusting your search query or status filter.'
+                                      : null,
+                                  actionLabel:
+                                      (_searchQuery.isNotEmpty ||
+                                          _currentFilter != POFilter.all)
+                                      ? strings.clearFilters
+                                      : strings.newPurchaseOrder,
+                                  onAction: () {
+                                    if (_searchQuery.isNotEmpty ||
+                                        _currentFilter != POFilter.all) {
+                                      _clearFilters();
+                                    } else {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) => const CreatePOScreen(),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                ),
+                              ],
                             )
                           : ListView.separated(
                               itemCount: pos.length,

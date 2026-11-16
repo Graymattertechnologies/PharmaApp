@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/ui/app_top_bar.dart';
 import '../../purchase_orders/screens/po_list_screen.dart';
 import '../../suppliers/screens/supplier_list_screen.dart';
-import '../../invoices/screens/invoice_scan_screen.dart';
+import '../../invoices/screens/inward_bills_register_screen.dart';
 import '../../sales/screens/sales_hub_screen.dart';
 
 /// TransactionsHubScreen per Section 4.2:
@@ -48,48 +49,56 @@ class _TransactionsHubScreenState extends State<TransactionsHubScreen>
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
 
-    return Scaffold(
+    final body = Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(48),
-        child: Container(
-          color: AppColors.surface,
-          child: SafeArea(
-            bottom: false,
-            child: TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              labelColor: AppColors.matchaDeep,
-              unselectedLabelColor: AppColors.inkSoft,
-              labelStyle: AppTypography.caption.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-              unselectedLabelStyle: AppTypography.caption,
-              indicatorColor: AppColors.matchaDeep,
-              indicatorWeight: 3,
-              indicatorSize: TabBarIndicatorSize.label,
-              dividerColor: AppColors.outline,
-              tabs: [
-                Tab(
-                  icon: const Icon(Icons.shopping_bag_outlined, size: 18),
-                  text: strings.orders,
-                ),
-                Tab(
-                  icon: const Icon(Icons.people_alt_outlined, size: 18),
-                  text: strings.suppliers,
-                ),
-                Tab(
-                  icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                  text: strings.inwardBills,
-                ),
-                Tab(
-                  icon: const Icon(Icons.point_of_sale_outlined, size: 18),
-                  text: strings.salesReports,
-                ),
-              ],
+        preferredSize: const Size.fromHeight(118),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppTopBar(
+              title: strings.navTransactions,
+              subtitle: 'Sri Balaji Medical Store',
+              showLanguageToggle: true,
+              automaticallyImplyLeading: false,
             ),
-          ),
+            Container(
+              color: AppColors.surface,
+              child: TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                labelColor: AppColors.matchaDeep,
+                unselectedLabelColor: AppColors.inkSoft,
+                labelStyle: AppTypography.caption.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+                unselectedLabelStyle: AppTypography.caption,
+                indicatorColor: AppColors.matchaDeep,
+                indicatorWeight: 3,
+                indicatorSize: TabBarIndicatorSize.label,
+                dividerColor: AppColors.outline,
+                tabs: [
+                  Tab(
+                    icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+                    text: strings.orders,
+                  ),
+                  Tab(
+                    icon: const Icon(Icons.people_alt_outlined, size: 18),
+                    text: strings.suppliers,
+                  ),
+                  Tab(
+                    icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                    text: strings.inwardBills,
+                  ),
+                  Tab(
+                    icon: const Icon(Icons.point_of_sale_outlined, size: 18),
+                    text: strings.salesReports,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
       body: TabBarView(
@@ -97,10 +106,12 @@ class _TransactionsHubScreenState extends State<TransactionsHubScreen>
         children: const [
           POListScreen(),
           SupplierListScreen(),
-          InvoiceScanScreen(),
+          InwardBillsRegisterScreen(),
           SalesHubScreen(),
         ],
       ),
     );
+
+    return body;
   }
 }

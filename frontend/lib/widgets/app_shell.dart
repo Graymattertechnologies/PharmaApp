@@ -141,7 +141,8 @@ class _AppShellState extends State<AppShell> {
       case 2:
         Navigator.of(context).pushNamed('/scan');
       case 3:
-        _openNotifications();
+        Navigator.of(context)
+            .pushNamedAndRemoveUntil('/transactions', (route) => false);
       case 4:
         Navigator.of(context)
             .pushNamedAndRemoveUntil('/settings', (route) => false);
@@ -206,9 +207,9 @@ class _AppShellState extends State<AppShell> {
             label: tr('navScan'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.notifications_outlined),
-            selectedIcon: const Icon(Icons.notifications),
-            label: tr('navAlerts'),
+            icon: const Icon(Icons.swap_horiz_outlined),
+            selectedIcon: const Icon(Icons.swap_horiz_rounded),
+            label: tr('navTransactions'),
           ),
           NavigationDestination(
             icon: const Icon(Icons.settings_outlined),

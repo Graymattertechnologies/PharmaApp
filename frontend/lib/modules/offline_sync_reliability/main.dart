@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import 'app/router.dart';
@@ -74,19 +75,25 @@ Future<void> main() async {
 }
 
 class MedicalStoreApp extends ConsumerStatefulWidget {
-  const MedicalStoreApp({super.key});
+  const MedicalStoreApp({
+    super.key,
+    this.initialLocation = '/',
+  });
+
+  final String initialLocation;
 
   @override
   ConsumerState<MedicalStoreApp> createState() => _MedicalStoreAppState();
 }
 
 class _MedicalStoreAppState extends ConsumerState<MedicalStoreApp> {
-  final _router = buildRouter();
+  late final GoRouter _router;
   late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    _router = buildRouter(initialLocation: widget.initialLocation);
     // Spec §12: sync on connectivity change (SyncManager) and on app resume (here).
     _lifecycle = AppLifecycleListener(onResume: () => ref.read(syncManagerProvider).syncNow());
     // Restore the profile language on a new device and pick up newer catalogs.

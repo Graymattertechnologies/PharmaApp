@@ -22,14 +22,6 @@ async def initialize_database() -> None:
     if not settings.asyncpg_url.strip():
         raise RuntimeError("Set DATABASE_URL in backend/.env before initializing PostgreSQL.")
 
-    schema = (BACKEND_DIR / "schema.sql").read_text(encoding="utf-8")
-    connection = await asyncpg.connect(settings.asyncpg_url, command_timeout=30)
-    try:
-        await connection.execute(schema)
-        await connection.fetchval("SELECT 1")
-    finally:
-        await connection.close()
-
     engine = get_async_engine(settings.sqlalchemy_database_url)
     try:
         async with engine.begin() as conn:
@@ -37,6 +29,14 @@ async def initialize_database() -> None:
             await conn.run_sync(InventoryOrmBase.metadata.create_all)
     finally:
         await engine.dispose()
+
+    schema = (BACKEND_DIR / "schema.sql").read_text(encoding="utf-8")
+    connection = await asyncpg.connect(settings.asyncpg_url, command_timeout=30)
+    try:
+        await connection.execute(schema)
+        await connection.fetchval("SELECT 1")
+    finally:
+        await connection.close()
 
     database = urlsplit(settings.asyncpg_url).path.lstrip("/")
     print(f"PostgreSQL schema initialized for {database}.")

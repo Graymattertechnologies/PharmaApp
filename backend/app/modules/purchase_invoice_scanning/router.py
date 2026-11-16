@@ -1221,20 +1221,31 @@ async def list_store_purchase_invoices(
         if isinstance(created_at, str):
             created_at = datetime.fromisoformat(created_at)
 
+        p_status = (item.get("payment_status") or "").upper()
+        s_status = (item.get("status") or "").upper()
+        if p_status in {"CONFIRMED", "POSTED", "PAID"} or s_status in {"CONFIRMED", "POSTED", "PAID"}:
+            inv_status = InvoiceStatus.CONFIRMED
+        elif p_status in {"CANCELLED", "VOID"} or s_status in {"CANCELLED", "VOID"}:
+            inv_status = InvoiceStatus.CANCELLED
+        elif p_status in {"FAILED", "ERROR"} or s_status in {"FAILED", "ERROR"}:
+            inv_status = InvoiceStatus.FAILED
+        else:
+            inv_status = InvoiceStatus.UPLOADED
+
         summaries.append(
             PurchaseInvoiceSummaryResponse(
                 id=item["id"],
                 store_id=item["store_id"],
-                supplier_name=item.get("supplier_id"),   # supplier name not in PG header
+                supplier_name=item.get("supplier_name") or item.get("supplier_id") or "Supplier",
                 invoice_number=item.get("invoice_number"),
                 invoice_date=inv_date,
-                status=InvoiceStatus.UPLOADED,            # status mapped from payment_status
+                status=inv_status,
                 total_amount=float(item.get("grand_total") or 0),
-                total_items=0,
-                unmatched_items=0,
-                file_name=None,
+                total_items=int(item.get("total_items") or 0),
+                unmatched_items=int(item.get("unmatched_items") or 0),
+                file_name=item.get("file_name"),
                 created_at=created_at,
-                confirmed_at=None,
+                confirmed_at=item.get("confirmed_at"),
             )
         )
 

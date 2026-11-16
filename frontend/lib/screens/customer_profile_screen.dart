@@ -54,7 +54,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
   final Map<String, Future<Uint8List>> _prescriptionThumbnails = {};
   bool _started = false;
   List<Refill>? _pendingProfileReminder;
-  String _pendingLanguage = 'te';
+  String _pendingLanguage = 'en';
   bool _openingReminder = false;
   bool _confirmingProfileReminder = false;
   bool _phoneEditStarted = false;

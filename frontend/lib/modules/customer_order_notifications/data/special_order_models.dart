@@ -131,7 +131,7 @@ class MessagePreview {
 
   factory MessagePreview.fromJson(Map<String, dynamic> json) => MessagePreview(
     kind: MessageKind.fromWire(json['kind'] as String?) ?? MessageKind.orderPlaced,
-    language: json['language'] as String? ?? 'te',
+    language: json['language'] as String? ?? 'en',
     text: json['text'] as String? ?? '',
     recipientMobile: json['recipient_mobile'] as String?,
     canSend: json['can_send'] as bool? ?? false,
@@ -161,7 +161,7 @@ class SpecialOrderMessage {
   factory SpecialOrderMessage.fromJson(Map<String, dynamic> json) => SpecialOrderMessage(
     id: json['id'] as String,
     kind: MessageKind.fromWire(json['kind'] as String?) ?? MessageKind.orderPlaced,
-    language: json['language'] as String? ?? 'te',
+    language: json['language'] as String? ?? 'en',
     message: json['message'] as String? ?? '',
     status: json['status'] as String? ?? 'sent_manual',
     sentBy: json['sent_by'] as String? ?? '',

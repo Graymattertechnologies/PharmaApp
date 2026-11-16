@@ -53,7 +53,11 @@ class StatusColors extends ThemeExtension<StatusColors> {
 }
 
 extension StatusColorsX on BuildContext {
-  StatusColors get status => Theme.of(this).extension<StatusColors>()!;
+  StatusColors get status =>
+      Theme.of(this).extension<StatusColors>() ??
+      (Theme.of(this).brightness == Brightness.dark
+          ? StatusColors.dark
+          : StatusColors.light);
 }
 
 ThemeData buildTheme(Brightness brightness) {

@@ -33,6 +33,16 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('home.title')),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            if (Navigator.of(context, rootNavigator: true).canPop()) {
+              Navigator.of(context, rootNavigator: true).pop();
+            } else if (context.canPop()) {
+              context.pop();
+            }
+          },
+        ),
         actions: [
           IconButton(
             tooltip: tr('language.title'),
@@ -79,12 +89,14 @@ void _maybeAutoLaunchTour(BuildContext context, WidgetRef ref) {
   final tour = ref.watch(tourProvider).value;
   final counts = ref.watch(syncCountsProvider).value;
   if (tour == null || counts == null) return;
-  ref.read(tourAutoLaunchedProvider.notifier).set();
-  if (shouldAutoLaunch(tour, counts)) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.mounted) context.push('/tour');
-    });
-  }
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!context.mounted) return;
+    if (ref.read(tourAutoLaunchedProvider)) return;
+    ref.read(tourAutoLaunchedProvider.notifier).set();
+    if (shouldAutoLaunch(tour, counts)) {
+      context.push('/tour');
+    }
+  });
 }
 
 /// Shown when the user left the tour part-way ("resumable", spec §8.4).

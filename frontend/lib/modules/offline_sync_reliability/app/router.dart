@@ -13,7 +13,8 @@ import '../features/sync/screens/operation_details_screen.dart';
 import '../features/sync/screens/pending_operations_screen.dart';
 import '../features/sync/screens/sync_status_screen.dart';
 
-GoRouter buildRouter() => GoRouter(
+GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
+      initialLocation: initialLocation,
       routes: [
         GoRoute(
           path: '/',

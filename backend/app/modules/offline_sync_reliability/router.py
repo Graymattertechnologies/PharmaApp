@@ -7,7 +7,11 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, Form, Header, Query, Response, UploadFile
 from pydantic import BaseModel
 
-from app.common.deps import get_current_user
+import uuid, logging
+from app.common.deps import get_current_user, get_db
+from app.db.postgres import get_pg_connection
+
+logger = logging.getLogger("pharmacy.tickets")
 from app.modules.offline_sync_reliability import service
 
 router = APIRouter(tags=["Offline Sync, Integration & Reliability"])
@@ -187,12 +191,37 @@ async def create_ticket_endpoint(
     payload: dict[str, Any],
     response: Response,
     user: dict[str, Any] = Depends(get_current_user),
+    db: Any = Depends(get_db),
 ) -> Any:
     ticket, duplicate = service.create_ticket(
         str(user.get("sub") or "anonymous"),
         payload,
     )
     response.status_code = 200 if duplicate else 201
+
+    # Persist to PostgreSQL database
+    try:
+        pool = await get_pg_connection(db)
+        await pool.execute(
+            """INSERT INTO tickets (
+                id, ticket_number, store_id, created_by_user_id, client_request_id,
+                subject, description, category, priority, status, created_at, updated_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())
+            ON CONFLICT (id) DO UPDATE SET updated_at = NOW()""",
+            uuid.UUID(ticket["id"]),
+            ticket["ticketNumber"],
+            str(ticket["storeId"]),
+            str(ticket["createdByUserId"]),
+            str(ticket["clientRequestId"]),
+            ticket["subject"],
+            ticket["description"],
+            ticket["category"],
+            ticket["priority"],
+            ticket["status"],
+        )
+    except Exception as e:
+        logger.warning(f"Could not persist ticket to PostgreSQL: {e}")
+
     return ticket
 
 
@@ -203,7 +232,53 @@ async def list_tickets_endpoint(
     category: str | None = Query(default=None),
     priority: str | None = Query(default=None),
     q: str | None = Query(default=None),
+    db: Any = Depends(get_db),
 ) -> Any:
+    # First try reading from PostgreSQL
+    try:
+        pool = await get_pg_connection(db)
+        t_query = "SELECT * FROM tickets WHERE 1=1"
+        t_args: list[Any] = []
+        if storeId and storeId not in ("*", "all"):
+            t_args.append(storeId)
+            t_query += " AND (store_id = $1 OR store_id = '00000000-0000-4000-9000-000000000001')"
+        if status:
+            t_args.append(status)
+            t_query += " AND status = $" + str(len(t_args))
+        if category:
+            t_args.append(category)
+            t_query += " AND category = $" + str(len(t_args))
+        if priority:
+            t_args.append(priority)
+            t_query += " AND priority = $" + str(len(t_args))
+        if q:
+            ql = f"%{q.lower()}%"
+            t_args.append(ql)
+            t_query += " AND (LOWER(subject) LIKE $" + str(len(t_args)) + " OR LOWER(ticket_number) LIKE $" + str(len(t_args)) + ")"
+        t_query += " ORDER BY updated_at DESC"
+        rows = await pool.fetch(t_query, *t_args)
+        if rows:
+            items = []
+            for r in rows:
+                items.append({
+                    "id": str(r["id"]),
+                    "ticketNumber": r["ticket_number"],
+                    "storeId": str(r["store_id"]),
+                    "createdByUserId": str(r["created_by_user_id"]),
+                    "clientRequestId": str(r["client_request_id"]),
+                    "subject": r["subject"],
+                    "description": r["description"],
+                    "category": r["category"],
+                    "priority": r["priority"],
+                    "status": r["status"],
+                    "createdAt": r["created_at"].isoformat() if r["created_at"] else "",
+                    "updatedAt": r["updated_at"].isoformat() if r["updated_at"] else "",
+                    "needsReply": False,
+                })
+            return {"tickets": items, "nextCursor": None}
+    except Exception as e:
+        logger.warning(f"Could not read tickets from database: {e}")
+
     return service.list_tickets(
         store_id=storeId,
         status=status,

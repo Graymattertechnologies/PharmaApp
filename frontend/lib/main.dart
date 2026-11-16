@@ -48,6 +48,7 @@ import 'screens/welcome_screen.dart';
 
 import 'core/localization/language_controller.dart';
 import 'features/shell/screens/main_shell_screen.dart';
+import 'features/transactions/screens/transactions_hub_screen.dart';
 import 'modules/catalogue_search_units/module.dart';
 import 'modules/suppliers_purchase_orders/providers/supplier_po_provider.dart';
 
@@ -62,7 +63,7 @@ class PharmacyApp extends StatefulWidget {
     super.key,
     this.home,
     this.apiClient,
-    this.initialLanguage = 'te',
+    this.initialLanguage = 'en',
   });
 
   final Widget? home;
@@ -205,6 +206,9 @@ class _PharmacyAppState extends State<PharmacyApp> {
             '/reconcile': (_) => const ReconciliationScreen(),
             '/today-dashboard': (_) => const DashboardHome(),
             '/offline-sync': (_) => const OfflineSyncReliabilityScreen(),
+            '/support': (_) => const OfflineSyncReliabilityScreen(initialRoute: '/support'),
+            '/transactions': (_) =>
+                MainShellScreen(initialIndex: 2, onLogout: () {}),
             '/group3': (_) => const HomeShell(),
             '/customers': (_) => const CustomersRefillsPrescriptionsScreen(),
             '/udhaar': (_) => const UdhaarCreditPaymentsScreen(),
