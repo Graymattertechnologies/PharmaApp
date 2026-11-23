@@ -125,12 +125,17 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
         onSubmit: (payment) async {
           setState(() => _collectingCustomerIds.add(customer.customerId));
           try {
-            await api.recordUdhaarPayment(AppConfig.storeId, customer.customerId, {
-              'amount': payment.amount,
-              'payment_mode': payment.mode,
-              'date': DateFormat('yyyy-MM-dd').format(payment.date),
-              'note': payment.note.isEmpty ? null : payment.note,
-            });
+            await api.recordUdhaarPayment(
+              AppConfig.storeId,
+              customer.customerId,
+              {
+                'amount': payment.amount,
+                'payment_mode': payment.mode,
+                'date': DateFormat('yyyy-MM-dd').format(payment.date),
+                'note': payment.note.isEmpty ? null : payment.note,
+              },
+              idempotencyKey: payment.idempotencyKey,
+            );
             await _load();
             if (_showHistory) await _loadHistory();
           } finally {
@@ -392,6 +397,23 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(customer.customerName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if ((customer.address ?? '').trim().isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Icon(Icons.location_on_outlined, size: 13, color: colors.onSurfaceVariant),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            customer.address!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Text('Outstanding: ${_money(customer.outstandingBalance)}', style: const TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
@@ -425,29 +447,106 @@ class AddUdhaarScreen extends StatefulWidget {
 }
 
 class _CustomerDraft {
-  const _CustomerDraft(this.name, this.mobile);
+  const _CustomerDraft(
+    this.name,
+    this.mobile, {
+    this.houseNo = '',
+    this.streetArea = '',
+    this.villageTown = '',
+    this.city = '',
+    this.pinCode = '',
+  });
 
   final String name;
   final String mobile;
+  final String houseNo;
+  final String streetArea;
+  final String villageTown;
+  final String city;
+  final String pinCode;
+
+  String? get formattedAddress {
+    final parts = [houseNo, streetArea, villageTown, city]
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    var joined = parts.join(', ');
+    final pin = pinCode.trim();
+    if (pin.isNotEmpty) {
+      joined = joined.isEmpty ? pin : '$joined - $pin';
+    }
+    return joined.isEmpty ? null : joined;
+  }
 }
 
 class _AddCustomerDialog extends StatefulWidget {
-  const _AddCustomerDialog({required this.strings});
+  const _AddCustomerDialog({
+    required this.strings,
+    this.isEditAddress = false,
+    this.initialName = '',
+    this.initialMobile = '',
+    this.initialHouseNo = '',
+    this.initialStreetArea = '',
+    this.initialVillageTown = '',
+    this.initialCity = '',
+    this.initialPinCode = '',
+    this.initialAddress = '',
+  });
 
   final AppStrings strings;
+  final bool isEditAddress;
+  final String initialName;
+  final String initialMobile;
+  final String initialHouseNo;
+  final String initialStreetArea;
+  final String initialVillageTown;
+  final String initialCity;
+  final String initialPinCode;
+  final String initialAddress;
 
   @override
   State<_AddCustomerDialog> createState() => _AddCustomerDialogState();
 }
 
 class _AddCustomerDialogState extends State<_AddCustomerDialog> {
-  final _name = TextEditingController();
-  final _phone = TextEditingController();
+  late final TextEditingController _name;
+  late final TextEditingController _phone;
+  late final TextEditingController _houseNo;
+  late final TextEditingController _streetArea;
+  late final TextEditingController _villageTown;
+  late final TextEditingController _city;
+  late final TextEditingController _pinCode;
+  String? _validationError;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.initialName);
+    _phone = TextEditingController(text: widget.initialMobile);
+    _houseNo = TextEditingController(text: widget.initialHouseNo);
+    _streetArea = TextEditingController(
+      text: widget.initialStreetArea.isNotEmpty
+          ? widget.initialStreetArea
+          : (widget.initialHouseNo.isEmpty &&
+                  widget.initialVillageTown.isEmpty &&
+                  widget.initialCity.isEmpty
+              ? widget.initialAddress
+              : ''),
+    );
+    _villageTown = TextEditingController(text: widget.initialVillageTown);
+    _city = TextEditingController(text: widget.initialCity);
+    _pinCode = TextEditingController(text: widget.initialPinCode);
+  }
 
   @override
   void dispose() {
     _name.dispose();
     _phone.dispose();
+    _houseNo.dispose();
+    _streetArea.dispose();
+    _villageTown.dispose();
+    _city.dispose();
+    _pinCode.dispose();
     super.dispose();
   }
 
@@ -455,20 +554,124 @@ class _AddCustomerDialogState extends State<_AddCustomerDialog> {
   Widget build(BuildContext context) {
     final strings = widget.strings;
     return AlertDialog(
-      title: Text(strings.addNewCustomer),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: _name, autofocus: true, decoration: InputDecoration(labelText: strings.name)),
-        const SizedBox(height: 8),
-        TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: strings.phoneNumber, hintText: '9876543210')),
-      ]),
+      title: Text(widget.isEditAddress ? 'Edit customer address' : strings.addNewCustomer),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!widget.isEditAddress) ...[
+              TextField(
+                controller: _name,
+                autofocus: true,
+                decoration: InputDecoration(labelText: strings.name),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(labelText: strings.phoneNumber, hintText: '9876543210'),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Text(
+              'Address details',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _houseNo,
+              decoration: const InputDecoration(
+                labelText: 'House / Door Number',
+                hintText: 'e.g. 12-4-56',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _streetArea,
+              decoration: const InputDecoration(
+                labelText: 'Street / Area',
+                hintText: 'e.g. MG Road, Gandhi Nagar',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _villageTown,
+              decoration: const InputDecoration(
+                labelText: 'Village / Town',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    controller: _city,
+                    decoration: const InputDecoration(labelText: 'City'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: _pinCode,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    decoration: const InputDecoration(
+                      labelText: 'PIN Code',
+                      counterText: '',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_validationError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _validationError!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12),
+              ),
+            ],
+          ],
+        ),
+      ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(strings.cancel)),
-        FilledButton(onPressed: () {
-          final customerName = _name.text.trim();
-          final digits = _phone.text.replaceAll(RegExp(r'\D'), '');
-          if (customerName.isEmpty || (digits.isNotEmpty && !RegExp(r'^[6-9]\d{9}$').hasMatch(digits))) return;
-          Navigator.pop(context, _CustomerDraft(customerName, digits));
-        }, child: Text(strings.save)),
+        FilledButton(
+          onPressed: () {
+            final customerName = _name.text.trim();
+            final digits = _phone.text.replaceAll(RegExp(r'\D'), '');
+            final pin = _pinCode.text.replaceAll(RegExp(r'\D'), '');
+            if (!widget.isEditAddress && customerName.isEmpty) {
+              setState(() => _validationError = 'Customer name is required.');
+              return;
+            }
+            if (!widget.isEditAddress &&
+                digits.isNotEmpty &&
+                !RegExp(r'^[6-9]\d{9}$').hasMatch(digits)) {
+              setState(() => _validationError = 'Enter a valid 10-digit mobile number.');
+              return;
+            }
+            if (pin.isNotEmpty && pin.length != 6) {
+              setState(() => _validationError = 'PIN code must be 6 digits.');
+              return;
+            }
+            Navigator.pop(
+              context,
+              _CustomerDraft(
+                customerName,
+                digits,
+                houseNo: _houseNo.text.trim(),
+                streetArea: _streetArea.text.trim(),
+                villageTown: _villageTown.text.trim(),
+                city: _city.text.trim(),
+                pinCode: pin,
+              ),
+            );
+          },
+          child: Text(strings.save),
+        ),
       ],
     );
   }
@@ -536,6 +739,12 @@ class _AddUdhaarScreenState extends State<AddUdhaarScreen> {
         'whatsapp_same': digits.isNotEmpty,
         'reminder_language': strings.isTelugu ? 'te' : 'en',
         'whatsapp_consent': false,
+        if (draft.formattedAddress != null) 'address': draft.formattedAddress,
+        if (draft.houseNo.isNotEmpty) 'house_no': draft.houseNo,
+        if (draft.streetArea.isNotEmpty) 'street_area': draft.streetArea,
+        if (draft.villageTown.isNotEmpty) 'village_town': draft.villageTown,
+        if (draft.city.isNotEmpty) 'city': draft.city,
+        if (draft.pinCode.isNotEmpty) 'pin_code': draft.pinCode,
       });
       if (mounted) await _loadCustomers(selectId: customer.id);
     } catch (error) {
@@ -591,6 +800,33 @@ class _AddUdhaarScreenState extends State<AddUdhaarScreen> {
                 )),
                 IconButton(onPressed: _addCustomer, tooltip: strings.addNewCustomer, icon: const Icon(Icons.person_add_alt_1)),
               ]),
+              if (_customerId != null)
+                Builder(builder: (context) {
+                  CustomerListItem? selected;
+                  for (final c in _customers) {
+                    if (c.id == _customerId) {
+                      selected = c;
+                      break;
+                    }
+                  }
+                  final addr = selected?.address?.trim() ?? '';
+                  if (addr.isEmpty) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      children: [
+                        Icon(Icons.location_on_outlined, size: 15, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            addr,
+                            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
               const SizedBox(height: 18),
               TextField(
                 controller: _amount,
@@ -616,13 +852,14 @@ class _AddUdhaarScreenState extends State<AddUdhaarScreen> {
 }
 
 class _PaymentDraft {
-  const _PaymentDraft(this.amount, this.date, this.note, this.mode, this.kind);
+  const _PaymentDraft(this.amount, this.date, this.note, this.mode, this.kind, this.idempotencyKey);
 
   final double amount;
   final DateTime date;
   final String note;
   final String mode;
   final _PaymentKind kind;
+  final String idempotencyKey;
 }
 
 class _CollectPaymentDialog extends StatefulWidget {
@@ -651,6 +888,7 @@ class _CollectPaymentDialogState extends State<_CollectPaymentDialog> {
   bool _saving = false;
   bool _submitted = false;
   String? _apiError;
+  final String _idempotencyKey = 'udhaar-pay-${DateTime.now().microsecondsSinceEpoch}';
 
   @override
   void dispose() {
@@ -696,6 +934,7 @@ class _CollectPaymentDialogState extends State<_CollectPaymentDialog> {
         _note.text.trim(),
         _mode,
         _kind,
+        _idempotencyKey,
       ));
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
@@ -838,12 +1077,17 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
         strings: strings,
         outstandingBalance: ledger.outstandingBalance,
         onSubmit: (payment) async {
-          await AppScope.of(context).api.recordUdhaarPayment(AppConfig.storeId, widget.customerId, {
-            'amount': payment.amount,
-            'payment_mode': payment.mode,
-            'date': DateFormat('yyyy-MM-dd').format(payment.date),
-            'note': payment.note.isEmpty ? null : payment.note,
-          });
+          await AppScope.of(context).api.recordUdhaarPayment(
+            AppConfig.storeId,
+            widget.customerId,
+            {
+              'amount': payment.amount,
+              'payment_mode': payment.mode,
+              'date': DateFormat('yyyy-MM-dd').format(payment.date),
+              'note': payment.note.isEmpty ? null : payment.note,
+            },
+            idempotencyKey: payment.idempotencyKey,
+          );
           await _load();
         },
       ),
@@ -1112,6 +1356,48 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
     );
   }
 
+  Future<void> _editAddress(UdhaarCustomer customer) async {
+    final strings = AppScope.of(context).strings;
+    final draft = await showDialog<_CustomerDraft>(
+      context: context,
+      builder: (_) => _AddCustomerDialog(
+        strings: strings,
+        isEditAddress: true,
+        initialName: customer.customerName,
+        initialMobile: customer.mobile ?? '',
+        initialHouseNo: customer.houseNo ?? '',
+        initialStreetArea: customer.streetArea ?? '',
+        initialVillageTown: customer.villageTown ?? '',
+        initialCity: customer.city ?? '',
+        initialPinCode: customer.pinCode ?? '',
+        initialAddress: customer.address ?? '',
+      ),
+    );
+    if (draft == null || !mounted) return;
+    try {
+      await AppScope.of(context).api.updateCustomer(AppConfig.storeId, customer.customerId, {
+        'address': draft.formattedAddress,
+        'house_no': draft.houseNo.isEmpty ? null : draft.houseNo,
+        'street_area': draft.streetArea.isEmpty ? null : draft.streetArea,
+        'village_town': draft.villageTown.isEmpty ? null : draft.villageTown,
+        'city': draft.city.isEmpty ? null : draft.city,
+        'pin_code': draft.pinCode.isEmpty ? null : draft.pinCode,
+      });
+      if (mounted) {
+        await _load();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Customer address updated')),
+          );
+        }
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
+  }
+
   String get _shopName {
     final configured = ReminderSettingsStore.instance.current.shopName.trim();
     return configured.isEmpty ? AppConfig.storeName : configured;
@@ -1133,6 +1419,55 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
                     Text(strings.outstanding, style: Theme.of(context).textTheme.titleSmall),
                     const SizedBox(height: 4),
                     Text(_money(ledger?.outstandingBalance ?? 0), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+                    if (ledger != null) ...[
+                      const SizedBox(height: 10),
+                      const Divider(height: 1),
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Original Udhaar', style: Theme.of(context).textTheme.bodySmall),
+                          Text(_money(ledger.originalUdhaarTotal), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ])),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Total Paid', style: Theme.of(context).textTheme.bodySmall),
+                          Text(_money(ledger.totalPaid), style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
+                        ])),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Remaining', style: Theme.of(context).textTheme.bodySmall),
+                          Text(_money(ledger.remainingBalance), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ])),
+                      ]),
+                      if (ledger.customer != null) ...[
+                        const SizedBox(height: 10),
+                        const Divider(height: 1),
+                        const SizedBox(height: 8),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Icon(Icons.location_on_outlined, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                (ledger.customer!.address ?? '').trim().isNotEmpty
+                                    ? ledger.customer!.address!
+                                    : 'No address added',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: (ledger.customer!.address ?? '').trim().isNotEmpty
+                                      ? null
+                                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: () => _editAddress(ledger.customer!),
+                              icon: const Icon(Icons.edit_outlined, size: 16),
+                              label: Text((ledger.customer!.address ?? '').trim().isNotEmpty ? 'Edit' : 'Add'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
                   ]))),
                   const SizedBox(height: 18),
                   if (ledger != null) ...[

@@ -113,6 +113,12 @@ class CustomerListItem {
   final String reminderLanguage;
   final bool whatsappConsent;
   final double outstandingBalance;
+  final String? address;
+  final String? houseNo;
+  final String? streetArea;
+  final String? villageTown;
+  final String? city;
+  final String? pinCode;
   final String? nextDueDate;
   final String refillStatus;
   final List<String> medicines;
@@ -125,6 +131,12 @@ class CustomerListItem {
     required this.reminderLanguage,
     required this.whatsappConsent,
     required this.outstandingBalance,
+    this.address,
+    this.houseNo,
+    this.streetArea,
+    this.villageTown,
+    this.city,
+    this.pinCode,
     required this.nextDueDate,
     required this.refillStatus,
     required this.medicines,
@@ -140,6 +152,12 @@ class CustomerListItem {
         whatsappConsent: json['whatsapp_consent'] as bool? ?? false,
         outstandingBalance:
             (json['outstanding_balance'] as num?)?.toDouble() ?? 0,
+        address: json['address'] as String?,
+        houseNo: json['house_no'] as String?,
+        streetArea: json['street_area'] as String?,
+        villageTown: json['village_town'] as String?,
+        city: json['city'] as String?,
+        pinCode: json['pin_code'] as String?,
         nextDueDate: json['next_due_date'] as String?,
         refillStatus: json['refill_status'] as String? ?? 'none',
         medicines: ((json['medicines'] as List?) ?? const []).cast<String>(),
@@ -262,10 +280,19 @@ class UdhaarCustomer {
     required this.customerName,
     required this.honorific,
     required this.mobile,
+    this.address,
+    this.houseNo,
+    this.streetArea,
+    this.villageTown,
+    this.city,
+    this.pinCode,
     required this.reminderLanguage,
     required this.whatsappConsent,
     required this.archived,
     required this.outstandingBalance,
+    this.originalUdhaarTotal = 0,
+    this.totalPaid = 0,
+    this.remainingBalance = 0,
     required this.pendingSince,
     required this.pendingDays,
     required this.createdAt,
@@ -275,10 +302,19 @@ class UdhaarCustomer {
   final String customerName;
   final bool honorific;
   final String? mobile;
+  final String? address;
+  final String? houseNo;
+  final String? streetArea;
+  final String? villageTown;
+  final String? city;
+  final String? pinCode;
   final String reminderLanguage;
   final bool whatsappConsent;
   final bool archived;
   final double outstandingBalance;
+  final double originalUdhaarTotal;
+  final double totalPaid;
+  final double remainingBalance;
   final String? pendingSince;
   final int pendingDays;
   final String createdAt;
@@ -288,10 +324,21 @@ class UdhaarCustomer {
     customerName: json['customer_name'] as String? ?? '',
     honorific: json['honorific'] as bool? ?? true,
     mobile: json['mobile'] as String?,
+    address: json['address'] as String?,
+    houseNo: json['house_no'] as String?,
+    streetArea: json['street_area'] as String?,
+    villageTown: json['village_town'] as String?,
+    city: json['city'] as String?,
+    pinCode: json['pin_code'] as String?,
     reminderLanguage: json['reminder_language'] as String? ?? 'en',
     whatsappConsent: json['whatsapp_consent'] as bool? ?? false,
     archived: json['archived'] as bool? ?? false,
     outstandingBalance: (json['outstanding_balance'] as num?)?.toDouble() ?? 0,
+    originalUdhaarTotal: (json['original_udhaar_total'] as num?)?.toDouble() ?? 0,
+    totalPaid: (json['total_paid'] as num?)?.toDouble() ?? 0,
+    remainingBalance: (json['remaining_balance'] as num?)?.toDouble() ??
+        (json['outstanding_balance'] as num?)?.toDouble() ??
+        0,
     pendingSince: json['pending_since'] as String?,
     pendingDays: (json['pending_days'] as num?)?.toInt() ?? 0,
     createdAt: json['created_at'] as String? ?? '',
@@ -367,11 +414,17 @@ class UdhaarLedger {
   const UdhaarLedger({
     required this.customer,
     required this.outstandingBalance,
+    this.originalUdhaarTotal = 0,
+    this.totalPaid = 0,
+    this.remainingBalance = 0,
     required this.transactions,
   });
 
   final UdhaarCustomer? customer;
   final double outstandingBalance;
+  final double originalUdhaarTotal;
+  final double totalPaid;
+  final double remainingBalance;
   final List<UdhaarTransaction> transactions;
 
   factory UdhaarLedger.fromJson(Map<String, dynamic> json) => UdhaarLedger(
@@ -379,6 +432,11 @@ class UdhaarLedger {
         ? UdhaarCustomer.fromJson(json['customer'] as Map<String, dynamic>)
         : null,
     outstandingBalance: (json['outstanding_balance'] as num?)?.toDouble() ?? 0,
+    originalUdhaarTotal: (json['original_udhaar_total'] as num?)?.toDouble() ?? 0,
+    totalPaid: (json['total_paid'] as num?)?.toDouble() ?? 0,
+    remainingBalance: (json['remaining_balance'] as num?)?.toDouble() ??
+        (json['outstanding_balance'] as num?)?.toDouble() ??
+        0,
     transactions: ((json['transactions'] as List?) ?? const [])
         .map(
           (entry) => UdhaarTransaction.fromJson(entry as Map<String, dynamic>),

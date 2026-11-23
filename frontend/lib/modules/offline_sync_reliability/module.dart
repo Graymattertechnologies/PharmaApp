@@ -3,7 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../api_session.dart';
 import '../../app_config.dart';
+import 'admin/admin_api.dart';
+import 'admin/admin_app.dart';
+import 'admin/admin_providers.dart';
 import 'app/router.dart';
 import 'app/theme.dart';
 import 'core/auth_session.dart';
@@ -26,10 +30,14 @@ import 'l10n/language_repository.dart';
 import 'l10n/translations.dart';
 import 'main.dart';
 
-const _defaultApiBaseUrl = String.fromEnvironment(
-  'API_BASE_URL',
-  defaultValue: 'http://localhost:8000/api',
-);
+String _resolveApiBaseUrl() {
+  final base = AppConfig.baseUrl;
+  final uri = Uri.tryParse(base);
+  final origin = (uri != null && uri.hasScheme && uri.hasAuthority)
+      ? '${uri.scheme}://${uri.authority}'
+      : 'http://127.0.0.1:8000';
+  return '$origin/api';
+}
 
 class OfflineSyncReliabilityScreen extends StatefulWidget {
   const OfflineSyncReliabilityScreen({
@@ -65,14 +73,7 @@ class _OfflineSyncReliabilityScreenState
 
     const session = DevAuthSession();
     final connectivity = PlusConnectivityMonitor();
-    final effectiveBaseUrl = () {
-      final base = AppConfig.baseUrl;
-      final uri = Uri.tryParse(base);
-      final origin = (uri != null && uri.hasScheme && uri.hasAuthority)
-          ? '${uri.scheme}://${uri.authority}'
-          : 'http://127.0.0.1:8000';
-      return '$origin/api';
-    }();
+    final effectiveBaseUrl = _resolveApiBaseUrl();
     final client = ApiClient(baseUrl: effectiveBaseUrl, session: session);
     final api = HttpSyncApi(client);
     final manager = SyncManager(
@@ -210,4 +211,56 @@ class _M12Bootstrap {
   final LanguageRepository languages;
   final Translations translations;
   final TourRepository tourRepo;
+}
+
+class SupportConsoleScreen extends StatefulWidget {
+  const SupportConsoleScreen({super.key});
+
+  @override
+  State<SupportConsoleScreen> createState() => _SupportConsoleScreenState();
+}
+
+class _SupportConsoleScreenState extends State<SupportConsoleScreen> {
+  late final GoRouter _router;
+  late final HttpAdminTicketsApi _api;
+
+  @override
+  void initState() {
+    super.initState();
+    _router = buildAdminRouter();
+    final client = ApiClient(
+      baseUrl: _resolveApiBaseUrl(),
+      session: const DevAuthSession(),
+    );
+    _api = HttpAdminTicketsApi(client);
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fullName = ApiSession.user['fullName']?.toString().trim();
+    final displayName =
+        (fullName != null && fullName.isNotEmpty) ? fullName : 'Super Admin';
+    final brightness = Theme.of(context).brightness;
+    return ProviderScope(
+      retry: (_, _) => null,
+      overrides: [
+        adminApiProvider.overrideWithValue(_api),
+        adminDisplayNameProvider.overrideWithValue(displayName),
+      ],
+      child: Theme(
+        data: buildTheme(brightness),
+        child: Router(
+          routerDelegate: _router.routerDelegate,
+          routeInformationParser: _router.routeInformationParser,
+          routeInformationProvider: _router.routeInformationProvider,
+        ),
+      ),
+    );
+  }
 }

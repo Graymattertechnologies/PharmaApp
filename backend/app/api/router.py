@@ -23,7 +23,6 @@ from app.modules.inventory.router import router as inventory_router
 from app.modules.inventory_batches_stock_ledger.router import (
     router as inventory_batches_stock_ledger_router,
 )
-from app.modules.issues.router import router as issues_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.offline_sync_reliability.router import (
     router as offline_sync_reliability_router,
@@ -75,7 +74,6 @@ api_router.include_router(
 )
 api_router.include_router(dashboard_reports_router)
 api_router.include_router(plans_router)
-api_router.include_router(issues_router)
 api_router.include_router(customers_router)
 api_router.include_router(customers_refills_prescriptions_router, tags=["Customers, Refills & Prescriptions"])
 api_router.include_router(udhaar_credit_payments_router, tags=["Udhaar / Credit & Payments"])

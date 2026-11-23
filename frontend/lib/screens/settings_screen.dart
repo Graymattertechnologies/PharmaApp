@@ -1086,7 +1086,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               leading: const Icon(Icons.report_problem_outlined),
               title: const Text('Report an issue'),
               subtitle: const Text('Tell the admin about a problem or bug'),
-              onTap: () => Navigator.of(context).pushNamed('/issues'),
+              onTap: () => Navigator.of(context).pushNamed('/support'),
             ),
             ListTile(
               leading: const Icon(Icons.help_outline),

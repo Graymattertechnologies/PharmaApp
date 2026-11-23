@@ -511,13 +511,15 @@ class ApiClient {
   Future<UdhaarMutation> recordUdhaarPayment(
     String storeId,
     String customerId,
-    Map<String, dynamic> payload,
-  ) async {
+    Map<String, dynamic> payload, {
+    String? idempotencyKey,
+  }) async {
     final data = await _request(
       'POST',
       '/stores/$storeId/udhaar/$customerId/payments',
       body: payload,
       idempotent: true,
+      idempotencyKey: idempotencyKey,
     );
     return UdhaarMutation.fromJson(data as Map<String, dynamic>);
   }

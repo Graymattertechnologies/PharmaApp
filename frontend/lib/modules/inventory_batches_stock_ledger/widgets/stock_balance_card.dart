@@ -125,7 +125,10 @@ class StockBalanceCard extends StatelessWidget {
           const SizedBox(height: 10),
           const Divider(height: 1, color: AppTheme.slateBorder),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               // Active batches count chip
               Container(
@@ -151,7 +154,6 @@ class StockBalanceCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
 
               // Severity badge
               Container(
@@ -170,8 +172,7 @@ class StockBalanceCard extends StatelessWidget {
                 ),
               ),
 
-              if (item.hasExpiredBatches) ...[
-                const SizedBox(width: 6),
+              if (item.hasExpiredBatches)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
@@ -187,12 +188,9 @@ class StockBalanceCard extends StatelessWidget {
                     ),
                   ),
                 ),
-              ],
-
-              const Spacer(),
 
               // Threshold settings action button
-              if (onConfigureThresholdTap != null) ...[
+              if (onConfigureThresholdTap != null)
                 InkWell(
                   onTap: onConfigureThresholdTap,
                   borderRadius: BorderRadius.circular(8),
@@ -220,8 +218,6 @@ class StockBalanceCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
-              ],
 
               // Quick Movement action button
               InkWell(

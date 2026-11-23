@@ -71,6 +71,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
               headers: ApiSession.headers,
             )
             .timeout(const Duration(seconds: 8)),
+        http
+            .get(
+              Uri.parse('$_apiBaseUrl/api/reports/overview'),
+              headers: ApiSession.headers,
+            )
+            .timeout(const Duration(seconds: 8))
+            .catchError((_) => http.Response('', 500)),
       ]);
       final response = responses[0];
       if (response.statusCode != 200) {
@@ -100,12 +107,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
           expiringSoon++;
         }
       }
+      double totalPaid = 0;
+      double udhaarCollected = 0;
+      double outstandingUdhaar = 0;
+      if (responses.length > 2 && responses[2].statusCode == 200) {
+        final report = jsonDecode(responses[2].body) as Map<String, dynamic>;
+        final sales = report['sales'] as Map<String, dynamic>? ?? {};
+        final custs = report['customers'] as Map<String, dynamic>? ?? {};
+        totalPaid = (sales['paid'] as num?)?.toDouble() ?? 0;
+        udhaarCollected = (sales['udhaarCollected'] as num?)?.toDouble() ?? 0;
+        outstandingUdhaar = (custs['outstanding'] as num?)?.toDouble() ?? 0;
+      }
       if (mounted) {
         setState(() {
           _ownerStats = {
             'items': items.length,
             'lowStock': lowStock,
             'expiringSoon': expiringSoon,
+            'totalPaid': totalPaid.round(),
+            'udhaarCollected': udhaarCollected.round(),
+            'outstandingUdhaar': outstandingUdhaar.round(),
           };
         });
       }
@@ -318,7 +339,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ('Sales Report & Today KPIs (M11)', Icons.analytics_outlined, '/sales-report'),
       ('Offline Sync & Health (M12)', Icons.sync_rounded, '/offline-sync'),
       (tr('navMyShop'), Icons.storefront_rounded, '/shop'),
-      ('Report an issue', Icons.report_problem_rounded, '/issues'),
+      ('Report an issue', Icons.report_problem_rounded, '/support'),
     ];
     final stats = _ownerStats;
     return RefreshIndicator(
@@ -359,6 +380,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   stats['expiringSoon']?.toString() ?? '-',
                   Icons.event_busy_rounded,
                   const Color(0xFFD97706),
+                ),
+                _buildStatCard(
+                  'Today Paid',
+                  '₹${stats['totalPaid'] ?? '0'}',
+                  Icons.payments_outlined,
+                  const Color(0xFF0E7490),
+                ),
+                _buildStatCard(
+                  'Udhaar Collected',
+                  '₹${stats['udhaarCollected'] ?? '0'}',
+                  Icons.account_balance_wallet_outlined,
+                  const Color(0xFF1F7A45),
+                ),
+                _buildStatCard(
+                  'Udhaar Due',
+                  '₹${stats['outstandingUdhaar'] ?? '0'}',
+                  Icons.handshake_outlined,
+                  const Color(0xFFB86A00),
                 ),
               ];
               return Wrap(

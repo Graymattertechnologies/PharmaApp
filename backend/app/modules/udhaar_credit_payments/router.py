@@ -105,19 +105,39 @@ async def record_udhaar_reminder(
     )
 
 
+def _account_totals(account: dict[str, Any] | None) -> tuple[float, float, float]:
+    if not account:
+        return 0.0, 0.0, 0.0
+    txs = account.get("transactions", [])
+    credit_paise = sum(int(t.get("amount_paise") or 0) for t in txs if t.get("transaction_type") == "CREDIT")
+    paid_paise = sum(int(t.get("amount_paise") or 0) for t in txs if t.get("transaction_type") == "PAYMENT")
+    rem = _balance(account)
+    return round(credit_paise / 100.0, 2), round(paid_paise / 100.0, 2), rem
+
+
 def _customer_summary(customer: dict[str, Any], account: dict[str, Any], today: date) -> dict[str, Any]:
     pending_since = oldest_unpaid_credit_date(account)
     if pending_since is None:
         pending_since = today
+    original_total, total_paid, remaining = _account_totals(account)
     return {
         "customer_id": customer["_id"],
         "customer_name": customer["name"],
         "honorific": bool(customer.get("honorific", True)),
         "mobile": customer.get("mobile"),
+        "address": customer.get("address"),
+        "house_no": customer.get("house_no"),
+        "street_area": customer.get("street_area"),
+        "village_town": customer.get("village_town"),
+        "city": customer.get("city"),
+        "pin_code": customer.get("pin_code"),
         "reminder_language": customer.get("reminder_language", "te"),
         "whatsapp_consent": bool(customer.get("whatsapp_consent", False)),
         "archived": bool(customer.get("archived", False)),
-        "outstanding_balance": _balance(account),
+        "outstanding_balance": remaining,
+        "original_udhaar_total": original_total,
+        "total_paid": total_paid,
+        "remaining_balance": remaining,
         "pending_since": pending_since,
         "pending_days": max(0, (today - pending_since).days),
         "created_at": customer["created_at"],
@@ -220,7 +240,7 @@ async def get_customer_ledger(
     if get_account is None:
         raise ApiError(503, "Udhaar module is not available", "UDHAAR_UNAVAILABLE")
     account = await get_account(context.store_id, customer_id)
-    balance = _balance(account)
+    original_total, total_paid, balance = _account_totals(account)
     transactions = [] if account is None else [
         transaction_out(customer_id, transaction)
         for transaction in sorted(
@@ -237,15 +257,31 @@ async def get_customer_ledger(
             "customer_name": customer["name"],
             "honorific": bool(customer.get("honorific", True)),
             "mobile": customer.get("mobile"),
+            "address": customer.get("address"),
+            "house_no": customer.get("house_no"),
+            "street_area": customer.get("street_area"),
+            "village_town": customer.get("village_town"),
+            "city": customer.get("city"),
+            "pin_code": customer.get("pin_code"),
             "reminder_language": customer.get("reminder_language", "te"),
             "whatsapp_consent": bool(customer.get("whatsapp_consent", False)),
             "archived": bool(customer.get("archived", False)),
             "outstanding_balance": balance,
+            "original_udhaar_total": original_total,
+            "total_paid": total_paid,
+            "remaining_balance": balance,
             "pending_since": None,
             "pending_days": 0,
             "created_at": customer["created_at"],
         }
-    return {"customer": summary, "outstanding_balance": balance, "transactions": transactions}
+    return {
+        "customer": summary,
+        "outstanding_balance": balance,
+        "original_udhaar_total": original_total,
+        "total_paid": total_paid,
+        "remaining_balance": balance,
+        "transactions": transactions,
+    }
 
 
 @router.post("", response_model=UdhaarMutationOut, status_code=201)

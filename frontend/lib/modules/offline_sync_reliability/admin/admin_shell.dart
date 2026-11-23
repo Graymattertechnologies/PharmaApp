@@ -100,6 +100,14 @@ class _TopBarState extends ConsumerState<_TopBar> {
     final scheme = Theme.of(context).colorScheme;
     return AppBar(
       toolbarHeight: 64,
+      leading: Navigator.of(context, rootNavigator: true).canPop()
+          ? IconButton(
+              tooltip: 'Back',
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed: () =>
+                  Navigator.of(context, rootNavigator: true).maybePop(),
+            )
+          : null,
       titleSpacing: 16,
       title: Row(
         children: [

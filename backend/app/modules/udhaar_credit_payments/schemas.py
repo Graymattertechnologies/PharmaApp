@@ -38,10 +38,19 @@ class UdhaarCustomerOut(BaseModel):
     customer_name: str
     honorific: bool
     mobile: str | None
+    address: str | None = None
+    house_no: str | None = None
+    street_area: str | None = None
+    village_town: str | None = None
+    city: str | None = None
+    pin_code: str | None = None
     reminder_language: Literal["te", "en"]
     whatsapp_consent: bool
     archived: bool
     outstanding_balance: float
+    original_udhaar_total: float = 0.0
+    total_paid: float = 0.0
+    remaining_balance: float = 0.0
     pending_since: Date | None
     pending_days: int
     created_at: datetime
@@ -58,6 +67,9 @@ class UdhaarListOut(BaseModel):
 class UdhaarLedgerOut(BaseModel):
     customer: UdhaarCustomerOut | None
     outstanding_balance: float
+    original_udhaar_total: float = 0.0
+    total_paid: float = 0.0
+    remaining_balance: float = 0.0
     transactions: list[UdhaarTransactionOut]
 
 

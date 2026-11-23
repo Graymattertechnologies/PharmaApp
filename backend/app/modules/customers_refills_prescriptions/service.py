@@ -76,6 +76,23 @@ def _require_idempotency_key(key: str | None) -> str:
     return key
 
 
+def _compose_address(
+    address: str | None,
+    house_no: str | None,
+    street_area: str | None,
+    village_town: str | None,
+    city: str | None,
+    pin_code: str | None,
+) -> str | None:
+    if address and address.strip():
+        return address.strip()[:240]
+    parts = [p.strip() for p in (house_no, street_area, village_town, city) if p and p.strip()]
+    joined = ", ".join(parts)
+    if pin_code and pin_code.strip():
+        joined = f"{joined} - {pin_code.strip()}" if joined else pin_code.strip()
+    return joined[:240] if joined else None
+
+
 def _customer_out(doc: dict[str, Any], balance: float) -> dict[str, Any]:
     return {
         "id": doc["_id"],
@@ -88,6 +105,11 @@ def _customer_out(doc: dict[str, Any], balance: float) -> dict[str, Any]:
         "whatsapp_consent": doc["whatsapp_consent"],
         "delivers_to_home": doc["delivers_to_home"],
         "address": doc.get("address"),
+        "house_no": doc.get("house_no"),
+        "street_area": doc.get("street_area"),
+        "village_town": doc.get("village_town"),
+        "city": doc.get("city"),
+        "pin_code": doc.get("pin_code"),
         "landmark": doc.get("landmark"),
         "notes": doc.get("notes"),
         "opening_udhaar_balance": doc["opening_udhaar_balance"],
@@ -172,7 +194,19 @@ async def create_customer(
         "reminder_language": payload.reminder_language,
         "whatsapp_consent": payload.whatsapp_consent if mobile else False,
         "delivers_to_home": payload.delivers_to_home,
-        "address": payload.address,
+        "address": _compose_address(
+            payload.address,
+            payload.house_no,
+            payload.street_area,
+            payload.village_town,
+            payload.city,
+            payload.pin_code,
+        ),
+        "house_no": payload.house_no.strip() if payload.house_no else None,
+        "street_area": payload.street_area.strip() if payload.street_area else None,
+        "village_town": payload.village_town.strip() if payload.village_town else None,
+        "city": payload.city.strip() if payload.city else None,
+        "pin_code": payload.pin_code.strip() if payload.pin_code else None,
         "landmark": payload.landmark,
         "notes": payload.notes,
         "opening_udhaar_balance": float(payload.opening_udhaar_balance),
@@ -227,9 +261,33 @@ async def update_customer(
                     "DUPLICATE_MOBILE",
                 )
         updates["mobile"] = mobile
-    for field in ("name", "honorific", "whatsapp_same", "reminder_language", "whatsapp_consent", "delivers_to_home", "address", "landmark", "notes"):
+    for field in (
+        "name",
+        "honorific",
+        "whatsapp_same",
+        "reminder_language",
+        "whatsapp_consent",
+        "delivers_to_home",
+        "address",
+        "house_no",
+        "street_area",
+        "village_town",
+        "city",
+        "pin_code",
+        "landmark",
+        "notes",
+    ):
         if field in fields:
             updates[field] = fields[field]
+    if any(k in fields for k in ("house_no", "street_area", "village_town", "city", "pin_code")) and "address" not in fields:
+        updates["address"] = _compose_address(
+            None,
+            updates.get("house_no", existing.get("house_no")),
+            updates.get("street_area", existing.get("street_area")),
+            updates.get("village_town", existing.get("village_town")),
+            updates.get("city", existing.get("city")),
+            updates.get("pin_code", existing.get("pin_code")),
+        )
     if "name" in updates and updates["name"] is not None:
         updates["name"] = updates["name"].strip()
 
@@ -338,6 +396,12 @@ async def list_customers(
             "reminder_language": doc["reminder_language"],
             "whatsapp_consent": doc["whatsapp_consent"],
             "outstanding_balance": balance,
+            "address": doc.get("address"),
+            "house_no": doc.get("house_no"),
+            "street_area": doc.get("street_area"),
+            "village_town": doc.get("village_town"),
+            "city": doc.get("city"),
+            "pin_code": doc.get("pin_code"),
             "next_due_date": next_due,
             "refill_status": status,
             "medicines": medicines,

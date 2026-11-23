@@ -17,6 +17,11 @@ class CustomerCreate(BaseModel):
     whatsapp_consent: bool = False
     delivers_to_home: bool = False
     address: str | None = Field(default=None, max_length=240)
+    house_no: str | None = Field(default=None, max_length=80)
+    street_area: str | None = Field(default=None, max_length=160)
+    village_town: str | None = Field(default=None, max_length=120)
+    city: str | None = Field(default=None, max_length=100)
+    pin_code: str | None = Field(default=None, max_length=12)
     landmark: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=500)
     opening_udhaar_balance: float = Field(default=0.0, ge=0)
@@ -31,6 +36,11 @@ class CustomerUpdate(BaseModel):
     whatsapp_consent: bool | None = None
     delivers_to_home: bool | None = None
     address: str | None = Field(default=None, max_length=240)
+    house_no: str | None = Field(default=None, max_length=80)
+    street_area: str | None = Field(default=None, max_length=160)
+    village_town: str | None = Field(default=None, max_length=120)
+    city: str | None = Field(default=None, max_length=100)
+    pin_code: str | None = Field(default=None, max_length=12)
     landmark: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=500)
 
@@ -46,6 +56,11 @@ class CustomerOut(BaseModel):
     whatsapp_consent: bool
     delivers_to_home: bool
     address: str | None
+    house_no: str | None = None
+    street_area: str | None = None
+    village_town: str | None = None
+    city: str | None = None
+    pin_code: str | None = None
     landmark: str | None
     notes: str | None
     opening_udhaar_balance: float
@@ -63,6 +78,12 @@ class CustomerListItem(BaseModel):
     reminder_language: Language
     whatsapp_consent: bool
     outstanding_balance: float
+    address: str | None = None
+    house_no: str | None = None
+    street_area: str | None = None
+    village_town: str | None = None
+    city: str | None = None
+    pin_code: str | None = None
     next_due_date: date | None
     refill_status: str
     medicines: list[str]

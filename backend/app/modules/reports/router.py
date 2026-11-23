@@ -14,8 +14,9 @@ router = APIRouter(prefix="/reports", tags=["Reports"])
 async def overview(
     storeId: str | None = Query(default=None),
     date: str | None = Query(default=None),
+    period: str = Query(default="daily"),
     user: dict[str, Any] = Depends(get_current_user),
     db: Any = Depends(get_db),
 ) -> Any:
     store_id = await resolve_store_id(db, user, storeId)
-    return serialize(await service.overview(db, store_id, date))
+    return serialize(await service.overview(db, store_id, date, period))

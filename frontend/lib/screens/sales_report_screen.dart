@@ -27,6 +27,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
   bool _isLoading = true;
   String? _error;
   DateTime _date = DateTime.now();
+  String _period = 'daily';
   Map<String, dynamic>? _report;
 
   @override
@@ -49,7 +50,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
       final response = await http
           .get(
             Uri.parse('$_apiBaseUrl/api/reports/overview').replace(
-              queryParameters: {'date': _dateParam},
+              queryParameters: {'date': _dateParam, 'period': _period},
             ),
             headers: ApiSession.headers,
           )
@@ -97,7 +98,9 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
       rows: [
         ['Revenue', '₹${(sales['revenue'] as num?)?.toStringAsFixed(2) ?? '0.00'}'],
         ['Bills', '${sales['bills'] ?? 0}'],
-        ['Paid', '₹${(sales['paid'] as num?)?.toStringAsFixed(2) ?? '0.00'}'],
+        ['Bill payments', '₹${(sales['billPaid'] as num?)?.toStringAsFixed(2) ?? '0.00'}'],
+        ['Udhaar collected', '₹${(sales['udhaarCollected'] as num?)?.toStringAsFixed(2) ?? '0.00'}'],
+        ['Total paid', '₹${(sales['paid'] as num?)?.toStringAsFixed(2) ?? '0.00'}'],
         ['Credit due', '₹${(sales['due'] as num?)?.toStringAsFixed(2) ?? '0.00'}'],
         ['Average bill', '₹${(sales['averageBill'] as num?)?.toStringAsFixed(2) ?? '0.00'}'],
         ['Stock items', '${inventory['items'] ?? 0}'],
@@ -161,37 +164,59 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
   }
 
   Widget _header() {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Sales & stock report',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF13302B),
-                ),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Sales & stock report',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF13302B),
+                    ),
+                  ),
+                  Text(
+                    '${_period[0].toUpperCase()}${_period.substring(1)} summary, trends and udhaar',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  ),
+                ],
               ),
-              Text(
-                'Day summary, trends and udhaar',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: _pickDate,
+              icon: const Icon(Icons.calendar_month_rounded, size: 18),
+              label: Text(_dateParam),
+            ),
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: 'Export PDF',
+              onPressed: _exportPdf,
+              icon: const Icon(Icons.picture_as_pdf_rounded, color: _darkGreen),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'daily', label: Text('Daily')),
+              ButtonSegment(value: 'weekly', label: Text('Weekly')),
+              ButtonSegment(value: 'monthly', label: Text('Monthly')),
+              ButtonSegment(value: 'yearly', label: Text('Yearly')),
             ],
+            selected: {_period},
+            onSelectionChanged: (selection) {
+              setState(() => _period = selection.first);
+              _load();
+            },
           ),
-        ),
-        OutlinedButton.icon(
-          onPressed: _pickDate,
-          icon: const Icon(Icons.calendar_month_rounded, size: 18),
-          label: Text(_dateParam),
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          tooltip: 'Export PDF',
-          onPressed: _exportPdf,
-          icon: const Icon(Icons.picture_as_pdf_rounded, color: _darkGreen),
         ),
       ],
     );
@@ -202,6 +227,8 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
     final inventory = _report!['inventory'] as Map<String, dynamic>? ?? {};
     final cards = [
       ('Revenue', '₹${(sales['revenue'] as num?)?.toStringAsFixed(0) ?? '0'}', Icons.currency_rupee_rounded, _darkGreen),
+      ('Total Paid', '₹${(sales['paid'] as num?)?.toStringAsFixed(0) ?? '0'}', Icons.payments_outlined, const Color(0xFF0E7490)),
+      ('Udhaar Collected', '₹${(sales['udhaarCollected'] as num?)?.toStringAsFixed(0) ?? '0'}', Icons.account_balance_wallet_outlined, const Color(0xFF1F7A45)),
       ('Bills', '${sales['bills'] ?? 0}', Icons.receipt_long_rounded, const Color(0xFF1F7A45)),
       ('Credit due', '₹${(sales['due'] as num?)?.toStringAsFixed(0) ?? '0'}', Icons.handshake_outlined, const Color(0xFFB86A00)),
       ('Low stock', '${inventory['lowStock'] ?? 0}', Icons.warning_amber_rounded, const Color(0xFFB42318)),

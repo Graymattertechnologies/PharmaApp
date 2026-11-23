@@ -31,7 +31,6 @@ import 'screens/dashboard_screen.dart';
 import 'screens/email_history_screen.dart';
 import 'screens/expiry_dashboard_screen.dart';
 import 'screens/home_shell.dart';
-import 'screens/issues_screen.dart';
 import 'screens/legal_information_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/low_stock_screen.dart';
@@ -193,8 +192,7 @@ class _PharmacyAppState extends State<PharmacyApp> {
             '/m7-shell': (_) => MainShellScreen(onLogout: () {}),
             '/create-shop': (_) => const CreateShopScreen(),
             '/email-history': (_) => const EmailHistoryScreen(),
-            '/admin-issues': (_) => const AdminIssuesScreen(),
-            '/issues': (_) => const IssuesScreen(),
+            '/admin-issues': (_) => const SupportConsoleScreen(),
             '/prescriptions': (_) => PrescriptionsScreen(
               userRole: ApiSession.user['role']?.toString() ?? '',
               shopId: ApiSession.user['ownerStoreId']?.toString(),
