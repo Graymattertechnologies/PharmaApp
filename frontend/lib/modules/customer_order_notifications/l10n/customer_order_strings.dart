@@ -161,4 +161,12 @@ class CustomerOrderStrings {
     ),
     _ => code,
   };
+
+  String get enableWhatsappConsent =>
+      t('వాట్సాప్ అనుమతి ఇవ్వండి', 'Enable WhatsApp consent');
+
+  String get whatsappConsentEnabled => t(
+    'వాట్సాప్ మెసేజ్‌లకు అనుమతి ఇచ్చారు.',
+    'WhatsApp consent enabled for this customer.',
+  );
 }

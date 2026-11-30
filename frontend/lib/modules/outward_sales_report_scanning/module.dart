@@ -9,6 +9,24 @@ class OutwardSalesReportScanningScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SalesHubScreen();
+    if (!Navigator.of(context).canPop()) {
+      return const SalesHubScreen();
+    }
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF0B4F3A),
+        foregroundColor: Colors.white,
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: const Text(
+          'Outward Sales Scanning',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: const SalesHubScreen(),
+    );
   }
 }

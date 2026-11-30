@@ -412,18 +412,36 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
           appBar: AppBar(
             backgroundColor: AppTheme.backgroundLight,
             elevation: 0,
-            leading: IconButton(
-              icon: Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceCard,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.slateBorder),
+            leadingWidth: Navigator.of(context).canPop() ? 92 : 56,
+            leading: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (Navigator.of(context).canPop())
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Back',
+                    icon: const Icon(
+                      Icons.arrow_back_rounded,
+                      size: 20,
+                      color: AppTheme.slateDark,
+                    ),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceCard,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppTheme.slateBorder),
+                    ),
+                    child: const Icon(Icons.grid_view_rounded, size: 16, color: AppTheme.slateDark),
+                  ),
+                  tooltip: 'All System Modules',
+                  onPressed: widget.onOpenDrawer,
                 ),
-                child: const Icon(Icons.grid_view_rounded, size: 16, color: AppTheme.slateDark),
-              ),
-              tooltip: 'All System Modules',
-              onPressed: widget.onOpenDrawer,
+              ],
             ),
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

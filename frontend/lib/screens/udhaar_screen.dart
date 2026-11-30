@@ -738,7 +738,7 @@ class _AddUdhaarScreenState extends State<AddUdhaarScreen> {
         'mobile': digits.isEmpty ? null : digits,
         'whatsapp_same': digits.isNotEmpty,
         'reminder_language': strings.isTelugu ? 'te' : 'en',
-        'whatsapp_consent': false,
+        'whatsapp_consent': digits.isNotEmpty,
         if (draft.formattedAddress != null) 'address': draft.formattedAddress,
         if (draft.houseNo.isNotEmpty) 'house_no': draft.houseNo,
         if (draft.streetArea.isNotEmpty) 'street_area': draft.streetArea,

@@ -7,15 +7,21 @@ import 'package:http/http.dart' as http;
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../api_session.dart';
+import '../core/widgets/module_drawer.dart';
 import '../l10n/strings.dart';
 import '../utils/payments.dart';
 import '../utils/toast.dart';
 import '../widgets/app_shell.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, this.passwordUpdated = false});
+  const SettingsScreen({
+    super.key,
+    this.passwordUpdated = false,
+    this.embedded = false,
+  });
 
   final bool passwordUpdated;
+  final bool embedded;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -798,9 +804,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ApiSession.user['phoneE164'] as String? ??
         '';
 
-    return AppShell(
-      selectedTab: 4,
-      body: ListView(
+    final showOwnerControls = _isOwner || (widget.embedded && !_isAdmin);
+    final settingsBody = ListView(
         padding: const EdgeInsets.all(16),
         children: [
           if (widget.passwordUpdated)
@@ -894,7 +899,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
-          if (_isOwner) ...[
+          if (showOwnerControls) ...[
+            const SizedBox(height: 8),
+            Card(
+              child: ListTile(
+                key: const Key('settings_new_bill_tile'),
+                leading: const Icon(
+                  Icons.receipt_long_rounded,
+                  color: Color(0xFF0B4F3A),
+                ),
+                title: const Text(
+                  'New Bill (Customer & Medicines)',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'Create customer bill, select medicines & record payment',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).pushNamed('/new-bill'),
+              ),
+            ),
             const SizedBox(height: 8),
             _buildPaymentSettingsCard(),
           ],
@@ -1111,7 +1135,103 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: _signOut,
           ),
         ],
+      );
+
+    if (!widget.embedded) {
+      return AppShell(
+        selectedTab: 4,
+        body: settingsBody,
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF1F5F9),
+      drawer: const ModuleDrawer(activeModuleNumber: 0),
+      body: Column(
+        children: [
+          Material(
+            color: const Color(0xFF0B4F3A),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                child: Row(
+                  children: [
+                    Builder(
+                      builder: (ctx) => IconButton(
+                        tooltip: 'All Modules',
+                        icon: const Icon(Icons.apps_rounded, color: Colors.white),
+                        onPressed: () => Scaffold.of(ctx).openDrawer(),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.local_pharmacy_rounded, color: Colors.white),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tr('appTitle'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (!_isAdmin)
+                      IconButton(
+                        tooltip: 'Purchase Invoice (M4)',
+                        icon: const Icon(
+                          Icons.receipt_long_rounded,
+                          color: Colors.white,
+                        ),
+                        onPressed: () =>
+                            Navigator.of(context).pushNamed('/purchase-invoices'),
+                      ),
+                    if (showOwnerControls)
+                      IconButton(
+                        tooltip: 'Sales report',
+                        icon: const Icon(
+                          Icons.insights_rounded,
+                          color: Colors.white,
+                        ),
+                        onPressed: () =>
+                            Navigator.of(context).pushNamed('/sales-report'),
+                      ),
+                    IconButton(
+                      tooltip: tr('notifications'),
+                      icon: const Icon(
+                        Icons.notifications_outlined,
+                        color: Colors.white,
+                      ),
+                      onPressed: () =>
+                          Navigator.of(context).pushNamed('/notifications'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(child: settingsBody),
+        ],
       ),
+      bottomNavigationBar: showOwnerControls
+          ? Container(
+              color: Theme.of(context).cardColor,
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.of(context).pushNamed('/new-bill'),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('New Bill'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0B4F3A),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+            )
+          : null,
     );
   }
 }

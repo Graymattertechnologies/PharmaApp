@@ -42,6 +42,16 @@ class DashboardHeader extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
+            if (Navigator.of(context).canPop()) ...<Widget>[
+              IconButton(
+                tooltip: 'Back',
+                icon: const Icon(Icons.arrow_back, color: ink),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+              const SizedBox(width: 6),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

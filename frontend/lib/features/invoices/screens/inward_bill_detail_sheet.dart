@@ -54,37 +54,49 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
   }
 
   Future<void> _fetchDetail() async {
-    final store = _storeId;
-    final url = '$_baseUrl/api/v1/stores/$store/purchase-invoices/${widget.invoiceId}';
-    try {
-      final token = ApiSession.accessToken;
-      final headers = <String, String>{
-        'Accept': 'application/json',
-        if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-      };
-      final response = await http.get(Uri.parse(url), headers: headers);
-      if (response.statusCode == 200) {
-        if (mounted) {
-          setState(() {
-            _invoiceDetail = jsonDecode(response.body) as Map<String, dynamic>;
-            _isLoading = false;
-          });
+    final candidateStores = <String>{
+      if (widget.initialSummary.storeId.trim().isNotEmpty)
+        widget.initialSummary.storeId.trim(),
+      _storeId,
+      'default_store',
+      'main_store',
+    }.toList(growable: false);
+
+    final token = ApiSession.accessToken;
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+
+    String? lastError;
+    for (final store in candidateStores) {
+      final url =
+          '$_baseUrl/api/v1/stores/$store/purchase-invoices/${widget.invoiceId}';
+      try {
+        final response = await http
+            .get(Uri.parse(url), headers: headers)
+            .timeout(const Duration(seconds: 10));
+        if (response.statusCode == 200) {
+          if (mounted) {
+            setState(() {
+              _invoiceDetail =
+                  jsonDecode(response.body) as Map<String, dynamic>;
+              _isLoading = false;
+            });
+          }
+          return;
         }
-      } else {
-        if (mounted) {
-          setState(() {
-            _errorMessage = 'Could not load details (${response.statusCode})';
-            _isLoading = false;
-          });
-        }
+        lastError = 'Could not load details (${response.statusCode})';
+      } catch (e) {
+        lastError = e.toString();
       }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _errorMessage = e.toString();
-          _isLoading = false;
-        });
-      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _errorMessage = lastError ?? 'Could not load details';
+        _isLoading = false;
+      });
     }
   }
 
@@ -323,10 +335,15 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: const Color(0xFFE5E0D8)),
                         ),
-                        child: const Center(
+                        child: Center(
                           child: Text(
-                            'No line items recorded for this invoice.',
-                            style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                            _errorMessage ??
+                                'No line items recorded for this invoice.',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF64748B),
+                            ),
+                            textAlign: TextAlign.center,
                           ),
                         ),
                       )

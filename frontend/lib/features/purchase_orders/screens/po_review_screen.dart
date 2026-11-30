@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/api/api_client.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/models/supplier.dart';
@@ -43,15 +44,48 @@ class _POReviewScreenState extends State<POReviewScreen> {
   int get _totalUnits =>
       widget.items.fold(0, (sum, item) => sum + item.orderedQuantity);
 
-  void _saveDraft() {
+  Map<String, dynamic> _buildBackendPayload() {
+    return {
+      'supplier_id': widget.supplier.id,
+      'items': widget.items
+          .map(
+            (i) => {
+              'product_id': i.productId,
+              'product_name': i.productName,
+              'ordered_quantity': i.orderedQuantity,
+              'unit': i.unitOfPurchase,
+              'unit_rate_paise': (i.expectedUnitRate * 100).round(),
+            },
+          )
+          .toList(),
+      if (widget.notes != null && widget.notes!.trim().isNotEmpty)
+        'notes': widget.notes!.trim(),
+    };
+  }
+
+  Future<void> _saveDraft() async {
     if (_isSubmitting) return;
     setState(() => _isSubmitting = true);
 
     final service = MockDataService();
-    final newPoNumber = 'PO-2026-${(service.purchaseOrders.length + 100001)}';
+    String poId = 'po-${DateTime.now().millisecondsSinceEpoch}';
+    String newPoNumber = 'PO-2026-${(service.purchaseOrders.length + 100001)}';
+
+    try {
+      final created = await ApiClient().createPurchaseOrderStrict(
+        storeId: 'main_store',
+        payload: _buildBackendPayload(),
+      );
+      if (created['id'] != null) poId = created['id'].toString();
+      if (created['po_number'] != null) {
+        newPoNumber = created['po_number'].toString();
+      }
+    } catch (_) {
+      // Fallback to local state if backend is unreachable
+    }
 
     final po = PurchaseOrder(
-      id: 'po-${DateTime.now().millisecondsSinceEpoch}',
+      id: poId,
       purchaseOrderNumber: newPoNumber,
       supplierId: widget.supplier.id,
       supplierName: widget.supplier.name,
@@ -65,6 +99,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
 
     service.createPurchaseOrder(po);
 
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Draft order $newPoNumber saved. Stock is unchanged.'),
@@ -96,10 +131,30 @@ class _POReviewScreenState extends State<POReviewScreen> {
       setState(() => _isSubmitting = true);
 
       final service = MockDataService();
-      final newPoNumber = 'PO-2026-${(service.purchaseOrders.length + 100001)}';
+      String poId = 'po-${DateTime.now().millisecondsSinceEpoch}';
+      String newPoNumber =
+          'PO-2026-${(service.purchaseOrders.length + 100001)}';
+
+      try {
+        final created = await ApiClient().createPurchaseOrderStrict(
+          storeId: 'main_store',
+          payload: _buildBackendPayload(),
+        );
+        if (created['id'] != null) {
+          poId = created['id'].toString();
+          await ApiClient()
+              .sendPurchaseOrderStrict(storeId: 'main_store', poId: poId)
+              .catchError((_) => const <String, dynamic>{});
+        }
+        if (created['po_number'] != null) {
+          newPoNumber = created['po_number'].toString();
+        }
+      } catch (_) {
+        // Fallback to local state if backend is unreachable
+      }
 
       final po = PurchaseOrder(
-        id: 'po-${DateTime.now().millisecondsSinceEpoch}',
+        id: poId,
         purchaseOrderNumber: newPoNumber,
         supplierId: widget.supplier.id,
         supplierName: widget.supplier.name,
@@ -114,6 +169,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
 
       service.createPurchaseOrder(po);
 
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Purchase Order $newPoNumber placed successfully!'),

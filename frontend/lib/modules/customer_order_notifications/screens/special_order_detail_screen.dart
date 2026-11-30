@@ -84,8 +84,13 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
   }
 
   Future<void> _notify(MessageKind kind) async {
-    final recorded = await showSendNotificationSheet(context, orderId: widget.orderId, kind: kind);
-    if (recorded && mounted) await _load();
+    await showSendNotificationSheet(
+      context,
+      orderId: widget.orderId,
+      kind: kind,
+      customerId: _order?.customerId,
+    );
+    if (mounted) await _load();
   }
 
   Future<void> _editItem(SpecialOrderItem item) async {

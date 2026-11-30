@@ -8,7 +8,12 @@ import '../widgets/order_widgets.dart';
 
 /// Opens the editable message sheet for one notification. Resolves to `true`
 /// when a sent message was recorded.
-Future<bool> showSendNotificationSheet(BuildContext context, {required String orderId, required MessageKind kind}) async {
+Future<bool> showSendNotificationSheet(
+  BuildContext context, {
+  required String orderId,
+  required MessageKind kind,
+  String? customerId,
+}) async {
   final scope = context.orderScope;
   final result = await showModalBottomSheet<bool>(
     context: context,
@@ -21,7 +26,11 @@ Future<bool> showSendNotificationSheet(BuildContext context, {required String or
       openWhatsApp: scope.openWhatsApp,
       child: Theme(
         data: Theme.of(context),
-        child: SendNotificationSheet(orderId: orderId, kind: kind),
+        child: SendNotificationSheet(
+          orderId: orderId,
+          kind: kind,
+          customerId: customerId,
+        ),
       ),
     ),
   );
@@ -31,10 +40,16 @@ Future<bool> showSendNotificationSheet(BuildContext context, {required String or
 /// Preview -> edit -> open WhatsApp -> "Did you send it?" -> record.
 /// Same click-to-chat flow as `lib/reminders/notification_actions.dart`.
 class SendNotificationSheet extends StatefulWidget {
-  const SendNotificationSheet({super.key, required this.orderId, required this.kind});
+  const SendNotificationSheet({
+    super.key,
+    required this.orderId,
+    required this.kind,
+    this.customerId,
+  });
 
   final String orderId;
   final MessageKind kind;
+  final String? customerId;
 
   @override
   State<SendNotificationSheet> createState() => _SendNotificationSheetState();
@@ -46,6 +61,7 @@ class _SendNotificationSheetState extends State<SendNotificationSheet> {
   String? _language;
   bool _loading = true;
   bool _busy = false;
+  bool _enablingConsent = false;
   String? _error;
   bool _started = false;
 
@@ -162,6 +178,28 @@ class _SendNotificationSheetState extends State<SendNotificationSheet> {
     }
   }
 
+  Future<void> _enableConsent() async {
+    final cid = widget.customerId;
+    if (cid == null || cid.isEmpty) return;
+    final scope = context.orderScope;
+    final appApi = context.appApi;
+    final s = context.orderStrings;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _enablingConsent = true);
+    try {
+      await appApi.updateCustomer(scope.storeId, cid, {'whatsapp_consent': true});
+      if (!mounted) return;
+      await _loadPreview(language: _language);
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(s.whatsappConsentEnabled)));
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text('${s.couldNotSave} ${error.message}')));
+    } finally {
+      if (mounted) setState(() => _enablingConsent = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.orderStrings;
@@ -198,6 +236,22 @@ class _SendNotificationSheetState extends State<SendNotificationSheet> {
                   tone: BannerTone.error,
                   icon: Icons.block_rounded,
                 ),
+                if (preview.blockedReason == 'REMINDER_OPTED_OUT' &&
+                    widget.customerId != null &&
+                    widget.customerId!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const Key('special_order_enable_consent'),
+                    onPressed: _enablingConsent ? null : _enableConsent,
+                    icon: _enablingConsent
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check_circle_outline_rounded),
+                    label: Text(s.enableWhatsappConsent),
+                  ),
+                ],
                 const SizedBox(height: 12),
               ],
               Text(s.messageLanguage, style: t.labelLarge),

@@ -313,7 +313,11 @@ class ApiClient {
     bool activeOnly = false,
   }) async {
     try {
-      final res = await get('stores/$storeId/suppliers', queryParameters: {'active_only': activeOnly});
+      final res = await get(
+        'stores/$storeId/suppliers',
+        headers: {'X-Store-Id': storeId},
+        queryParameters: {'active_only': activeOnly},
+      );
       if (res is List) {
         return res.whereType<Map<String, dynamic>>().toList();
       }
@@ -327,7 +331,11 @@ class ApiClient {
     String storeId = 'main_store',
     required Map<String, dynamic> payload,
   }) async {
-    final res = await post('stores/$storeId/suppliers', body: payload);
+    final res = await post(
+      'stores/$storeId/suppliers',
+      headers: {'X-Store-Id': storeId},
+      body: payload,
+    );
     return res is Map<String, dynamic> ? res : {};
   }
 
@@ -336,7 +344,11 @@ class ApiClient {
     required String supplierId,
     required Map<String, dynamic> payload,
   }) async {
-    final res = await patch('stores/$storeId/suppliers/$supplierId', body: payload);
+    final res = await patch(
+      'stores/$storeId/suppliers/$supplierId',
+      headers: {'X-Store-Id': storeId},
+      body: payload,
+    );
     return res is Map<String, dynamic> ? res : {};
   }
 
@@ -345,12 +357,70 @@ class ApiClient {
     required String supplierId,
   }) async {
     try {
-      final res = await get('stores/$storeId/suppliers/$supplierId');
+      final res = await get(
+        'stores/$storeId/suppliers/$supplierId',
+        headers: {'X-Store-Id': storeId},
+      );
       if (res is Map<String, dynamic>) return res;
       return null;
     } catch (_) {
       return null;
     }
+  }
+
+  Future<List<Map<String, dynamic>>> getPurchaseOrders({
+    String storeId = 'main_store',
+    String? status,
+  }) async {
+    try {
+      final res = await get(
+        'stores/$storeId/purchase-orders',
+        headers: {'X-Store-Id': storeId},
+        queryParameters: status != null ? {'status': status} : null,
+      );
+      if (res is List) {
+        return res.whereType<Map<String, dynamic>>().toList();
+      }
+      return [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<Map<String, dynamic>> createPurchaseOrderStrict({
+    String storeId = 'main_store',
+    required Map<String, dynamic> payload,
+  }) async {
+    final res = await post(
+      'stores/$storeId/purchase-orders',
+      headers: {'X-Store-Id': storeId},
+      body: payload,
+    );
+    return res is Map<String, dynamic> ? res : {};
+  }
+
+  Future<Map<String, dynamic>> sendPurchaseOrderStrict({
+    String storeId = 'main_store',
+    required String poId,
+  }) async {
+    final res = await post(
+      'stores/$storeId/purchase-orders/$poId/send',
+      headers: {'X-Store-Id': storeId},
+      body: const {},
+    );
+    return res is Map<String, dynamic> ? res : {};
+  }
+
+  Future<Map<String, dynamic>> cancelPurchaseOrderStrict({
+    String storeId = 'main_store',
+    required String poId,
+  }) async {
+    final res = await post(
+      'stores/$storeId/purchase-orders/$poId/cancel',
+      headers: {'X-Store-Id': storeId},
+      body: const {},
+    );
+    return res is Map<String, dynamic> ? res : {};
   }
 
   Future<List<Map<String, dynamic>>> getSalesReports({String? status}) async {

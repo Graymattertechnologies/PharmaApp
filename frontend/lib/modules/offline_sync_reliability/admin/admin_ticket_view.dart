@@ -41,18 +41,19 @@ class AdminTicketView extends ConsumerWidget {
       ),
       data: (t) => LayoutBuilder(builder: (context, c) {
         final twoColumn = c.maxWidth >= 780;
+        final compact = !twoColumn;
         final side = _SidePanel(ticket: t);
         final main = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _Timeline(ticket: t, extra: twoColumn ? null : side)),
-            if (!t.isClosed) _Composer(ticket: t) else const _ClosedNote(),
+            Expanded(child: _Timeline(ticket: t, extra: twoColumn ? null : side, compact: compact)),
+            if (!t.isClosed) _Composer(ticket: t, compact: compact) else const _ClosedNote(),
           ],
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Header(ticket: t, showBack: showBack),
+            _Header(ticket: t, showBack: showBack, compact: compact),
             const Divider(height: 1),
             Expanded(
               child: twoColumn
@@ -75,7 +76,7 @@ class AdminTicketView extends ConsumerWidget {
 
 /// Floats bottom-left so it never covers the composer's Send button.
 void _snack(BuildContext context, String text) {
-  final width = MediaQuery.sizeOf(context).width;
+  final width = Scaffold.maybeOf(context)?.context.size?.width ?? MediaQuery.sizeOf(context).width;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
@@ -101,59 +102,84 @@ Future<bool> _run(BuildContext context, WidgetRef ref, String ticketId, Future<v
 // ───────────────────────────────────────────────────────────────────── header
 
 class _Header extends ConsumerWidget {
-  const _Header({required this.ticket, required this.showBack});
+  const _Header({required this.ticket, required this.showBack, this.compact = false});
 
   final AdminTicket ticket;
   final bool showBack;
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final ctl = ref.read(adminTicketProvider(ticket.id).notifier);
+    final actionStyle = compact
+        ? ButtonStyle(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
+            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 6, vertical: 4)),
+            textStyle: WidgetStatePropertyAll(t.labelMedium?.copyWith(fontSize: 11.5)),
+          )
+        : null;
+    final actionIconSize = compact ? 14.0 : 18.0;
+
+    Widget actionLabel(String text) => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false);
 
     final actions = <Widget>[
       if (ticket.status == TicketStatus.open || ticket.status == TicketStatus.inProgress)
         OutlinedButton.icon(
-          icon: const Icon(Icons.help_outline_rounded),
-          label: const Text('Ask shop for info'),
+          style: actionStyle,
+          icon: Icon(Icons.help_outline_rounded, size: actionIconSize),
+          label: actionLabel('Ask shop for info'),
           onPressed: () => _run(context, ref, ticket.id, () => ctl.setStatus(TicketStatus.waitingForUser), done: 'Waiting for the shop to reply'),
         ),
       if (ticket.status == TicketStatus.waitingForUser)
         OutlinedButton.icon(
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: const Text('Mark in progress'),
+          style: actionStyle,
+          icon: Icon(Icons.play_arrow_rounded, size: actionIconSize),
+          label: actionLabel('Mark in progress'),
           onPressed: () => _run(context, ref, ticket.id, () => ctl.setStatus(TicketStatus.inProgress)),
         ),
       if (ticket.status != TicketStatus.resolved && !ticket.isClosed)
         FilledButton.icon(
-          icon: const Icon(Icons.task_alt_rounded),
-          label: const Text('Resolve'),
+          style: actionStyle,
+          icon: Icon(Icons.task_alt_rounded, size: actionIconSize),
+          label: actionLabel('Resolve'),
           onPressed: () => _resolve(context, ref),
         ),
       if (ticket.status == TicketStatus.resolved)
         OutlinedButton.icon(
-          icon: const Icon(Icons.undo_rounded),
-          label: const Text('Reopen'),
+          style: actionStyle,
+          icon: Icon(Icons.undo_rounded, size: actionIconSize),
+          label: actionLabel('Reopen'),
           onPressed: () => _run(context, ref, ticket.id, () => ctl.setStatus(TicketStatus.inProgress), done: 'Ticket reopened'),
         ),
       if (!ticket.isClosed)
         TextButton.icon(
-          icon: const Icon(Icons.archive_outlined),
-          label: const Text('Close'),
+          style: actionStyle,
+          icon: Icon(Icons.archive_outlined, size: actionIconSize),
+          label: actionLabel('Close'),
           onPressed: () => _close(context, ref),
         ),
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: compact ? const EdgeInsets.fromLTRB(12, 6, 12, 6) : const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               if (showBack)
-                IconButton(tooltip: 'Back to queue', onPressed: () => context.go('/'), icon: const Icon(Icons.arrow_back_rounded)),
+                IconButton(
+                  tooltip: 'Back to queue',
+                  onPressed: () => context.go('/'),
+                  iconSize: compact ? 20 : 24,
+                  constraints: compact ? const BoxConstraints(minWidth: 32, minHeight: 32) : null,
+                  padding: compact ? EdgeInsets.zero : null,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                ),
               PriorityDot(priority: ticket.priority),
               const SizedBox(width: 8),
               SelectableText(ticket.ticketNumber, style: t.labelLarge?.copyWith(color: scheme.onSurfaceVariant)),
@@ -161,17 +187,41 @@ class _Header extends ConsumerWidget {
               StatusChip(status: ticket.status),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(ticket.subject, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
+          SizedBox(height: compact ? 2 : 6),
+          Text(
+            ticket.subject,
+            maxLines: compact ? 2 : null,
+            overflow: compact ? TextOverflow.ellipsis : null,
+            style: (compact ? t.titleMedium?.copyWith(fontSize: 16) : t.headlineSmall)?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          SizedBox(height: compact ? 2 : 4),
           Text(
             '${ticket.shopName ?? 'Unknown shop'} · ${ticket.requesterName ?? 'Shop user'} · '
             '${TicketStrings.categoryName(ticket.category)} · opened ${_when.format(ticket.createdAt)}',
-            style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            maxLines: compact ? 2 : null,
+            overflow: compact ? TextOverflow.ellipsis : null,
+            style: (compact ? t.bodySmall?.copyWith(fontSize: 11.5) : t.bodyMedium)?.copyWith(color: scheme.onSurfaceVariant),
           ),
           if (actions.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Wrap(spacing: 8, runSpacing: 8, children: actions),
+            SizedBox(height: compact ? 5 : 12),
+            if (compact)
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth < 300) {
+                    return Wrap(spacing: 4, runSpacing: 4, children: actions);
+                  }
+                  return Row(
+                    children: [
+                      for (var i = 0; i < actions.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 4),
+                        Flexible(child: actions[i]),
+                      ],
+                    ],
+                  );
+                },
+              )
+            else
+              Wrap(spacing: 8, runSpacing: 8, children: actions),
           ],
         ],
       ),
@@ -277,20 +327,21 @@ class _ResolveDialogState extends State<_ResolveDialog> {
 // ─────────────────────────────────────────────────────────────────── timeline
 
 class _Timeline extends ConsumerWidget {
-  const _Timeline({required this.ticket, this.extra});
+  const _Timeline({required this.ticket, this.extra, this.compact = false});
 
   final AdminTicket ticket;
 
   /// On narrow layouts the side panel is shown above the conversation.
   final Widget? extra;
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final agents = {for (final a in ref.watch(agentsProvider).value ?? const <NamedRef>[]) a.id: a.name ?? 'Support'};
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: compact ? const EdgeInsets.all(12) : const EdgeInsets.all(16),
       children: [
-        if (extra != null) ...[extra!, const SizedBox(height: 16)],
+        if (extra != null) ...[extra!, SizedBox(height: compact ? 12 : 16)],
         for (final e in ticket.events) _EventItem(event: e, ticket: ticket, agents: agents),
       ],
     );
@@ -435,9 +486,10 @@ class _ClosedNote extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────── composer
 
 class _Composer extends ConsumerStatefulWidget {
-  const _Composer({required this.ticket});
+  const _Composer({required this.ticket, this.compact = false});
 
   final AdminTicket ticket;
+  final bool compact;
 
   @override
   ConsumerState<_Composer> createState() => _ComposerState();
@@ -501,11 +553,13 @@ class _ComposerState extends ConsumerState<_Composer> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
     final c = context.status;
+    final compact = widget.compact;
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.enter, meta: true): _send, const SingleActivator(LogicalKeyboardKey.enter, control: true): _send},
       child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+        padding: compact ? const EdgeInsets.fromLTRB(10, 5, 10, 6) : const EdgeInsets.fromLTRB(16, 10, 16, 12),
         decoration: BoxDecoration(
           color: _internal ? c.warningBg.withValues(alpha: 0.5) : scheme.surface,
           border: Border(top: BorderSide(color: scheme.outlineVariant)),
@@ -514,44 +568,60 @@ class _ComposerState extends ConsumerState<_Composer> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Wrap(
-              spacing: 12,
-              runSpacing: 6,
+              spacing: compact ? 8 : 12,
+              runSpacing: compact ? 4 : 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 SegmentedButton<bool>(
                   showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: false, icon: Icon(Icons.reply_rounded), label: Text('Reply to shop')),
-                    ButtonSegment(value: true, icon: Icon(Icons.lock_outline_rounded), label: Text('Internal note')),
+                  style: compact
+                      ? ButtonStyle(
+                          visualDensity: VisualDensity.compact,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const WidgetStatePropertyAll(Size(0, 28)),
+                          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8, vertical: 0)),
+                          textStyle: WidgetStatePropertyAll(t.labelSmall?.copyWith(fontSize: 11.5)),
+                        )
+                      : null,
+                  segments: [
+                    ButtonSegment(value: false, icon: Icon(Icons.reply_rounded, size: compact ? 14 : 18), label: const Text('Reply to shop')),
+                    ButtonSegment(value: true, icon: Icon(Icons.lock_outline_rounded, size: compact ? 14 : 18), label: const Text('Internal note')),
                   ],
                   selected: {_internal},
                   onSelectionChanged: (s) => setState(() => _internal = s.first),
                 ),
                 if (_internal)
-                  Text('Only support staff can see notes', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: c.warningFg)),
+                  Text('Only support staff can see notes', style: t.bodySmall?.copyWith(color: c.warningFg, fontSize: compact ? 11 : null)),
               ],
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: compact ? 4 : 8),
             TextField(
               controller: _text,
-              minLines: 2,
-              maxLines: 8,
+              minLines: compact ? 1 : 2,
+              maxLines: compact ? 3 : 8,
               maxLength: 5000,
               enabled: !_sending,
+              style: compact ? t.bodyMedium?.copyWith(fontSize: 12.5) : null,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
+                isDense: compact,
+                contentPadding: compact ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6) : null,
                 hintText: _internal ? 'Add a note for the support team…' : 'Write a reply to the shop…',
+                hintStyle: compact ? t.bodySmall?.copyWith(fontSize: 12, color: scheme.onSurfaceVariant) : null,
                 border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
                 counterText: '',
               ),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: compact ? 4 : 8),
             Row(
               children: [
                 IconButton(
                   tooltip: 'Attach file (PDF, JPG, PNG · max 10 MB)',
                   onPressed: _uploading || _files.length >= 3 ? null : _attach,
-                  icon: _uploading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.attach_file_rounded),
+                  iconSize: compact ? 18 : 24,
+                  constraints: compact ? const BoxConstraints(minWidth: 30, minHeight: 30) : null,
+                  padding: compact ? EdgeInsets.zero : null,
+                  icon: _uploading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.attach_file_rounded),
                 ),
                 Expanded(
                   child: Wrap(
@@ -564,7 +634,16 @@ class _ComposerState extends ConsumerState<_Composer> {
                 ),
                 FilledButton.icon(
                   onPressed: _sending || _text.text.trim().isEmpty ? null : _send,
-                  icon: Icon(_internal ? Icons.note_add_outlined : Icons.send_rounded),
+                  style: compact
+                      ? ButtonStyle(
+                          visualDensity: VisualDensity.compact,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
+                          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10, vertical: 4)),
+                          textStyle: WidgetStatePropertyAll(t.labelMedium?.copyWith(fontSize: 11.5)),
+                        )
+                      : null,
+                  icon: Icon(_internal ? Icons.note_add_outlined : Icons.send_rounded, size: compact ? 14 : 18),
                   label: Text(_sending ? 'Sending…' : _internal ? 'Add note' : 'Send reply'),
                 ),
               ],

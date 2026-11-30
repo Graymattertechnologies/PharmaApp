@@ -90,26 +90,47 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
           appBar: AppBar(
             backgroundColor: AppTheme.backgroundLight,
             elevation: 0,
+            leadingWidth: Navigator.of(context).canPop() ? 92 : 56,
             leading: Builder(
-              builder: (ctx) => IconButton(
-                icon: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surfaceCard,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppTheme.slateBorder),
-                  ),
-                  child: const Icon(Icons.grid_view_rounded, size: 16, color: AppTheme.slateDark),
-                ),
-                tooltip: 'All System Modules',
-                onPressed: () {
-                  if (widget.onOpenDrawer != null) {
-                    widget.onOpenDrawer!();
-                  } else {
-                    Scaffold.of(ctx).openDrawer();
-                  }
-                },
-              ),
+              builder: (ctx) {
+                final canPop = Navigator.of(ctx).canPop();
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (canPop)
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Back',
+                        icon: const Icon(
+                          Icons.arrow_back_rounded,
+                          size: 20,
+                          color: AppTheme.slateDark,
+                        ),
+                        onPressed: () => Navigator.of(ctx).maybePop(),
+                      ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surfaceCard,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppTheme.slateBorder),
+                        ),
+                        child: const Icon(Icons.grid_view_rounded, size: 16, color: AppTheme.slateDark),
+                      ),
+                      tooltip: 'All System Modules',
+                      onPressed: () {
+                        if (widget.onOpenDrawer != null) {
+                          widget.onOpenDrawer!();
+                        } else {
+                          Scaffold.of(ctx).openDrawer();
+                        }
+                      },
+                    ),
+                  ],
+                );
+              },
             ),
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

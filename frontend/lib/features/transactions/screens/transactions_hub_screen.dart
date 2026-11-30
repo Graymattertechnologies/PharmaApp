@@ -18,8 +18,13 @@ import '../../sales/screens/sales_hub_screen.dart';
 /// 4. Sales Reports (SalesHubScreen history)
 class TransactionsHubScreen extends StatefulWidget {
   final int initialTabIndex;
+  final bool showTopBar;
 
-  const TransactionsHubScreen({super.key, this.initialTabIndex = 0});
+  const TransactionsHubScreen({
+    super.key,
+    this.initialTabIndex = 0,
+    this.showTopBar = true,
+  });
 
   @override
   State<TransactionsHubScreen> createState() => _TransactionsHubScreenState();
@@ -49,57 +54,61 @@ class _TransactionsHubScreenState extends State<TransactionsHubScreen>
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
 
+    final tabBarContainer = Container(
+      color: AppColors.surface,
+      child: TabBar(
+        controller: _tabController,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        labelColor: AppColors.matchaDeep,
+        unselectedLabelColor: AppColors.inkSoft,
+        labelStyle: AppTypography.caption.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
+        unselectedLabelStyle: AppTypography.caption,
+        indicatorColor: AppColors.matchaDeep,
+        indicatorWeight: 3,
+        indicatorSize: TabBarIndicatorSize.label,
+        dividerColor: AppColors.outline,
+        tabs: [
+          Tab(
+            icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+            text: strings.orders,
+          ),
+          Tab(
+            icon: const Icon(Icons.people_alt_outlined, size: 18),
+            text: strings.suppliers,
+          ),
+          Tab(
+            icon: const Icon(Icons.receipt_long_outlined, size: 18),
+            text: strings.inwardBills,
+          ),
+          Tab(
+            icon: const Icon(Icons.point_of_sale_outlined, size: 18),
+            text: strings.salesReports,
+          ),
+        ],
+      ),
+    );
+
     final body = Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(118),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppTopBar(
-              title: strings.navTransactions,
-              subtitle: 'Sri Balaji Medical Store',
-              showLanguageToggle: true,
-              automaticallyImplyLeading: false,
-            ),
-            Container(
-              color: AppColors.surface,
-              child: TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                labelColor: AppColors.matchaDeep,
-                unselectedLabelColor: AppColors.inkSoft,
-                labelStyle: AppTypography.caption.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-                unselectedLabelStyle: AppTypography.caption,
-                indicatorColor: AppColors.matchaDeep,
-                indicatorWeight: 3,
-                indicatorSize: TabBarIndicatorSize.label,
-                dividerColor: AppColors.outline,
-                tabs: [
-                  Tab(
-                    icon: const Icon(Icons.shopping_bag_outlined, size: 18),
-                    text: strings.orders,
+        preferredSize: Size.fromHeight(widget.showTopBar ? 118 : 58),
+        child: widget.showTopBar
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppTopBar(
+                    title: strings.navTransactions,
+                    subtitle: 'Sri Balaji Medical Store',
+                    showLanguageToggle: true,
+                    automaticallyImplyLeading: false,
                   ),
-                  Tab(
-                    icon: const Icon(Icons.people_alt_outlined, size: 18),
-                    text: strings.suppliers,
-                  ),
-                  Tab(
-                    icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                    text: strings.inwardBills,
-                  ),
-                  Tab(
-                    icon: const Icon(Icons.point_of_sale_outlined, size: 18),
-                    text: strings.salesReports,
-                  ),
+                  tabBarContainer,
                 ],
-              ),
-            ),
-          ],
-        ),
+              )
+            : tabBarContainer,
       ),
       body: TabBarView(
         controller: _tabController,

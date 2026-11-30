@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../features/dashboard/screens/purchases_screen.dart';
+import '../../features/transactions/screens/transactions_hub_screen.dart';
+import '../../widgets/app_shell.dart';
 
 export '../../features/dashboard/screens/purchases_screen.dart';
 export 'models/goods_receipt.dart';
@@ -26,6 +27,9 @@ class SuppliersPurchaseOrdersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const PurchasesScreen();
+    return const AppShell(
+      selectedTab: 3,
+      body: TransactionsHubScreen(showTopBar: false),
+    );
   }
 }

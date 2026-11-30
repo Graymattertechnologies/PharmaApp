@@ -44,6 +44,7 @@ import 'screens/settings_screen.dart';
 import 'screens/shop_list_screen.dart';
 import 'screens/shop_screen.dart';
 import 'screens/welcome_screen.dart';
+import 'widgets/app_shell.dart';
 
 import 'core/localization/language_controller.dart';
 import 'features/shell/screens/main_shell_screen.dart';
@@ -189,7 +190,13 @@ class _PharmacyAppState extends State<PharmacyApp> {
             '/new-bill': (_) => const NewBillScreen(),
             '/sales-report': (_) => const SalesReportScreen(),
             '/outward-sales': (_) => const OutwardSalesReportScanningScreen(),
-            '/m7-shell': (_) => MainShellScreen(onLogout: () {}),
+            '/m7-shell': (ctx) => MainShellScreen(
+              onLogout: () {
+                ApiSession.clear();
+                Navigator.of(ctx)
+                    .pushNamedAndRemoveUntil('/login', (route) => false);
+              },
+            ),
             '/create-shop': (_) => const CreateShopScreen(),
             '/email-history': (_) => const EmailHistoryScreen(),
             '/admin-issues': (_) => const SupportConsoleScreen(),
@@ -205,8 +212,10 @@ class _PharmacyAppState extends State<PharmacyApp> {
             '/today-dashboard': (_) => const DashboardHome(),
             '/offline-sync': (_) => const OfflineSyncReliabilityScreen(),
             '/support': (_) => const OfflineSyncReliabilityScreen(initialRoute: '/support'),
-            '/transactions': (_) =>
-                MainShellScreen(initialIndex: 2, onLogout: () {}),
+            '/transactions': (_) => const AppShell(
+              selectedTab: 3,
+              body: TransactionsHubScreen(showTopBar: false),
+            ),
             '/group3': (_) => const HomeShell(),
             '/customers': (_) => const CustomersRefillsPrescriptionsScreen(),
             '/udhaar': (_) => const UdhaarCreditPaymentsScreen(),
@@ -216,6 +225,19 @@ class _PharmacyAppState extends State<PharmacyApp> {
             '/suppliers': (_) => const SuppliersPurchaseOrdersScreen(),
             '/purchase-invoices': (_) => const PurchaseInvoiceScanningScreen(),
             '/catalogue': (_) => const CatalogueModuleScreen(),
+          },
+          onGenerateRoute: (settings) {
+            final name = settings.name ?? '';
+            if (name.startsWith('/tickets/')) {
+              final hasToken = (ApiSession.accessToken ?? '').isNotEmpty;
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => hasToken
+                    ? const SupportConsoleScreen()
+                    : (widget.home ?? const WelcomeScreen()),
+              );
+            }
+            return null;
           },
         ),
       ),

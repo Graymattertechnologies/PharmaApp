@@ -222,17 +222,30 @@ class SupportConsoleScreen extends StatefulWidget {
 
 class _SupportConsoleScreenState extends State<SupportConsoleScreen> {
   late final GoRouter _router;
+  late final ApiClient _client;
   late final HttpAdminTicketsApi _api;
+  late final Future<void> _ready;
 
   @override
   void initState() {
     super.initState();
     _router = buildAdminRouter();
-    final client = ApiClient(
+    _client = ApiClient(
       baseUrl: _resolveApiBaseUrl(),
       session: const DevAuthSession(),
     );
-    _api = HttpAdminTicketsApi(client);
+    _api = HttpAdminTicketsApi(_client);
+    _ready = _ensureTranslations();
+  }
+
+  Future<void> _ensureTranslations() async {
+    if (Translations.current.english.messages.isNotEmpty) return;
+    final db = AppDatabase();
+    final repo = LanguageRepository(
+      dao: db.outboxDao,
+      api: HttpLanguagesApi(_client),
+    );
+    await bootstrapLanguage(repo);
   }
 
   @override
@@ -247,20 +260,30 @@ class _SupportConsoleScreenState extends State<SupportConsoleScreen> {
     final displayName =
         (fullName != null && fullName.isNotEmpty) ? fullName : 'Super Admin';
     final brightness = Theme.of(context).brightness;
-    return ProviderScope(
-      retry: (_, _) => null,
-      overrides: [
-        adminApiProvider.overrideWithValue(_api),
-        adminDisplayNameProvider.overrideWithValue(displayName),
-      ],
-      child: Theme(
-        data: buildTheme(brightness),
-        child: Router(
-          routerDelegate: _router.routerDelegate,
-          routeInformationParser: _router.routeInformationParser,
-          routeInformationProvider: _router.routeInformationProvider,
-        ),
-      ),
+    return FutureBuilder<void>(
+      future: _ready,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        return ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            adminApiProvider.overrideWithValue(_api),
+            adminDisplayNameProvider.overrideWithValue(displayName),
+          ],
+          child: Theme(
+            data: buildTheme(brightness),
+            child: Router(
+              routerDelegate: _router.routerDelegate,
+              routeInformationParser: _router.routeInformationParser,
+              routeInformationProvider: _router.routeInformationProvider,
+            ),
+          ),
+        );
+      },
     );
   }
 }

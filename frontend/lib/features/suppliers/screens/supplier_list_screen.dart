@@ -98,7 +98,9 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
                         minimumSize: const Size(0, 36),
                       ),
                       icon: const Icon(Icons.add, size: 16),
-                      label: Text(strings.addSupplier),
+                      label: Text(
+                        strings.addSupplier.replaceFirst(RegExp(r'^\+\s*'), ''),
+                      ),
                       onPressed: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(

@@ -10,6 +10,7 @@ import 'inward_bill_detail_sheet.dart';
 /// Model representing a confirmed purchase invoice record from PostgreSQL.
 class ConfirmedInvoiceSummary {
   final String id;
+  final String storeId;
   final String invoiceNumber;
   final String supplierName;
   final String invoiceDate;
@@ -19,6 +20,7 @@ class ConfirmedInvoiceSummary {
 
   ConfirmedInvoiceSummary({
     required this.id,
+    this.storeId = 'default_store',
     required this.invoiceNumber,
     required this.supplierName,
     required this.invoiceDate,
@@ -27,9 +29,14 @@ class ConfirmedInvoiceSummary {
     required this.status,
   });
 
-  factory ConfirmedInvoiceSummary.fromJson(Map<String, dynamic> json) {
+  factory ConfirmedInvoiceSummary.fromJson(
+    Map<String, dynamic> json, {
+    String fallbackStoreId = 'default_store',
+  }) {
+    final rawStore = json['store_id']?.toString().trim() ?? '';
     return ConfirmedInvoiceSummary(
       id: json['id']?.toString() ?? '',
+      storeId: rawStore.isNotEmpty ? rawStore : fallbackStoreId,
       invoiceNumber: json['invoice_number']?.toString() ?? 'INV',
       supplierName: json['supplier_name']?.toString() ?? 'Supplier',
       invoiceDate: (json['invoice_date']?.toString() ?? '').split('T').first,
@@ -70,15 +77,19 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
     super.dispose();
   }
 
-  String get _storeId {
-    final activeStore = ApiSession.user['ownerStoreId']?.toString() ??
-        ApiSession.user['storeId']?.toString() ??
-        '';
-    if (activeStore.isNotEmpty && activeStore != 's1') return activeStore;
-    if (AppConfig.storeId.isNotEmpty && AppConfig.storeId != 's1') {
-      return AppConfig.storeId;
-    }
-    return 'default_store';
+  List<String> get _candidateStores {
+    final activeStore = (ApiSession.user['ownerStoreId'] ??
+            ApiSession.user['storeId'] ??
+            '')
+        .toString()
+        .trim();
+    final cfgStore = AppConfig.storeId.trim();
+    return <String>{
+      if (activeStore.isNotEmpty && activeStore != 's1') activeStore,
+      if (cfgStore.isNotEmpty && cfgStore != 's1') cfgStore,
+      'default_store',
+      'main_store',
+    }.toList(growable: false);
   }
 
   String get _baseUrl {
@@ -96,47 +107,63 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
       _errorMessage = null;
     });
 
-    final store = _storeId;
-    final url = '$_baseUrl/api/v1/stores/$store/purchase-invoices/';
-    try {
-      final token = ApiSession.accessToken;
-      final headers = <String, String>{
-        'Accept': 'application/json',
-        if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-      };
+    final token = ApiSession.accessToken;
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
 
-      final response = await http.get(Uri.parse(url), headers: headers);
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-        final items = (decoded['items'] as List<dynamic>? ?? [])
-            .map((e) => ConfirmedInvoiceSummary.fromJson(e as Map<String, dynamic>))
-            .where((inv) =>
-                inv.status.toUpperCase() == 'CONFIRMED' ||
-                inv.status.toUpperCase() == 'UPLOADED' ||
-                inv.status.toUpperCase() == 'POSTED')
-            .toList();
+    final stores = _candidateStores;
+    final seenIds = <String>{};
+    final merged = <ConfirmedInvoiceSummary>[];
+    int successCount = 0;
+    String? lastErr;
 
-        if (mounted) {
-          setState(() {
-            _invoices = items;
-            _isLoading = false;
-          });
+    await Future.wait(
+      stores.map((store) async {
+        final url = '$_baseUrl/api/v1/stores/$store/purchase-invoices/';
+        try {
+          final response = await http
+              .get(Uri.parse(url), headers: headers)
+              .timeout(const Duration(seconds: 10));
+          if (response.statusCode == 200) {
+            successCount++;
+            final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+            final items = (decoded['items'] as List<dynamic>? ?? [])
+                .map(
+                  (e) => ConfirmedInvoiceSummary.fromJson(
+                    e as Map<String, dynamic>,
+                    fallbackStoreId: store,
+                  ),
+                )
+                .where(
+                  (inv) =>
+                      inv.status.toUpperCase() == 'CONFIRMED' ||
+                      inv.status.toUpperCase() == 'UPLOADED' ||
+                      inv.status.toUpperCase() == 'POSTED',
+                );
+            for (final inv in items) {
+              if (inv.id.isNotEmpty && seenIds.add(inv.id)) {
+                merged.add(inv);
+              }
+            }
+          } else {
+            lastErr = 'Server returned ${response.statusCode}';
+          }
+        } catch (e) {
+          lastErr = e.toString();
         }
-      } else {
-        if (mounted) {
-          setState(() {
-            _errorMessage = 'Server returned ${response.statusCode}';
-            _isLoading = false;
-          });
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _errorMessage = e.toString();
-          _isLoading = false;
-        });
-      }
+      }),
+    );
+
+    merged.sort((a, b) => b.invoiceDate.compareTo(a.invoiceDate));
+
+    if (mounted) {
+      setState(() {
+        _invoices = merged;
+        _errorMessage = (successCount == 0 && merged.isEmpty) ? lastErr : null;
+        _isLoading = false;
+      });
     }
   }
 
@@ -205,27 +232,30 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Inward Bills Register',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF1E293B),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Inward Bills Register',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF1E293B),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${_filteredInvoices.length} confirmed bills · ₹${_totalConfirmedAmount.toStringAsFixed(2)} total',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF64748B),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${_filteredInvoices.length} confirmed bills · ₹${_totalConfirmedAmount.toStringAsFixed(2)} total',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF64748B),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       IconButton(
                         onPressed: _fetchInwardBills,
                         icon: const Icon(Icons.refresh_rounded),

@@ -1,5 +1,7 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
+import '../../api_session.dart';
+import '../../app_config.dart';
 import '../api/api_client.dart';
 import '../models/supplier.dart';
 import '../models/medicine.dart';
@@ -22,6 +24,20 @@ class MockDataService extends ChangeNotifier {
   bool _isLoadingFromBackend = false;
   bool get isLoadingFromBackend => _isLoadingFromBackend;
 
+  List<String> get _candidateStores {
+    final ownerStore = (ApiSession.user['ownerStoreId'] ??
+            ApiSession.user['storeId'] ??
+            '')
+        .toString()
+        .trim();
+    final cfgStore = AppConfig.storeId.trim();
+    return <String>{
+      'main_store',
+      if (ownerStore.isNotEmpty && ownerStore != 's1') ownerStore,
+      if (cfgStore.isNotEmpty && cfgStore != 's1') cfgStore,
+    }.toList(growable: false);
+  }
+
   Future<void> syncFromBackend() async {
     if (_isLoadingFromBackend) return;
     _isLoadingFromBackend = true;
@@ -29,6 +45,7 @@ class MockDataService extends ChangeNotifier {
       await Future.wait([
         syncProductsFromBackend(),
         syncSuppliersFromBackend(),
+        syncPurchaseOrdersFromBackend(),
       ]);
     } catch (_) {
     } finally {
@@ -40,23 +57,39 @@ class MockDataService extends ChangeNotifier {
   Future<void> syncSuppliersFromBackend() async {
     try {
       final api = ApiClient();
-      final list = await api.getSuppliers(storeId: 'main_store');
-      if (list.isNotEmpty) {
-        final List<Supplier> loaded = [];
+      final lists = await Future.wait(
+        _candidateStores.map((sid) => api.getSuppliers(storeId: sid)),
+      );
+      final seenIds = <String>{};
+      final seenBusinessKeys = <String>{};
+      final List<Supplier> loaded = [];
+      for (final list in lists) {
         for (final s in list) {
           final id = s['id']?.toString() ?? '';
-          if (id.isEmpty) continue;
-          final code = s['code']?.toString() ?? s['supplier_code']?.toString() ?? 'SUP-000000';
+          if (id.isEmpty || !seenIds.add(id)) continue;
+          final code = s['code']?.toString() ??
+              s['supplier_code']?.toString() ??
+              'SUP-000000';
           final name = s['name']?.toString() ?? '';
-          final contact = s['contact_person']?.toString() ?? s['contactPerson']?.toString();
           final phone = s['phone']?.toString() ?? '';
+          final bizKey = '${name.trim().toLowerCase()}|${phone.trim()}';
+          if (name.trim().isNotEmpty && !seenBusinessKeys.add(bizKey)) {
+            continue;
+          }
+          final contact =
+              s['contact_person']?.toString() ?? s['contactPerson']?.toString();
           final email = s['email']?.toString();
           final address = s['address']?.toString();
           final city = s['city']?.toString();
-          final gst = s['gst_number']?.toString() ?? s['gstNumber']?.toString();
-          final paymentTerms = s['payment_terms']?.toString() ?? s['paymentTerms']?.toString() ?? 'Net 30';
+          final gst =
+              s['gst_number']?.toString() ?? s['gstNumber']?.toString();
+          final paymentTerms = s['payment_terms']?.toString() ??
+              s['paymentTerms']?.toString() ??
+              'Net 30';
           final notes = s['notes']?.toString();
-          final active = s['active'] is bool ? s['active'] as bool : (s['isActive'] as bool? ?? true);
+          final active = s['active'] is bool
+              ? s['active'] as bool
+              : (s['isActive'] as bool? ?? true);
           loaded.add(
             Supplier(
               id: id,
@@ -74,12 +107,122 @@ class MockDataService extends ChangeNotifier {
             ),
           );
         }
-        if (loaded.isNotEmpty) {
-          _suppliers.clear();
-          _suppliers.addAll(loaded);
-          notifyListeners();
+      }
+      if (loaded.isNotEmpty) {
+        _suppliers.clear();
+        _suppliers.addAll(loaded);
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  static POStatus _parseBackendPOStatus(String? raw) {
+    final norm = (raw ?? '').trim().toLowerCase();
+    switch (norm) {
+      case 'sent':
+        return POStatus.sent;
+      case 'partially received':
+      case 'partially_received':
+      case 'partiallyreceived':
+        return POStatus.partiallyReceived;
+      case 'received':
+        return POStatus.received;
+      case 'cancelled':
+      case 'canceled':
+        return POStatus.cancelled;
+      case 'draft':
+      default:
+        return POStatus.draft;
+    }
+  }
+
+  static PurchaseOrder _purchaseOrderFromBackendJson(Map<String, dynamic> raw) {
+    final id = raw['id']?.toString() ?? '';
+    final poNumber = raw['po_number']?.toString() ??
+        raw['purchaseOrderNumber']?.toString() ??
+        id;
+    final supplierId = raw['supplier_id']?.toString() ?? '';
+    final supplierName = raw['supplier_name']?.toString() ?? 'Supplier';
+    final status = _parseBackendPOStatus(raw['status']?.toString());
+    final rawItems = (raw['items'] as List?) ?? const [];
+    final items = <POLineItem>[];
+    for (var i = 0; i < rawItems.length; i++) {
+      final entry = rawItems[i];
+      if (entry is! Map) continue;
+      final m = Map<String, dynamic>.from(entry);
+      final ordered = (m['ordered_quantity'] as num?)?.toInt() ?? 0;
+      final received = (m['received_quantity'] as num?)?.toInt() ?? 0;
+      final ratePaise = (m['unit_rate_paise'] as num?)?.toDouble();
+      final unitRate = ratePaise != null
+          ? ratePaise / 100.0
+          : ((m['expected_unit_rate'] as num?)?.toDouble() ?? 0.0);
+      final totalPaise = (m['line_total_paise'] as num?)?.toDouble();
+      final lineTotal =
+          totalPaise != null ? totalPaise / 100.0 : (ordered * unitRate);
+      items.add(
+        POLineItem(
+          lineId: m['line_id']?.toString() ?? '$id-L${i + 1}',
+          productId: m['product_id']?.toString() ?? '',
+          productName: m['product_name']?.toString() ?? '',
+          unitOfPurchase: m['unit']?.toString() ?? 'strip',
+          orderedQuantity: ordered,
+          expectedUnitRate: unitRate,
+          lineTotal: lineTotal,
+          receivedQuantity: received,
+        ),
+      );
+    }
+    final estPaise = (raw['estimated_total_paise'] as num?)?.toDouble();
+    final totalAmount = estPaise != null
+        ? estPaise / 100.0
+        : items.fold<double>(0.0, (s, i) => s + i.lineTotal);
+    final createdStr =
+        (raw['created_date'] ?? raw['created_at'])?.toString() ?? '';
+    final sentStr = raw['sent_at']?.toString() ?? '';
+    return PurchaseOrder(
+      id: id,
+      purchaseOrderNumber: poNumber,
+      supplierId: supplierId,
+      supplierName: supplierName,
+      orderDate: DateTime.tryParse(createdStr) ?? DateTime.now(),
+      status: status,
+      items: items,
+      totalAmount: totalAmount,
+      notes: raw['notes']?.toString(),
+      sentAt: sentStr.isNotEmpty ? DateTime.tryParse(sentStr) : null,
+    );
+  }
+
+  Future<void> syncPurchaseOrdersFromBackend() async {
+    try {
+      final api = ApiClient();
+      final lists = await Future.wait(
+        _candidateStores.map((sid) => api.getPurchaseOrders(storeId: sid)),
+      );
+      final seenIds = <String>{};
+      final seenNumbers = <String>{};
+      final loaded = <PurchaseOrder>[];
+      for (final list in lists) {
+        for (final raw in list) {
+          final po = _purchaseOrderFromBackendJson(raw);
+          if (po.id.isEmpty) continue;
+          if (seenIds.add(po.id) &&
+              seenNumbers.add(po.purchaseOrderNumber.toLowerCase())) {
+            loaded.add(po);
+          }
         }
       }
+      // Keep any unsynced local-only orders created while offline
+      for (final existing in _purchaseOrders) {
+        if (!seenIds.contains(existing.id) &&
+            !seenNumbers.contains(existing.purchaseOrderNumber.toLowerCase())) {
+          loaded.add(existing);
+        }
+      }
+      _purchaseOrders
+        ..clear()
+        ..addAll(loaded);
+      notifyListeners();
     } catch (_) {}
   }
 
@@ -560,7 +703,17 @@ class MockDataService extends ChangeNotifier {
 
   // --- PURCHASE ORDER OPERATIONS ---
   void addPurchaseOrder(PurchaseOrder po) {
-    _purchaseOrders.insert(0, po);
+    final existingIdx = _purchaseOrders.indexWhere(
+      (p) =>
+          p.id == po.id ||
+          p.purchaseOrderNumber.toLowerCase() ==
+              po.purchaseOrderNumber.toLowerCase(),
+    );
+    if (existingIdx != -1) {
+      _purchaseOrders[existingIdx] = po;
+    } else {
+      _purchaseOrders.insert(0, po);
+    }
     notifyListeners();
   }
 
@@ -574,6 +727,11 @@ class MockDataService extends ChangeNotifier {
           sentAt: DateTime.now(),
         );
         notifyListeners();
+        for (final sid in _candidateStores) {
+          ApiClient()
+              .sendPurchaseOrderStrict(storeId: sid, poId: poId)
+              .catchError((_) => const <String, dynamic>{});
+        }
       }
     }
   }
@@ -588,6 +746,11 @@ class MockDataService extends ChangeNotifier {
         cancelReason: reason,
       );
       notifyListeners();
+      for (final sid in _candidateStores) {
+        ApiClient()
+            .cancelPurchaseOrderStrict(storeId: sid, poId: poId)
+            .catchError((_) => const <String, dynamic>{});
+      }
     }
   }
 

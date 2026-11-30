@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:pharmacy_app/api/api_client.dart';
+import 'package:pharmacy_app/api/models.dart';
 import 'package:pharmacy_app/api_session.dart';
 import 'package:pharmacy_app/app_config.dart';
 import 'package:pharmacy_app/core/theme/colors.dart';
@@ -44,16 +46,49 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
 
   Future<void> _loadUdhaarCollections() async {
     try {
+      final ownerStoreId = (ApiSession.user['ownerStoreId'] ??
+              ApiSession.user['storeId'] ??
+              '')
+          .toString()
+          .trim();
+      final candidateStores = <String>{
+        if (AppConfig.storeId.trim().isNotEmpty) AppConfig.storeId.trim(),
+        if (ownerStoreId.isNotEmpty) ownerStoreId,
+        's1',
+      }.toList(growable: false);
+
       final api = ApiClient(
         baseUrl: AppConfig.baseUrl,
         headers: {
+          ...ApiSession.headers,
           'X-User-Id': AppConfig.userId,
           'X-Store-Id': AppConfig.storeId,
           'X-Store-Role': AppConfig.storeRole,
           'X-Store-Name': AppConfig.storeName,
         },
       );
-      final paymentsFuture = api.listCollectionHistory(AppConfig.storeId).catchError((_) => const <Map<String, dynamic>>[]);
+
+      final paymentListsFuture = Future.wait(
+        candidateStores.map(
+          (sid) => api
+              .listCollectionHistory(sid)
+              .catchError((_) => const <Map<String, dynamic>>[]),
+        ),
+      );
+      final udhaarListsFuture = Future.wait(
+        candidateStores.map(
+          (sid) => api.listUdhaar(sid).catchError(
+                (_) => const UdhaarListResult(
+                  items: [],
+                  totalOutstanding: 0,
+                  customerCount: 0,
+                  overdueCount: 0,
+                  overdueAfterDays: 30,
+                ),
+              ),
+        ),
+      );
+
       final baseOrigin = AppConfig.baseUrl.replaceFirst(RegExp(r'/api(/v1)?$'), '');
       final isOwner = ApiSession.user['role'] == 'SHOP_OWNER';
       final reportUri = Uri.parse('$baseOrigin/api/reports/overview').replace(
@@ -67,31 +102,62 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
           .timeout(const Duration(seconds: 8))
           .catchError((_) => http.Response('', 500));
 
-      final results = await Future.wait([paymentsFuture, reportFuture]);
-      final payments = results[0] as List<Map<String, dynamic>>;
-      final reportRes = results[1] as http.Response;
+      final results = await Future.wait([
+        paymentListsFuture,
+        udhaarListsFuture,
+        reportFuture,
+      ]);
+      final paymentLists = results[0] as List<List<Map<String, dynamic>>>;
+      final udhaarLists = results[1] as List<UdhaarListResult>;
+      final reportRes = results[2] as http.Response;
 
-      double collected = 0;
-      double totalPaid = 0;
-      double outstanding = 0;
+      final seenPaymentKeys = <String>{};
+      final mergedPayments = <Map<String, dynamic>>[];
+      for (final list in paymentLists) {
+        for (final p in list) {
+          final key = (p['id'] ??
+                  '${p['customer_id']}_${p['date']}_${p['amount']}_${p['created_at']}')
+              .toString();
+          if (seenPaymentKeys.add(key)) {
+            mergedPayments.add(p);
+          }
+        }
+      }
+
+      final seenCustomers = <String>{};
+      double dbOutstanding = 0;
+      for (final res in udhaarLists) {
+        for (final item in res.items) {
+          if (seenCustomers.add(item.customerId)) {
+            dbOutstanding += item.outstandingBalance;
+          }
+        }
+      }
+
+      final paymentsSum = mergedPayments.fold<double>(
+        0,
+        (s, p) => s + ((p['amount'] as num?)?.toDouble() ?? 0),
+      );
+
+      double collected = paymentsSum;
+      double totalPaid = paymentsSum;
+      double outstanding = dbOutstanding;
       if (reportRes.statusCode == 200) {
         final data = jsonDecode(reportRes.body) as Map<String, dynamic>;
         final sales = data['sales'] as Map<String, dynamic>? ?? {};
         final customers = data['customers'] as Map<String, dynamic>? ?? {};
-        collected = (sales['udhaarCollected'] as num?)?.toDouble() ?? 0;
-        totalPaid = (sales['paid'] as num?)?.toDouble() ?? 0;
-        outstanding = (customers['outstanding'] as num?)?.toDouble() ?? 0;
-        if (collected == 0 && payments.isNotEmpty) {
-          collected = payments.fold<double>(0, (s, p) => s + ((p['amount'] as num?)?.toDouble() ?? 0));
-          totalPaid += collected;
-        }
-      } else {
-        collected = payments.fold<double>(0, (s, p) => s + ((p['amount'] as num?)?.toDouble() ?? 0));
-        totalPaid = collected;
+        final reportCollected = (sales['udhaarCollected'] as num?)?.toDouble() ?? 0;
+        final reportPaid = (sales['paid'] as num?)?.toDouble() ?? 0;
+        final reportOutstanding =
+            (customers['outstanding'] as num?)?.toDouble() ?? 0;
+        final billSalesOnly = math.max<double>(0, reportPaid - reportCollected);
+        collected = math.max(reportCollected, paymentsSum);
+        totalPaid = billSalesOnly + collected;
+        outstanding = math.max(reportOutstanding, dbOutstanding);
       }
       if (mounted) {
         setState(() {
-          _udhaarPayments = payments;
+          _udhaarPayments = mergedPayments;
           _udhaarCollected = collected;
           _totalPaid = totalPaid;
           _udhaarOutstanding = outstanding;
@@ -137,16 +203,31 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
         .where((r) => r.status == SalesReportStatus.posted)
         .fold<int>(0, (sum, r) => sum + r.totalLooseUnitsDeducted);
 
+    final filteredPayments = _udhaarPayments.where((p) {
+      if (_searchQuery.isEmpty) return true;
+      final q = _searchQuery.toLowerCase();
+      final cname = (p['customer_name'] ?? '').toString().toLowerCase();
+      final note = (p['note'] ?? '').toString().toLowerCase();
+      final mode = (p['payment_mode'] ?? '').toString().toLowerCase();
+      return cname.contains(q) || note.contains(q) || mode.contains(q);
+    }).toList();
+
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: RefreshIndicator(
+        onRefresh: () async {
+          await Future.wait([
+            _ocrAdapter.syncReportsFromBackend(),
+            _loadUdhaarCollections(),
+          ]);
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
           children: [
             // Compact Rule G4 Notice
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: AppColors.chai.withOpacity(0.12),
                 borderRadius: BorderRadius.circular(10),
@@ -155,14 +236,14 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
               child: Row(
                 children: [
                   const Icon(Icons.verified_user_outlined,
-                      color: AppColors.carob, size: 16),
+                      color: AppColors.carob, size: 15),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Rule G4: Scanning proposes, staff verifies. Stock deducts only upon explicit confirmation.',
                       style: AppTypography.caption.copyWith(
                         color: AppColors.carob,
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -170,7 +251,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
 
             // Top Metric Cards Row
             Row(
@@ -181,14 +262,14 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                   icon: Icons.check_circle_outline_rounded,
                   accentColor: AppColors.matchaDeep,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 _buildMetricCard(
                   title: '${history.length - postedCount}',
                   subtitle: 'Pending',
                   icon: Icons.schedule_rounded,
                   accentColor: AppColors.carob,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 _buildMetricCard(
                   title: '$totalUnitsDeducted',
                   subtitle: 'Units Sold',
@@ -197,7 +278,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Row(
               children: [
                 _buildMetricCard(
@@ -206,14 +287,14 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                   icon: Icons.account_balance_wallet_outlined,
                   accentColor: AppColors.matchaDeep,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 _buildMetricCard(
                   title: '₹${_totalPaid.toStringAsFixed(0)}',
                   subtitle: 'Total Paid',
                   icon: Icons.payments_outlined,
                   accentColor: AppColors.matchaDeep,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 _buildMetricCard(
                   title: '₹${_udhaarOutstanding.toStringAsFixed(0)}',
                   subtitle: 'Udhaar Due',
@@ -222,14 +303,14 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
 
             // Search Bar & Scan Button
             Row(
               children: [
                 Expanded(
                   child: Container(
-                    height: 42,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(10),
@@ -242,7 +323,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                         prefixIcon: Icon(Icons.search_rounded, size: 18, color: AppColors.inkSoft),
                         border: InputBorder.none,
                         isDense: true,
-                        contentPadding: EdgeInsets.symmetric(vertical: 11),
+                        contentPadding: EdgeInsets.symmetric(vertical: 10),
                       ),
                       onChanged: (val) {
                         setState(() => _searchQuery = val.trim());
@@ -256,8 +337,8 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                     backgroundColor: AppColors.matchaDeep,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    minimumSize: const Size(0, 42),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    minimumSize: const Size(0, 40),
                   ),
                   icon: const Icon(Icons.document_scanner_rounded, size: 16),
                   label: const Text(
@@ -274,7 +355,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
 
             // Filter Chips
             SingleChildScrollView(
@@ -317,94 +398,75 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
 
-            // History List
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () async {
-                  await Future.wait([
-                    _ocrAdapter.syncReportsFromBackend(),
-                    _loadUdhaarCollections(),
-                  ]);
-                },
-                child: filtered.isEmpty && _udhaarPayments.isEmpty
-                    ? ListView(
-                        children: [
-                          const SizedBox(height: 60),
-                          Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.receipt_long_outlined,
-                                  size: 48,
-                                  color: AppColors.inkSoft,
-                                ),
-                                const SizedBox(height: 12),
-                                const Text(
-                                  'No sales reports match your search or filters.',
-                                  style: AppTypography.bodyStrong,
-                                ),
-                                const SizedBox(height: 6),
-                                const Text(
-                                  'Pull down to refresh or register a new counter sale.',
-                                  style: AppTypography.caption,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      )
-                    : ListView(
-                        children: [
-                          if (_udhaarPayments.isNotEmpty) ...[
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: Text(
-                                'Udhaar Payments Received (${_udhaarPayments.length})',
-                                style: AppTypography.bodyStrong.copyWith(fontSize: 13),
-                              ),
-                            ),
-                            ..._udhaarPayments.where((p) {
-                              if (_searchQuery.isEmpty) return true;
-                              final q = _searchQuery.toLowerCase();
-                              final cname = (p['customer_name'] ?? '').toString().toLowerCase();
-                              final note = (p['note'] ?? '').toString().toLowerCase();
-                              final mode = (p['payment_mode'] ?? '').toString().toLowerCase();
-                              return cname.contains(q) || note.contains(q) || mode.contains(q);
-                            }).map((p) {
-                              final amount = (p['amount'] as num?)?.toDouble() ?? 0;
-                              final isFull = p['payment_kind'] == 'FULL_PAYMENT';
-                              final mode = (p['payment_mode'] ?? 'cash').toString().toUpperCase();
-                              final dateStr = (p['date'] ?? '').toString();
-                              final cname = (p['customer_name'] ?? p['customer_id'] ?? 'Customer').toString();
-                              return Card(
-                                margin: const EdgeInsets.only(bottom: 8),
-                                child: ListTile(
-                                  dense: true,
-                                  leading: Icon(
-                                    Icons.payments_outlined,
-                                    color: isFull ? AppColors.matchaDeep : AppColors.carob,
-                                  ),
-                                  title: Text(
-                                    '$cname · ₹${amount.toStringAsFixed(2)}',
-                                    style: AppTypography.bodyStrong.copyWith(fontSize: 13),
-                                  ),
-                                  subtitle: Text(
-                                    '$dateStr · $mode · ${isFull ? 'Full Payment' : 'Part Payment'}',
-                                    style: AppTypography.caption,
-                                  ),
-                                ),
-                              );
-                            }),
-                            const SizedBox(height: 8),
-                          ],
-                          for (final report in filtered) _buildReportHistoryCard(report),
-                        ],
+            // Udhaar Payments & Sales Reports History
+            if (filtered.isEmpty && filteredPayments.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 28),
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: const [
+                      Icon(
+                        Icons.receipt_long_outlined,
+                        size: 42,
+                        color: AppColors.inkSoft,
                       ),
-              ),
-            ),
+                      SizedBox(height: 10),
+                      Text(
+                        'No sales reports match your search or filters.',
+                        style: AppTypography.bodyStrong,
+                        textAlign: TextAlign.center,
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Pull down to refresh or register a new counter sale.',
+                        style: AppTypography.caption,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else ...[
+              if (filteredPayments.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    'Udhaar Payments Received (${filteredPayments.length})',
+                    style: AppTypography.bodyStrong.copyWith(fontSize: 13),
+                  ),
+                ),
+                ...filteredPayments.map((p) {
+                  final amount = (p['amount'] as num?)?.toDouble() ?? 0;
+                  final isFull = p['payment_kind'] == 'FULL_PAYMENT';
+                  final mode = (p['payment_mode'] ?? 'cash').toString().toUpperCase();
+                  final dateStr = (p['date'] ?? '').toString();
+                  final cname = (p['customer_name'] ?? p['customer_id'] ?? 'Customer').toString();
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(
+                        Icons.payments_outlined,
+                        color: isFull ? AppColors.matchaDeep : AppColors.carob,
+                      ),
+                      title: Text(
+                        '$cname · ₹${amount.toStringAsFixed(2)}',
+                        style: AppTypography.bodyStrong.copyWith(fontSize: 13),
+                      ),
+                      subtitle: Text(
+                        '$dateStr · $mode · ${isFull ? 'Full Payment' : 'Part Payment'}',
+                        style: AppTypography.caption,
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(height: 8),
+              ],
+              for (final report in filtered) _buildReportHistoryCard(report),
+            ],
           ],
         ),
       ),
@@ -419,7 +481,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
   }) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(12),
@@ -428,13 +490,13 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
         child: Row(
           children: [
             Container(
-              width: 28,
-              height: 28,
+              width: 26,
+              height: 26,
               decoration: BoxDecoration(
                 color: accentColor.withOpacity(0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(icon, color: accentColor, size: 15),
+              child: Icon(icon, color: accentColor, size: 14),
             ),
             const SizedBox(width: 6),
             Expanded(
@@ -478,6 +540,8 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
         label: Text(label),
         selected: isSelected,
         onSelected: (_) => onTap(),
+        visualDensity: VisualDensity.compact,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         selectedColor: AppColors.matcha.withOpacity(0.35),
         checkmarkColor: AppColors.matchaDeep,
         labelStyle: TextStyle(

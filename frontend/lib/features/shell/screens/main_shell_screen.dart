@@ -8,18 +8,22 @@ import '../../../core/ui/scan_selection_sheet.dart';
 import '../../dashboard/screens/dashboard_screen.dart';
 import '../../catalogue/screens/medicine_list_screen.dart';
 import '../../transactions/screens/transactions_hub_screen.dart';
-import '../../more/screens/more_menu_screen.dart';
+import '../../../screens/settings_screen.dart';
 
 /// Main navigation shell preserving tab states per Section 4.1.
 /// 5 navigation destinations with central prominent Scan action.
 class MainShellScreen extends StatefulWidget {
   final int initialIndex;
-  final VoidCallback onLogout;
+  final VoidCallback? onLogout;
+  final bool passwordUpdated;
+  final bool openScanOnInit;
 
   const MainShellScreen({
     super.key,
     this.initialIndex = 0,
-    required this.onLogout,
+    this.onLogout,
+    this.passwordUpdated = false,
+    this.openScanOnInit = false,
   });
 
   @override
@@ -32,7 +36,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
+    _currentIndex = widget.initialIndex.clamp(0, 3);
+    if (widget.openScanOnInit) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ScanSelectionSheet.show(context);
+        }
+      });
+    }
   }
 
   void _navigateToTab(int index) {
@@ -55,8 +66,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
     ];
 
     return AppScaffold(
-      appBar: _currentIndex == 2
-          ? null // TransactionsHubScreen manages its own top bar and tabs
+      appBar: (_currentIndex == 2 || _currentIndex == 3)
+          ? null // TransactionsHubScreen and SettingsScreen manage their own top bars
           : AppTopBar(
               title: titles[_currentIndex],
               subtitle: 'Sri Balaji Medical Store',
@@ -77,7 +88,10 @@ class _MainShellScreenState extends State<MainShellScreen> {
           ),
           const MedicineListScreen(),
           const TransactionsHubScreen(),
-          MoreMenuScreen(onLogout: widget.onLogout),
+          SettingsScreen(
+            embedded: true,
+            passwordUpdated: widget.passwordUpdated,
+          ),
         ],
       ),
     );

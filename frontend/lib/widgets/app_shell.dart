@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
+import '../core/ui/scan_selection_sheet.dart';
 import '../core/widgets/module_drawer.dart';
 import '../l10n/strings.dart';
 import '../utils/app_sounds.dart';
@@ -128,24 +129,26 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _selectFooter(int index) {
+    if (index == widget.selectedTab) return;
     switch (index) {
       case 0:
-        Navigator.of(context)
-            .pushNamedAndRemoveUntil('/dashboard', (route) => false);
+        Navigator.of(context).pushNamed('/dashboard');
       case 1:
         final String role = ApiSession.user['role'] as String? ?? '';
-        Navigator.of(context).pushNamedAndRemoveUntil(
+        Navigator.of(context).pushNamed(
           role == 'SUPER_ADMIN' ? '/shops' : '/shop',
-          (route) => false,
         );
       case 2:
-        Navigator.of(context).pushNamed('/scan');
+        final String role = ApiSession.user['role'] as String? ?? '';
+        if (role == 'SUPER_ADMIN') {
+          Navigator.of(context).pushNamed('/scan');
+        } else {
+          ScanSelectionSheet.show(context);
+        }
       case 3:
-        Navigator.of(context)
-            .pushNamedAndRemoveUntil('/transactions', (route) => false);
+        Navigator.of(context).pushNamed('/transactions');
       case 4:
-        Navigator.of(context)
-            .pushNamedAndRemoveUntil('/settings', (route) => false);
+        Navigator.of(context).pushNamed('/settings');
     }
   }
 
@@ -154,6 +157,9 @@ class _AppShellState extends State<AppShell> {
     final String role = ApiSession.user['role'] as String? ?? '';
     final bool isAdmin = role == 'SUPER_ADMIN';
     final bool isOwner = role == 'SHOP_OWNER';
+    final List<int> tabs =
+        isAdmin ? const [0, 1, 4] : const [0, 1, 2, 3, 4];
+    final int selectedIdx = tabs.indexOf(widget.selectedTab);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
@@ -185,36 +191,38 @@ class _AppShellState extends State<AppShell> {
               ),
             ),
           NavigationBar(
-            selectedIndex: widget.selectedTab.clamp(0, 4),
-            onDestinationSelected: _selectFooter,
+            selectedIndex: selectedIdx >= 0 ? selectedIdx : 0,
+            onDestinationSelected: (i) => _selectFooter(tabs[i]),
             destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.dashboard_outlined),
-            selectedIcon: const Icon(Icons.dashboard),
-            label: tr('navHome'),
-          ),
-          NavigationDestination(
-            icon: Icon(
-              isAdmin ? Icons.storefront_outlined : Icons.store_outlined,
-            ),
-            selectedIcon:
-                Icon(isAdmin ? Icons.storefront : Icons.store),
-            label: isAdmin ? tr('navShops') : tr('navMyShop'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.qr_code_scanner_outlined),
-            selectedIcon: const Icon(Icons.qr_code_scanner),
-            label: tr('navScan'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.swap_horiz_outlined),
-            selectedIcon: const Icon(Icons.swap_horiz_rounded),
-            label: tr('navTransactions'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: const Icon(Icons.settings),
-            label: tr('navSettings'),
+              NavigationDestination(
+                icon: const Icon(Icons.dashboard_outlined),
+                selectedIcon: const Icon(Icons.dashboard),
+                label: tr('navHome'),
+              ),
+              NavigationDestination(
+                icon: Icon(
+                  isAdmin ? Icons.storefront_outlined : Icons.store_outlined,
+                ),
+                selectedIcon:
+                    Icon(isAdmin ? Icons.storefront : Icons.store),
+                label: isAdmin ? tr('navShops') : tr('navMyShop'),
+              ),
+              if (!isAdmin)
+                NavigationDestination(
+                  icon: const Icon(Icons.qr_code_scanner_outlined),
+                  selectedIcon: const Icon(Icons.qr_code_scanner),
+                  label: tr('navScan'),
+                ),
+              if (!isAdmin)
+                NavigationDestination(
+                  icon: const Icon(Icons.swap_horiz_outlined),
+                  selectedIcon: const Icon(Icons.swap_horiz_rounded),
+                  label: tr('navTransactions'),
+                ),
+              NavigationDestination(
+                icon: const Icon(Icons.settings_outlined),
+                selectedIcon: const Icon(Icons.settings),
+                label: tr('navSettings'),
               ),
             ],
           ),
@@ -225,6 +233,8 @@ class _AppShellState extends State<AppShell> {
 
   Widget _buildHeader() {
     final String role = ApiSession.user['role'] as String? ?? '';
+    final bool canPop = Navigator.of(context).canPop();
+    final bool showBackBtn = canPop || widget.showBack;
     return Material(
       color: const Color(0xFF0B4F3A),
       child: SafeArea(
@@ -233,15 +243,23 @@ class _AppShellState extends State<AppShell> {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
           child: Row(
             children: [
-              if (widget.showBack)
+              if (showBackBtn)
                 IconButton(
+                  visualDensity: VisualDensity.compact,
                   tooltip: tr('back'),
                   icon: const Icon(Icons.arrow_back, color: Colors.white),
-                  onPressed: () => Navigator.of(context).maybePop(),
-                )
-              else
+                  onPressed: () {
+                    if (Navigator.of(context).canPop()) {
+                      Navigator.of(context).pop();
+                    } else if (widget.selectedTab != 0) {
+                      Navigator.of(context).pushReplacementNamed('/dashboard');
+                    }
+                  },
+                ),
+              if (!widget.showBack)
                 Builder(
                   builder: (ctx) => IconButton(
+                    visualDensity: VisualDensity.compact,
                     tooltip: 'All Modules',
                     icon: const Icon(Icons.apps_rounded, color: Colors.white),
                     onPressed: () => Scaffold.of(ctx).openDrawer(),
@@ -253,6 +271,8 @@ class _AppShellState extends State<AppShell> {
               Expanded(
                 child: Text(
                   tr('appTitle'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 18,
@@ -260,12 +280,13 @@ class _AppShellState extends State<AppShell> {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Purchase Invoice (M4)',
-                icon: const Icon(Icons.receipt_long_rounded, color: Colors.white),
-                onPressed: () =>
-                    Navigator.of(context).pushNamed('/purchase-invoices'),
-              ),
+              if (role != 'SUPER_ADMIN')
+                IconButton(
+                  tooltip: 'Purchase Invoice (M4)',
+                  icon: const Icon(Icons.receipt_long_rounded, color: Colors.white),
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed('/purchase-invoices'),
+                ),
               if (role == 'SHOP_OWNER')
                 IconButton(
                   tooltip: 'Sales report',
