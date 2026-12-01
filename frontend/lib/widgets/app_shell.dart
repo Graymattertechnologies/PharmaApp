@@ -25,6 +25,7 @@ class AppShell extends StatefulWidget {
     required this.body,
     required this.selectedTab,
     this.showBack = false,
+    this.hideBackButton = false,
     this.onSignOut,
     this.showNewBillCta = true,
   });
@@ -32,6 +33,7 @@ class AppShell extends StatefulWidget {
   final Widget body;
   final int selectedTab;
   final bool showBack;
+  final bool hideBackButton;
   final void Function()? onSignOut;
   final bool showNewBillCta;
 
@@ -232,9 +234,9 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _buildHeader() {
-    final String role = ApiSession.user['role'] as String? ?? '';
     final bool canPop = Navigator.of(context).canPop();
-    final bool showBackBtn = canPop || widget.showBack;
+    final bool showBackBtn =
+        !widget.hideBackButton && (canPop || widget.showBack);
     return Material(
       color: const Color(0xFF0B4F3A),
       child: SafeArea(
@@ -280,20 +282,6 @@ class _AppShellState extends State<AppShell> {
                   ),
                 ),
               ),
-              if (role != 'SUPER_ADMIN')
-                IconButton(
-                  tooltip: 'Purchase Invoice (M4)',
-                  icon: const Icon(Icons.receipt_long_rounded, color: Colors.white),
-                  onPressed: () =>
-                      Navigator.of(context).pushNamed('/purchase-invoices'),
-                ),
-              if (role == 'SHOP_OWNER')
-                IconButton(
-                  tooltip: 'Sales report',
-                  icon: const Icon(Icons.insights_rounded, color: Colors.white),
-                  onPressed: () =>
-                      Navigator.of(context).pushNamed('/sales-report'),
-                ),
               IconButton(
                 tooltip: tr('notifications'),
                 icon: Badge.count(

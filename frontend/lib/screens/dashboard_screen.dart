@@ -284,10 +284,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isOwnerHome = widget.userRole == 'SHOP_OWNER';
     return AppShell(
       selectedTab: 0,
+      hideBackButton: isOwnerHome,
       onSignOut: _signOut,
-      body: widget.userRole == 'SHOP_OWNER'
+      body: isOwnerHome
           ? _buildOwnerDashboard()
           : _isLoading
           ? const Center(child: CircularProgressIndicator())

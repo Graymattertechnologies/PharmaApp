@@ -9,7 +9,7 @@ import '../../../core/ui/search_field.dart';
 import '../../../core/ui/money_text.dart';
 import '../../../core/ui/expandable_card.dart';
 import 'payment_entry_sheet.dart';
-import 'udhaar_screen.dart';
+import '../../../screens/udhaar_screen.dart';
 
 /// Customers, Refills and Prescriptions Screen - Section 10.9 & Section 13
 class CustomerListScreen extends StatefulWidget {

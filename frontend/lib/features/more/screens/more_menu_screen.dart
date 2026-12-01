@@ -8,7 +8,7 @@ import '../../../core/ui/confirm_sheet.dart';
 import '../../inventory/screens/stock_ledger_screen.dart';
 import '../../inventory/screens/alerts_and_reconciliation_screen.dart';
 import '../../customers/screens/customer_list_screen.dart';
-import '../../customers/screens/udhaar_screen.dart';
+import '../../../screens/udhaar_screen.dart';
 import '../../reports/screens/reports_screen.dart';
 import '../../notifications/screens/notifications_screen.dart';
 import '../../auth/screens/shop_setup_screen.dart';

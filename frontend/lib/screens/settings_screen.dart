@@ -1177,26 +1177,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
-                    if (!_isAdmin)
-                      IconButton(
-                        tooltip: 'Purchase Invoice (M4)',
-                        icon: const Icon(
-                          Icons.receipt_long_rounded,
-                          color: Colors.white,
-                        ),
-                        onPressed: () =>
-                            Navigator.of(context).pushNamed('/purchase-invoices'),
-                      ),
-                    if (showOwnerControls)
-                      IconButton(
-                        tooltip: 'Sales report',
-                        icon: const Icon(
-                          Icons.insights_rounded,
-                          color: Colors.white,
-                        ),
-                        onPressed: () =>
-                            Navigator.of(context).pushNamed('/sales-report'),
-                      ),
                     IconButton(
                       tooltip: tr('notifications'),
                       icon: const Icon(

@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/services/po_pdf_service.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
+import '../../../core/utils/po_whatsapp_launcher.dart';
+import '../../../features/purchase_orders/widgets/po_pdf_preview_dialog.dart';
+import '../models/purchase_order.dart';
+import '../models/supplier.dart';
 import '../providers/supplier_po_provider.dart';
+import '../services/supplier_po_service.dart';
 import '../widgets/add_item_dialog.dart';
 import '../widgets/po_line_item_card.dart';
 import '../widgets/po_status_badge.dart';
@@ -39,13 +45,146 @@ class _PODetailScreenState extends State<PODetailScreen> {
     if (mounted) setState(() => _isLoading = false);
   }
 
+  Future<GeneratedPoPdf?> _ensureModulePoPdf(
+    PurchaseOrder po, {
+    bool forceRegenerate = false,
+  }) async {
+    try {
+      Supplier? supplier;
+      for (final s in _provider.suppliers) {
+        if (s.id == po.supplierId) {
+          supplier = s;
+          break;
+        }
+      }
+      if (supplier == null && po.supplierId.isNotEmpty) {
+        try {
+          supplier = await SupplierPOService().getSupplier(po.supplierId);
+        } catch (_) {}
+      }
+
+      final pharmacy = await PurchaseOrderPdfService().resolvePharmacyProfile();
+      final addrParts = [
+        if (supplier?.address != null && supplier!.address!.trim().isNotEmpty)
+          supplier.address!.trim(),
+        if (supplier?.city != null && supplier!.city!.trim().isNotEmpty)
+          supplier.city!.trim(),
+      ];
+
+      return await PurchaseOrderPdfService().generateAndStore(
+        PoPdfDocumentData(
+          poId: po.id,
+          poNumber: po.poNumber,
+          statusLabel: po.status.label,
+          orderDate: po.createdAt ?? DateTime.now(),
+          sentAt: po.sentAt,
+          pharmacy: pharmacy,
+          supplierName: po.supplierName,
+          supplierCode: supplier?.code,
+          supplierContactPerson: supplier?.contactPerson,
+          supplierPhone: supplier?.phone,
+          supplierEmail: supplier?.email,
+          supplierAddress: addrParts.isEmpty ? null : addrParts.join(', '),
+          supplierGstNumber: supplier?.gstNumber,
+          paymentTerms: supplier?.paymentTerms,
+          items: [
+            for (var i = 0; i < po.items.length; i++)
+              PoPdfLineItemData(
+                serialNumber: i + 1,
+                productName: po.items[i].productName,
+                productCode: po.items[i].productId,
+                orderedQuantity: po.items[i].orderedQuantity,
+                unit: po.items[i].unit,
+                unitRateRupees: po.items[i].unitRateRupees,
+                lineTotalRupees: po.items[i].lineTotalRupees,
+              ),
+          ],
+          subtotalRupees: po.estimatedTotalRupees,
+          grandTotalRupees: po.estimatedTotalRupees,
+          notes: po.notes,
+        ),
+        forceRegenerate: forceRegenerate,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not generate Purchase Order PDF: $error'),
+            backgroundColor: AppColors.crimson,
+          ),
+        );
+      }
+      return null;
+    }
+  }
+
+  Future<void> _shareViaWhatsApp(
+    PurchaseOrder po, {
+    required bool autoTriggeredOnSend,
+  }) async {
+    Supplier? supplier;
+    for (final s in _provider.suppliers) {
+      if (s.id == po.supplierId) {
+        supplier = s;
+        break;
+      }
+    }
+    if (supplier == null && po.supplierId.isNotEmpty) {
+      try {
+        supplier = await SupplierPOService().getSupplier(po.supplierId);
+      } catch (_) {}
+    }
+
+    final result = await SupplierPoWhatsApp.sendOrderViaWhatsApp(
+      supplierPhone: supplier?.phone,
+      poNumber: po.poNumber,
+      supplierName: po.supplierName,
+      contactPerson: supplier?.contactPerson,
+      orderDate: po.createdAt,
+      items: po.items
+          .map(
+            (i) => PoWhatsAppItem(
+              productName: i.productName,
+              orderedQuantity: i.orderedQuantity,
+              unit: i.unit,
+              unitRateRupees: i.unitRateRupees,
+            ),
+          )
+          .toList(growable: false),
+      totalAmountRupees: po.estimatedTotalRupees,
+      notes: po.notes,
+    );
+
+    if (!mounted) return;
+    final msg = switch (result.status) {
+      PoWhatsAppStatus.opened => autoTriggeredOnSend
+          ? 'Purchase order ${po.poNumber} sent & opened in WhatsApp!'
+          : 'Opening WhatsApp for ${po.supplierName}...',
+      PoWhatsAppStatus.invalidPhone => autoTriggeredOnSend
+          ? 'Purchase order ${po.poNumber} marked Sent. Add a valid mobile number for ${po.supplierName} to send via WhatsApp.'
+          : 'No valid mobile number on file for ${po.supplierName}.',
+      PoWhatsAppStatus.failed => autoTriggeredOnSend
+          ? 'Purchase order ${po.poNumber} marked Sent. Tap "Share / Resend PO" below to open WhatsApp.'
+          : 'Could not open WhatsApp on this device.',
+    };
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor:
+            result.status == PoWhatsAppStatus.opened || autoTriggeredOnSend
+                ? AppColors.matchaDeep
+                : AppColors.crimson,
+      ),
+    );
+  }
+
   void _handleSend() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Send Purchase Order?'),
         content: const Text(
-          'Transitioning to SENT notifies the supplier and enables recording physical goods receipts upon delivery.',
+          'Transitioning to SENT opens WhatsApp with the order details for the supplier and enables recording physical goods receipts upon delivery.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
@@ -61,12 +200,22 @@ class _PODetailScreenState extends State<PODetailScreen> {
     if (confirmed == true) {
       final success = await _provider.sendPurchaseOrder(widget.poId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(success ? 'Purchase order sent!' : (_provider.errorMessage ?? 'Failed to send')),
-            backgroundColor: success ? AppColors.matchaDeep : AppColors.crimson,
-          ),
-        );
+        if (success && _provider.selectedPO != null) {
+          await _ensureModulePoPdf(_provider.selectedPO!);
+          if (!mounted) return;
+          await _shareViaWhatsApp(
+            _provider.selectedPO!,
+            autoTriggeredOnSend: true,
+          );
+          if (mounted) setState(() {});
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(_provider.errorMessage ?? 'Failed to send'),
+              backgroundColor: AppColors.crimson,
+            ),
+          );
+        }
       }
     }
   }
@@ -395,7 +544,154 @@ class _PODetailScreenState extends State<PODetailScreen> {
             const SizedBox(height: 28),
 
             // Action Buttons Bar
+            if (!po.isDraft && po.status != POStatus.cancelled) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.outline),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.picture_as_pdf_rounded,
+                          color: AppColors.matchaDeep,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            PurchaseOrderPdfService()
+                                    .getCachedPdf(po.id)
+                                    ?.fileName ??
+                                PurchaseOrderPdfService.buildFileName(
+                                  po.poNumber,
+                                ),
+                            style: AppTypography.bodyStrong,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.visibility_outlined, size: 16),
+                          label: const Text('Preview PDF'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.matchaDeep,
+                            side: const BorderSide(color: AppColors.matchaDeep),
+                          ),
+                          onPressed: () async {
+                            final pdf = await _ensureModulePoPdf(po);
+                            if (pdf == null || !mounted) return;
+                            await PoPdfPreviewDialog.show(
+                              context,
+                              pdf: pdf,
+                              onDownload: (current) async {
+                                final saved = await PurchaseOrderPdfService()
+                                    .downloadPdf(current);
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Downloaded $saved'),
+                                    backgroundColor: AppColors.matchaDeep,
+                                  ),
+                                );
+                              },
+                              onRegenerate: () => _ensureModulePoPdf(
+                                po,
+                                forceRegenerate: true,
+                              ),
+                            );
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                        ElevatedButton.icon(
+                          icon: const Icon(Icons.download_rounded, size: 16),
+                          label: const Text('Download PDF'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.matchaDeep,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () async {
+                            final pdf = await _ensureModulePoPdf(po);
+                            if (pdf == null || !mounted) return;
+                            try {
+                              final saved = await PurchaseOrderPdfService()
+                                  .downloadPdf(pdf);
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Downloaded $saved'),
+                                  backgroundColor: AppColors.matchaDeep,
+                                ),
+                              );
+                            } catch (e) {
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Download failed: $e'),
+                                  backgroundColor: AppColors.crimson,
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                        TextButton.icon(
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: const Text('Regenerate PDF'),
+                          onPressed: () async {
+                            final pdf = await _ensureModulePoPdf(
+                              po,
+                              forceRegenerate: true,
+                            );
+                            if (pdf == null || !mounted) return;
+                            setState(() {});
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Regenerated ${pdf.fileName} from saved order.',
+                                ),
+                                backgroundColor: AppColors.matchaDeep,
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             if (po.canReceive) ...[
+              OutlinedButton.icon(
+                icon: const Icon(Icons.chat_outlined, color: AppColors.matchaDeep),
+                label: const Text(
+                  'Share / Resend PO',
+                  style: TextStyle(
+                    color: AppColors.matchaDeep,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  side: const BorderSide(color: AppColors.matchaDeep),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                onPressed: () =>
+                    _shareViaWhatsApp(po, autoTriggeredOnSend: false),
+              ),
+              const SizedBox(height: 10),
               ElevatedButton.icon(
                 icon: const Icon(Icons.receipt_long_rounded),
                 label: const Text('Record Goods Receipt (Inward Stock)', style: TextStyle(fontWeight: FontWeight.w700)),

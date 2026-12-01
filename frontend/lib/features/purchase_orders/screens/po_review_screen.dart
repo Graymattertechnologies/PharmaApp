@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../../../api_session.dart';
+import '../../../app_config.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/models/supplier.dart';
 import '../../../core/models/purchase_order.dart';
 import '../../../core/services/mock_data_service.dart';
+import '../../../core/services/po_pdf_service.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/ui/app_top_bar.dart';
 import '../../../core/ui/status_chip.dart';
 import '../../../core/ui/money_text.dart';
 import '../../../core/ui/confirm_sheet.dart';
+import '../../../core/utils/po_whatsapp_launcher.dart';
 import 'po_detail_screen.dart';
 
 /// Screen 5 — Purchase Order Review and Confirmation
@@ -22,6 +26,8 @@ class POReviewScreen extends StatefulWidget {
   final DateTime orderDate;
   final DateTime? expectedDeliveryDate;
   final String? notes;
+  final String? existingPoId;
+  final String? existingPoNumber;
 
   const POReviewScreen({
     super.key,
@@ -30,6 +36,8 @@ class POReviewScreen extends StatefulWidget {
     required this.orderDate,
     this.expectedDeliveryDate,
     this.notes,
+    this.existingPoId,
+    this.existingPoNumber,
   });
 
   @override
@@ -43,6 +51,20 @@ class _POReviewScreenState extends State<POReviewScreen> {
       widget.items.fold(0.0, (sum, item) => sum + item.lineTotal);
   int get _totalUnits =>
       widget.items.fold(0, (sum, item) => sum + item.orderedQuantity);
+
+  List<String> _candidateStoreIds() {
+    final ownerStore = (ApiSession.user['ownerStoreId'] ??
+            ApiSession.user['storeId'] ??
+            '')
+        .toString()
+        .trim();
+    final cfgStore = AppConfig.storeId.trim();
+    return <String>{
+      if (ownerStore.isNotEmpty && ownerStore != 's1') ownerStore,
+      'main_store',
+      if (cfgStore.isNotEmpty && cfgStore != 's1') cfgStore,
+    }.toList(growable: false);
+  }
 
   Map<String, dynamic> _buildBackendPayload() {
     return {
@@ -68,20 +90,27 @@ class _POReviewScreenState extends State<POReviewScreen> {
     setState(() => _isSubmitting = true);
 
     final service = MockDataService();
-    String poId = 'po-${DateTime.now().millisecondsSinceEpoch}';
-    String newPoNumber = 'PO-2026-${(service.purchaseOrders.length + 100001)}';
+    String poId =
+        widget.existingPoId ?? 'po-${DateTime.now().millisecondsSinceEpoch}';
+    String newPoNumber = widget.existingPoNumber ??
+        'PO-2026-${(service.purchaseOrders.length + 100001)}';
 
-    try {
-      final created = await ApiClient().createPurchaseOrderStrict(
-        storeId: 'main_store',
-        payload: _buildBackendPayload(),
-      );
-      if (created['id'] != null) poId = created['id'].toString();
-      if (created['po_number'] != null) {
-        newPoNumber = created['po_number'].toString();
+    if (widget.existingPoId == null) {
+      for (final sid in _candidateStoreIds()) {
+        try {
+          final created = await ApiClient().createPurchaseOrderStrict(
+            storeId: sid,
+            payload: _buildBackendPayload(),
+          );
+          if (created['id'] != null) poId = created['id'].toString();
+          if (created['po_number'] != null) {
+            newPoNumber = created['po_number'].toString();
+          }
+          break;
+        } catch (_) {
+          // Try next store scope or fallback to local state if unreachable
+        }
       }
-    } catch (_) {
-      // Fallback to local state if backend is unreachable
     }
 
     final po = PurchaseOrder(
@@ -108,9 +137,11 @@ class _POReviewScreenState extends State<POReviewScreen> {
       ),
     );
 
-    // Pop review screen and create screen
-    Navigator.of(context).pop(); // Back to CreatePOScreen
-    Navigator.of(context).pop(); // Back to PO list
+    // Pop review screen and create screen (if opened from CreatePOScreen)
+    Navigator.of(context).pop();
+    if (widget.existingPoId == null && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
   }
 
   void _confirmAndSendOrder() async {
@@ -122,7 +153,8 @@ class _POReviewScreenState extends State<POReviewScreen> {
       title: 'Confirm Purchase Order?',
       message:
           'Place this purchase order with ${widget.supplier.name} for $_totalUnits units? '
-          'Order status will transition to Sent. Note: Inventory stock will NOT increase until physical goods receipt.',
+          'Order status will transition to Sent and open WhatsApp with the order details. '
+          'Note: Inventory stock will NOT increase until physical goods receipt.',
       confirmLabel: 'Confirm & Place Order',
       cancelLabel: strings.cancel,
     );
@@ -131,26 +163,38 @@ class _POReviewScreenState extends State<POReviewScreen> {
       setState(() => _isSubmitting = true);
 
       final service = MockDataService();
-      String poId = 'po-${DateTime.now().millisecondsSinceEpoch}';
-      String newPoNumber =
+      String poId =
+          widget.existingPoId ?? 'po-${DateTime.now().millisecondsSinceEpoch}';
+      String newPoNumber = widget.existingPoNumber ??
           'PO-2026-${(service.purchaseOrders.length + 100001)}';
 
-      try {
-        final created = await ApiClient().createPurchaseOrderStrict(
-          storeId: 'main_store',
-          payload: _buildBackendPayload(),
-        );
-        if (created['id'] != null) {
-          poId = created['id'].toString();
+      if (widget.existingPoId != null) {
+        for (final sid in _candidateStoreIds()) {
           await ApiClient()
-              .sendPurchaseOrderStrict(storeId: 'main_store', poId: poId)
+              .sendPurchaseOrderStrict(storeId: sid, poId: poId)
               .catchError((_) => const <String, dynamic>{});
         }
-        if (created['po_number'] != null) {
-          newPoNumber = created['po_number'].toString();
+      } else {
+        for (final sid in _candidateStoreIds()) {
+          try {
+            final created = await ApiClient().createPurchaseOrderStrict(
+              storeId: sid,
+              payload: _buildBackendPayload(),
+            );
+            if (created['id'] != null) {
+              poId = created['id'].toString();
+              await ApiClient()
+                  .sendPurchaseOrderStrict(storeId: sid, poId: poId)
+                  .catchError((_) => const <String, dynamic>{});
+            }
+            if (created['po_number'] != null) {
+              newPoNumber = created['po_number'].toString();
+            }
+            break;
+          } catch (_) {
+            // Try next store scope or fallback to local state if unreachable
+          }
         }
-      } catch (_) {
-        // Fallback to local state if backend is unreachable
       }
 
       final po = PurchaseOrder(
@@ -169,11 +213,55 @@ class _POReviewScreenState extends State<POReviewScreen> {
 
       service.createPurchaseOrder(po);
 
+      bool pdfFailed = false;
+      try {
+        await PurchaseOrderPdfService().generateAndStoreFromCorePo(
+          po: po,
+          supplier: widget.supplier,
+        );
+      } catch (_) {
+        pdfFailed = true;
+      }
+
+      final waResult = await SupplierPoWhatsApp.sendOrderViaWhatsApp(
+        supplierPhone: widget.supplier.phone,
+        poNumber: newPoNumber,
+        supplierName: widget.supplier.name,
+        contactPerson: widget.supplier.contactPerson,
+        orderDate: widget.orderDate,
+        expectedDeliveryDate: widget.expectedDeliveryDate,
+        items: widget.items
+            .map(
+              (i) => PoWhatsAppItem(
+                productName: i.productName,
+                orderedQuantity: i.orderedQuantity,
+                unit: i.unitOfPurchase,
+                unitRateRupees: i.expectedUnitRate,
+              ),
+            )
+            .toList(growable: false),
+        totalAmountRupees: _subtotal,
+        notes: widget.notes,
+      );
+
       if (!mounted) return;
+      final baseSnack = switch (waResult.status) {
+        PoWhatsAppStatus.opened =>
+          'Order $newPoNumber marked Sent, PDF generated & opened in WhatsApp!',
+        PoWhatsAppStatus.invalidPhone =>
+          'Order $newPoNumber marked Sent & PDF generated. Add a valid mobile number for ${widget.supplier.name} to send via WhatsApp.',
+        PoWhatsAppStatus.failed =>
+          'Order $newPoNumber marked Sent & PDF generated. Tap "Share / Resend PO" below to open WhatsApp.',
+      };
+      final snackText = pdfFailed
+          ? 'Order $newPoNumber marked Sent, but PDF generation failed. Use "Regenerate PDF" on the order screen.'
+          : baseSnack;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Purchase Order $newPoNumber placed successfully!'),
-          backgroundColor: AppColors.matchaDeep,
+          content: Text(snackText),
+          backgroundColor:
+              pdfFailed ? AppColors.dangerFg : AppColors.matchaDeep,
           behavior: SnackBarBehavior.floating,
         ),
       );

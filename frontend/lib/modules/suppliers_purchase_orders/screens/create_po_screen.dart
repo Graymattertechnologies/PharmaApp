@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/services/po_pdf_service.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
+import '../../../core/utils/po_whatsapp_launcher.dart';
 import '../models/purchase_order.dart';
 import '../models/supplier.dart';
 import '../providers/supplier_po_provider.dart';
@@ -131,11 +133,88 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
 
       if (mounted) {
         if (result != null) {
+          if (sendImmediately) {
+            try {
+              final pharmacy =
+                  await PurchaseOrderPdfService().resolvePharmacyProfile();
+              await PurchaseOrderPdfService().generateAndStore(
+                PoPdfDocumentData(
+                  poId: result.id,
+                  poNumber: result.poNumber,
+                  statusLabel: 'Sent',
+                  orderDate: result.createdAt ?? DateTime.now(),
+                  sentAt: result.sentAt ?? DateTime.now(),
+                  pharmacy: pharmacy,
+                  supplierName: _selectedSupplier!.name,
+                  supplierCode: _selectedSupplier!.code,
+                  supplierContactPerson: _selectedSupplier!.contactPerson,
+                  supplierPhone: _selectedSupplier!.phone,
+                  supplierEmail: _selectedSupplier!.email,
+                  supplierAddress: [
+                    if (_selectedSupplier!.address != null &&
+                        _selectedSupplier!.address!.trim().isNotEmpty)
+                      _selectedSupplier!.address!.trim(),
+                    if (_selectedSupplier!.city != null &&
+                        _selectedSupplier!.city!.trim().isNotEmpty)
+                      _selectedSupplier!.city!.trim(),
+                  ].isEmpty
+                      ? null
+                      : [
+                          if (_selectedSupplier!.address != null &&
+                              _selectedSupplier!.address!.trim().isNotEmpty)
+                            _selectedSupplier!.address!.trim(),
+                          if (_selectedSupplier!.city != null &&
+                              _selectedSupplier!.city!.trim().isNotEmpty)
+                            _selectedSupplier!.city!.trim(),
+                        ].join(', '),
+                  supplierGstNumber: _selectedSupplier!.gstNumber,
+                  paymentTerms: _selectedSupplier!.paymentTerms,
+                  items: [
+                    for (var i = 0; i < result.items.length; i++)
+                      PoPdfLineItemData(
+                        serialNumber: i + 1,
+                        productName: result.items[i].productName,
+                        productCode: result.items[i].productId,
+                        orderedQuantity: result.items[i].orderedQuantity,
+                        unit: result.items[i].unit,
+                        unitRateRupees: result.items[i].unitRateRupees,
+                        lineTotalRupees: result.items[i].lineTotalRupees,
+                      ),
+                  ],
+                  subtotalRupees: result.estimatedTotalRupees,
+                  grandTotalRupees: result.estimatedTotalRupees,
+                  notes: result.notes,
+                ),
+              );
+            } catch (_) {
+              // PDF failure must never block PO creation/sending.
+            }
+            await SupplierPoWhatsApp.sendOrderViaWhatsApp(
+              supplierPhone: _selectedSupplier!.phone,
+              poNumber: result.poNumber,
+              supplierName: _selectedSupplier!.name,
+              contactPerson: _selectedSupplier!.contactPerson,
+              orderDate: result.createdAt,
+              items: _items
+                  .map(
+                    (i) => PoWhatsAppItem(
+                      productName: i.productName,
+                      orderedQuantity: i.orderedQuantity,
+                      unit: i.unit,
+                      unitRateRupees: i.unitRateRupees,
+                    ),
+                  )
+                  .toList(growable: false),
+              totalAmountRupees: result.estimatedTotalRupees,
+              notes: result.notes,
+            );
+          }
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
                 sendImmediately
-                    ? 'Purchase Order ${result.poNumber} Sent successfully!'
+                    ? 'Purchase Order ${result.poNumber} Sent & opened in WhatsApp!'
                     : 'Purchase Order ${result.poNumber} saved as Draft!',
               ),
               backgroundColor: AppColors.matchaDeep,
