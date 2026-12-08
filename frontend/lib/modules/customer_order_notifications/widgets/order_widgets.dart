@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pharmacy_app/app_scope.dart';
 
 import '../theme.dart';
 
@@ -101,6 +102,8 @@ class StatusPill extends StatelessWidget {
     'arrived' => BannerTone.info,
     'verified' => BannerTone.success,
     'delayed' => BannerTone.warning,
+    'collected' => BannerTone.neutral,
+    'cancelled' => BannerTone.error,
     _ => BannerTone.neutral,
   };
 

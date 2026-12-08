@@ -17,7 +17,8 @@ async def state(db: Any, store_id: str) -> dict[str, Any]:
     pool = await get_pg_connection(db)
     counts = {}
     for table, column in (
-        ("inventory_items", "store_id"),
+        # Stock lines now live in the single stock list (one row per batch).
+        ("batches", "store_id"),
         ("bills", "store_id"),
         ("customers", "store_id"),
         ("prescriptions", "shop_id"),
@@ -26,7 +27,7 @@ async def state(db: Any, store_id: str) -> dict[str, Any]:
         row = await pool.fetchrow(
             f"SELECT COUNT(*) AS total FROM {table} WHERE {column} = $1", store_id
         )
-        counts[table] = int(row["total"]) if row else 0
+        counts["inventory_items" if table == "batches" else table] = int(row["total"]) if row else 0
     return {
         "serverTime": datetime.now(timezone.utc),
         "storeId": store_id,

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+
+import '../stock_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
@@ -309,9 +311,10 @@ class ApiClient {
   }
 
   Future<List<Map<String, dynamic>>> getSuppliers({
-    String storeId = 'main_store',
+    String? storeId,
     bool activeOnly = false,
   }) async {
+    storeId ??= StockStore.id;
     try {
       final res = await get(
         'stores/$storeId/suppliers',
@@ -328,9 +331,10 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> createSupplierStrict({
-    String storeId = 'main_store',
+    String? storeId,
     required Map<String, dynamic> payload,
   }) async {
+    storeId ??= StockStore.id;
     final res = await post(
       'stores/$storeId/suppliers',
       headers: {'X-Store-Id': storeId},
@@ -340,10 +344,11 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> updateSupplierStrict({
-    String storeId = 'main_store',
+    String? storeId,
     required String supplierId,
     required Map<String, dynamic> payload,
   }) async {
+    storeId ??= StockStore.id;
     final res = await patch(
       'stores/$storeId/suppliers/$supplierId',
       headers: {'X-Store-Id': storeId},
@@ -353,9 +358,10 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>?> getSupplier({
-    String storeId = 'main_store',
+    String? storeId,
     required String supplierId,
   }) async {
+    storeId ??= StockStore.id;
     try {
       final res = await get(
         'stores/$storeId/suppliers/$supplierId',
@@ -369,9 +375,10 @@ class ApiClient {
   }
 
   Future<List<Map<String, dynamic>>> getPurchaseOrders({
-    String storeId = 'main_store',
+    String? storeId,
     String? status,
   }) async {
+    storeId ??= StockStore.id;
     try {
       final res = await get(
         'stores/$storeId/purchase-orders',
@@ -388,9 +395,10 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> createPurchaseOrderStrict({
-    String storeId = 'main_store',
+    String? storeId,
     required Map<String, dynamic> payload,
   }) async {
+    storeId ??= StockStore.id;
     final res = await post(
       'stores/$storeId/purchase-orders',
       headers: {'X-Store-Id': storeId},
@@ -400,9 +408,10 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> sendPurchaseOrderStrict({
-    String storeId = 'main_store',
+    String? storeId,
     required String poId,
   }) async {
+    storeId ??= StockStore.id;
     final res = await post(
       'stores/$storeId/purchase-orders/$poId/send',
       headers: {'X-Store-Id': storeId},
@@ -412,9 +421,10 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> cancelPurchaseOrderStrict({
-    String storeId = 'main_store',
+    String? storeId,
     required String poId,
   }) async {
+    storeId ??= StockStore.id;
     final res = await post(
       'stores/$storeId/purchase-orders/$poId/cancel',
       headers: {'X-Store-Id': storeId},

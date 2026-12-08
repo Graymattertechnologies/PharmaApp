@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/brand_colors.dart';
+
 class AppBackHeader extends StatelessWidget implements PreferredSizeWidget {
   const AppBackHeader({
     super.key,
@@ -7,7 +9,7 @@ class AppBackHeader extends StatelessWidget implements PreferredSizeWidget {
     this.actions,
     this.backgroundColor,
     this.foregroundColor,
-    this.toolbarHeight = kToolbarHeight,
+    this.toolbarHeight = BrandColors.headerHeight,
   });
 
   final Widget title;

@@ -20,9 +20,10 @@ def test_threshold_override_persistence_and_retrieval(live_client: TestClient):
     assert default_res.status_code == 200
     default_data = default_res.json()
     assert default_data["product_id"] == prod_id
-    assert default_data["reorder_point"] == 50.0
-    assert default_data["safety_stock_level"] == 20.0
-    assert default_data["reorder_quantity"] == 100.0
+    # Defaults follow the app-wide reorder level of the single stock list (10).
+    assert default_data["reorder_point"] == 10.0
+    assert default_data["safety_stock_level"] == 5.0
+    assert default_data["reorder_quantity"] == 20.0
 
     # 2. Update with store-specific thresholds
     update_res = live_client.post(
@@ -354,5 +355,6 @@ def test_low_stock_store_isolation(live_client: TestClient):
     # Store 2 should return default threshold (unconfigured)
     s2_res = live_client.get(f"/api/v1/stores/{store2}/inventory/thresholds/{prod_id}")
     assert s2_res.status_code == 200
-    assert s2_res.json()["reorder_point"] == 50.0  # default
-    assert s2_res.json()["reorder_quantity"] == 100.0  # default
+    # Defaults follow the app-wide reorder level of the single stock list (10).
+    assert s2_res.json()["reorder_point"] == 10.0  # default
+    assert s2_res.json()["reorder_quantity"] == 20.0  # default

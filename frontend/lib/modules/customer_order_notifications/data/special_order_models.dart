@@ -23,7 +23,10 @@ enum MessageKind {
 const orderStatuses = ['ordered', 'eta_shared', 'ready', 'collected', 'cancelled'];
 
 /// Medicine lifecycle on an order.
-const itemStatuses = ['ordered', 'arrived', 'verified', 'delayed'];
+const itemStatuses = ['ordered', 'arrived', 'verified', 'delayed', 'collected', 'cancelled'];
+
+/// Medicines that need nothing more: handed over, or no longer wanted.
+bool isDoneItemStatus(String status) => status == 'collected' || status == 'cancelled';
 
 bool isClosedStatus(String status) => status == 'collected' || status == 'cancelled';
 

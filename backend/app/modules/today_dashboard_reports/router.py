@@ -120,12 +120,18 @@ async def get_trend(
     pool=Depends(get_pool),
 ) -> TrendResponse:
     """Confirmed sales and purchases for the last 7 days; missing days are null."""
+    generated_at = now.astimezone(IST)
     if pool is None:
-        return TrendResponse(points=[], error="Database not configured")
+        return TrendResponse(
+            points=[], generated_at=generated_at, error="Database not configured"
+        )
     try:
-        return await reports.trend(pool, store_id, now.astimezone(IST).date())
+        response = await reports.trend(pool, store_id, generated_at.date())
+        return response.model_copy(update={"generated_at": generated_at})
     except PostgresError:
-        return TrendResponse(points=[], error="Could not read trend data")
+        return TrendResponse(
+            points=[], generated_at=generated_at, error="Could not read trend data"
+        )
 
 
 @router.get("/stores/{store_id}/dashboard/reports/stock-now", response_model=StockNow)
@@ -151,26 +157,34 @@ async def get_purchase_register(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     user: CurrentUser = Depends(require_store_access),
+    now: datetime = Depends(get_now),
     pool=Depends(get_pool),
 ) -> PurchaseRegisterResponse:
     """Confirmed supplier invoices only. available=False until Members 3/4's tables are merged."""
+    generated_at = now.astimezone(IST)
     if pool is None:
-        return PurchaseRegisterResponse(available=False, note="Database not configured.")
+        return PurchaseRegisterResponse(
+            available=False,
+            note="Database not configured.",
+            generated_at=generated_at,
+        )
     try:
-        return await reports.purchase_register(
+        response = await reports.purchase_register(
             pool, store_id, q.strip() or None, limit=limit, offset=offset
         )
+        return response.model_copy(update={"generated_at": generated_at})
     except PostgresError:
         return PurchaseRegisterResponse(
             available=False,
             note="Purchase tables exist but could not be read with the expected columns.",
+            generated_at=generated_at,
         )
 
 
 @router.post("/stores/{store_id}/dashboard/reports/confirm-summary", response_model=DailySummary)
 async def confirm_daily_summary(
     body: DailySummaryConfirmation,
-    store_id: str = Path(..., min_length=1, max_length=32),
+    store_id: str = Path(..., min_length=1, max_length=64),
     user: CurrentUser = Depends(require_store_access),
     now: datetime = Depends(get_now),
     pool=Depends(get_pool),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'brand_colors.dart';
 import 'colors.dart';
 import 'text_styles.dart';
 
@@ -23,19 +24,7 @@ abstract class AppTheme {
         onError: Colors.white,
         outline: AppColors.outline,
       ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.ink,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        titleTextStyle: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: AppColors.ink,
-        ),
-        iconTheme: IconThemeData(color: AppColors.ink, size: 22),
-      ),
+      appBarTheme: BrandColors.appBar,
       cardTheme: CardThemeData(
         color: AppColors.surface,
         elevation: 0,

@@ -314,7 +314,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBackHeader(toolbarHeight: 48, title: Text(widget.customerId == null ? strings.addCustomer : strings.editCustomer, style: const TextStyle(fontSize: 14))),
+        appBar: AppBackHeader(title: Text(widget.customerId == null ? strings.addCustomer : strings.editCustomer, style: const TextStyle(fontSize: 14))),
         body: _loadingCustomer ? const Center(child: CircularProgressIndicator()) : ListView(padding: const EdgeInsets.all(12), children: [
           _label('${strings.name} *'),
           TextField(

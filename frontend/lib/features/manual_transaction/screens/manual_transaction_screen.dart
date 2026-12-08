@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/theme/brand_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/api/api_client.dart';
@@ -8,6 +10,7 @@ import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../sales/models/sales_report.dart';
 import '../../sales/services/mock_sales_ocr_adapter.dart';
+import '../../../core/stock_store.dart';
 
 /// Manual stock-out workflow: catalogue selection -> quantities -> review.
 /// Selection is keyed by the catalogue product ID, never by the display name.
@@ -146,7 +149,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
         Map<String, dynamic> balance;
         try {
           balance = await api.getStockBalanceStrict(
-            storeId: 'main_store',
+            storeId: StockStore.id,
             productId: medicine.productId,
           );
         } on ApiException catch (error) {
@@ -163,7 +166,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
             final openingKey =
                 'MIGRATION-$serverProductId-${DateTime.now().microsecondsSinceEpoch}';
             await api.postGoodsReceiptStrict(
-              storeId: 'main_store',
+              storeId: StockStore.id,
               idempotencyKey: openingKey,
               payload: {
                 'source_type': 'GOODS_RECEIPT',
@@ -188,7 +191,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
           final quantity = _quantities.remove(medicine.productId) ?? 1;
           _quantities[serverProductId] = quantity;
           balance = await api.getStockBalanceStrict(
-            storeId: 'main_store',
+            storeId: StockStore.id,
             productId: serverProductId,
           );
         }
@@ -253,7 +256,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
     });
     try {
       final result = await ApiClient().postSalesDeductionStrict(
-        storeId: 'main_store',
+        storeId: StockStore.id,
         idempotencyKey: _idempotencyKey,
         payload: {
           'source_type': 'MANUAL_TRANSACTION',
@@ -362,8 +365,8 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
               ? 'Review Transaction'
               : 'Transaction Posted',
         ),
-        backgroundColor: AppColors.canvas,
-        foregroundColor: AppColors.ink,
+        backgroundColor: BrandColors.header,
+        foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
           icon: Icon(_step == 0 || _step == 3 ? Icons.close : Icons.arrow_back),

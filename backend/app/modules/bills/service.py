@@ -7,6 +7,7 @@ from app.core.errors import ApiError
 from app.db.postgres import get_pg_connection
 from app.modules.audit import service as audit
 from app.modules.notifications import service as notifications
+from app.modules.stock import core as stock
 
 
 async def _resolve_customer(
@@ -78,7 +79,20 @@ async def create_bill(
     store_id: str,
     actor_id: str,
     payload: dict[str, Any],
+    *,
+    idempotency_key: str | None = None,
 ) -> dict[str, Any]:
+    # A bill saved offline is sent again until the app sees a reply. The same
+    # key always maps to the same bill id, so a resend returns the existing
+    # bill instead of creating (and deducting stock for) a second one.
+    if idempotency_key:
+        replay_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"bill:{store_id}:{idempotency_key}"))
+        pool = await get_pg_connection(db)
+        existing = await pool.fetchrow(
+            "SELECT * FROM bills WHERE id = $1 AND store_id = $2", replay_id, store_id
+        )
+        if existing:
+            return dict(existing)
     customer = await _resolve_customer(db, store_id, actor_id, payload)
     now = datetime.now(timezone.utc)
     pool = await get_pg_connection(db)
@@ -91,12 +105,13 @@ async def create_bill(
         inventory_id = raw.get("inventoryItemId")
         item_row: Any = None
         if inventory_id:
-            item_row = await pool.fetchrow(
-                "SELECT * FROM inventory_items WHERE id = $1 AND store_id = $2 AND archived = FALSE",
-                inventory_id,
-                store_id,
-            )
-            if not item_row:
+            # Lines point at a batch in the shop's single stock list.
+            async with pool.acquire() as conn:
+                try:
+                    item_row = await stock.get_item(conn, store_id, inventory_id)
+                except ApiError:
+                    item_row = None
+            if not item_row or item_row["archived"]:
                 raise ApiError(400, "INVENTORY_ITEM_NOT_FOUND", "Medicine not found in inventory")
             if int(item_row["quantity"] or 0) < int(raw["quantity"]):
                 raise ApiError(
@@ -148,27 +163,31 @@ async def create_bill(
     else:
         status = "CREDIT"
 
-    bill_id = str(uuid.uuid4())
+    bill_id = (
+        str(uuid.uuid5(uuid.NAMESPACE_URL, f"bill:{store_id}:{idempotency_key}"))
+        if idempotency_key
+        else str(uuid.uuid4())
+    )
     invoice_number = f"INV-{now:%Y%m%d}-{bill_id[:6].upper()}"
     customer_name = (customer or {}).get("name") or (payload.get("customerName") or "Walk-in customer")
     first_batch = items[0].get("batchNumber", "") if items else ""
 
     async with pool.acquire() as conn:
         async with conn.transaction():
+            # Stock leaves the shop's single stock list in the same transaction
+            # as the bill, so a failed sale never changes stock.
             for item_id, quantity in stock_deductions:
-                result = await conn.execute(
-                    """UPDATE inventory_items
-                       SET quantity = quantity - $1, updated_at = $2
-                       WHERE id = $3 AND store_id = $4 AND quantity >= $1""",
-                    quantity,
-                    now,
-                    item_id,
+                await stock.issue_from_batch(
+                    conn,
                     store_id,
+                    item_id,
+                    quantity,
+                    movement_type=stock.SALES_OUT,
+                    source={"type": "BILL", "billId": bill_id, "invoiceNumber": invoice_number},
+                    idempotency_key=f"BILL-{bill_id}-{item_id}",
+                    actor=actor_id,
+                    notes=f"Sold on {invoice_number}",
                 )
-                if not result.endswith(" 1"):
-                    raise ApiError(
-                        400, "INSUFFICIENT_STOCK", "Stock changed while billing. Try again."
-                    )
 
             await conn.execute(
                 """INSERT INTO bills
@@ -251,7 +270,11 @@ async def create_bill(
         )
 
     for item_id, _quantity in stock_deductions:
-        item_doc = await pool.fetchrow("SELECT * FROM inventory_items WHERE id = $1", item_id)
+        async with pool.acquire() as conn:
+            try:
+                item_doc = await stock.get_item(conn, store_id, item_id)
+            except ApiError:
+                item_doc = None
         if item_doc and int(item_doc["quantity"] or 0) <= int(item_doc["reorder_level"] or 0):
             await notifications.notify(
                 db,

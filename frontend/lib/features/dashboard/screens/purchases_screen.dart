@@ -193,7 +193,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(color: ink),
+                              borderSide: const BorderSide(color: accent),
                             ),
                           ),
                         ),
@@ -327,8 +327,8 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                               }
                             },
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: ink,
-                              side: const BorderSide(color: ink),
+                              foregroundColor: accent,
+                              side: const BorderSide(color: accent),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8),
                               ),

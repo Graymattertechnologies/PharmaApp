@@ -396,6 +396,8 @@ class ProductInventorySummary(BaseModel):
     earliest_expiry_date: Optional[date] = None
     has_expired_batches: bool = False
     is_low_stock: bool = False
+    # False for a medicine with no batches yet ("Not stocked yet").
+    stocked: bool = True
 
 
 class InventoryListResponse(BaseModel):
@@ -873,12 +875,31 @@ from sqlalchemy.types import JSON
 from app.core.database import Base
 
 
+class StockProductTable(Base):
+    """Per-shop medicine details for the single stock list (name, barcode, price).
+
+    The ledger tables below store only ids and quantities; this table gives each
+    of the shop's stock lines its real medicine name and selling price.
+    """
+    __tablename__ = "stock_products"
+
+    store_id = Column(String(64), primary_key=True)
+    product_id = Column(String(32), primary_key=True)
+    name = Column(String(160), nullable=False)
+    barcode = Column(String(80), nullable=True)
+    base_unit = Column(String(32), nullable=False, default="TABLET")
+    selling_price = Column(Numeric(10, 2), nullable=False, default=0)
+    archived = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
 class BatchTable(Base):
     """Relational table model for product batch inventory."""
     __tablename__ = "batches"
 
     id = Column(String(64), primary_key=True)
-    store_id = Column(String(32), nullable=False, index=True)
+    store_id = Column(String(64), nullable=False, index=True)
     product_id = Column(String(32), nullable=False, index=True)
     batch_number = Column(String(64), nullable=False)
     expiry_date = Column(Date, nullable=False, index=True)
@@ -902,7 +923,7 @@ class StockTransactionTable(Base):
     __tablename__ = "stock_transactions"
 
     id = Column(String(64), primary_key=True)
-    store_id = Column(String(32), nullable=False, index=True)
+    store_id = Column(String(64), nullable=False, index=True)
     product_id = Column(String(32), nullable=False, index=True)
     batch_id = Column(String(64), nullable=True, index=True)
     batch_number = Column(String(64), nullable=True)
@@ -916,7 +937,7 @@ class StockTransactionTable(Base):
     idempotency_key = Column(String(128), nullable=False)
     is_inferred = Column(Boolean, nullable=False, default=False)
     notes = Column(Text, nullable=True)
-    created_by = Column(String(32), nullable=True)
+    created_by = Column(String(64), nullable=True)
     created_at = Column(DateTime(timezone=True), default=datetime.utcnow, nullable=False, index=True)
 
     __table_args__ = (
@@ -930,7 +951,7 @@ class StockBalanceTable(Base):
     __tablename__ = "stock_balances"
 
     id = Column(String(64), primary_key=True)
-    store_id = Column(String(32), nullable=False, index=True)
+    store_id = Column(String(64), nullable=False, index=True)
     product_id = Column(String(32), nullable=False, index=True)
     batch_number = Column(String(64), nullable=False)
     current_quantity = Column(Numeric(12, 3), nullable=False, default=0.0)
@@ -948,7 +969,7 @@ class InventoryThresholdTable(Base):
     __tablename__ = "inventory_thresholds"
 
     id = Column(String(64), primary_key=True)
-    store_id = Column(String(32), nullable=False, index=True)
+    store_id = Column(String(64), nullable=False, index=True)
     product_id = Column(String(32), nullable=False, index=True)
     reorder_point = Column(Numeric(10, 2), nullable=False, default=50.0)
     safety_stock_level = Column(Numeric(10, 2), nullable=False, default=20.0)
@@ -970,7 +991,7 @@ class AuditSessionTable(Base):
     __tablename__ = "audit_sessions"
 
     id = Column(String(64), primary_key=True)
-    store_id = Column(String(32), nullable=False, index=True)
+    store_id = Column(String(64), nullable=False, index=True)
     title = Column(String(128), nullable=False)
     audit_type = Column(String(32), nullable=False, default="CYCLE_COUNT")
     status = Column(String(32), nullable=False, default="PLANNED", index=True)
@@ -1000,7 +1021,7 @@ class AuditCountItemTable(Base):
 
     id = Column(String(64), primary_key=True)
     audit_id = Column(String(64), nullable=False, index=True)
-    store_id = Column(String(32), nullable=False, index=True)
+    store_id = Column(String(64), nullable=False, index=True)
     product_id = Column(String(32), nullable=False, index=True)
     product_name = Column(String(256), nullable=True)
     batch_id = Column(String(64), nullable=True, index=True)

@@ -10,6 +10,8 @@ Each medicine gets one full sentence that depends on its status:
   delayed  -> an apology, the reason, and the new expected date (if known)
   arrived  -> it has arrived and the pharmacist is checking it
   verified -> it has arrived and is ready to collect
+  collected -> already given to the customer; left out of ETA and ready messages
+  cancelled -> the customer no longer wants it; left out of every message
 
 NOTE: the Telugu wording should be reviewed by a native speaker before release.
 """
@@ -184,7 +186,7 @@ def render_order_placed(
         strings["greeting"].format(salutation=_salutation(language, customer_name, honorific)),
         "",
         strings["placed_intro"],
-        *(_item_line(item) for item in items),
+        *(_item_line(item) for item in items if item.get("status") != "cancelled"),
         "",
         strings["placed_outro"],
     ]
@@ -205,7 +207,11 @@ def render_eta_update(
         strings["greeting"].format(salutation=_salutation(language, customer_name, honorific)),
         "",
         strings["eta_intro"],
-        *(_medicine_sentence(strings, item) for item in items),
+        *(
+            _medicine_sentence(strings, item)
+            for item in items
+            if item.get("status") not in ("collected", "cancelled")
+        ),
         "",
         strings["eta_outro"],
     ]

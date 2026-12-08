@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
+import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import '../models/batch_model.dart';
 import '../models/enums.dart';
@@ -107,11 +107,24 @@ class InventoryService extends ChangeNotifier {
     },
   ];
 
+  /// Placeholder ids used before the app sent the real shop id. With one of
+  /// these (or none) the service keeps its built-in sample data, which the
+  /// module's own tests rely on.
+  static const _sampleStoreIds = {'default_store', 'main_store', 'STR-001', 'STR-002'};
+
   InventoryService({String? initialStoreId}) {
     if (initialStoreId != null && initialStoreId.isNotEmpty) {
       _currentStoreId = initialStoreId;
     }
-    _seedInitialData();
+    if (_sampleStoreIds.contains(_currentStoreId)) {
+      _seedInitialData();
+    } else {
+      // A real shop: show only its real stock, loaded from the server.
+      catalogueProducts.clear();
+      availableStores
+        ..clear()
+        ..[_currentStoreId] = 'My shop';
+    }
   }
 
   // Getters
@@ -151,6 +164,17 @@ class InventoryService extends ChangeNotifier {
 
   void setExpiryTierFilter(ExpiryTierEnum? tier) {
     _selectedExpiryTierFilter = tier;
+    _showSoldOutBatches = false;
+    notifyListeners();
+  }
+
+  // The Batches tab lists batches with stock; sold-out ones are kept apart.
+  bool _showSoldOutBatches = false;
+  bool get showSoldOutBatches => _showSoldOutBatches;
+
+  void setShowSoldOutBatches(bool show) {
+    _showSoldOutBatches = show;
+    if (show) _selectedExpiryTierFilter = null;
     notifyListeners();
   }
 
@@ -174,15 +198,37 @@ class InventoryService extends ChangeNotifier {
 
   // --- Live Backend HTTP Sync (Phase 3) ---
 
+  // Uses package:http so the calls work in the web build too. dart:io's
+  // HttpClient is not available in browsers, which silently forced this
+  // screen into "offline cache mode" on the web.
+  /// Reads every page of a list endpoint (the API returns at most 100 per
+  /// call), so long ledgers and big stock lists aren't cut off at 100.
+  /// Returns null when the first page could not be read.
+  Future<Map<String, dynamic>?> _httpGetAll(String path) async {
+    final sep = path.contains('?') ? '&' : '?';
+    final items = <dynamic>[];
+    int total = 0;
+    for (var skip = 0; ; skip += 100) {
+      final res = await _httpGet('$path${sep}limit=100&skip=$skip');
+      if (res is! Map<String, dynamic> || res['items'] is! List) {
+        if (skip == 0) return null;
+        break;
+      }
+      final page = res['items'] as List;
+      items.addAll(page);
+      total = (res['total'] as num?)?.toInt() ?? items.length;
+      if (page.isEmpty || items.length >= total) break;
+    }
+    return {'items': items, 'total': total};
+  }
+
   Future<dynamic> _httpGet(String path) async {
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
-      final uri = Uri.parse('$_baseUrl$path');
-      final request = await client.getUrl(uri);
-      final response = await request.close().timeout(const Duration(seconds: 4));
+      final response = await http
+          .get(Uri.parse('$_baseUrl$path'))
+          .timeout(const Duration(seconds: 6));
       if (response.statusCode == 200) {
-        final body = await response.transform(utf8.decoder).join();
-        return jsonDecode(body);
+        return jsonDecode(response.body);
       }
     } catch (e) {
       // Graceful offline fallback
@@ -192,13 +238,14 @@ class InventoryService extends ChangeNotifier {
 
   Future<dynamic> _httpPost(String path, Map<String, dynamic> body) async {
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
-      final uri = Uri.parse('$_baseUrl$path');
-      final request = await client.postUrl(uri);
-      request.headers.set('Content-Type', 'application/json');
-      request.write(jsonEncode(body));
-      final response = await request.close().timeout(const Duration(seconds: 4));
-      final responseBody = await response.transform(utf8.decoder).join();
+      final response = await http
+          .post(
+            Uri.parse('$_baseUrl$path'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 6));
+      final responseBody = response.body;
       if (response.statusCode == 201 || response.statusCode == 200) {
         return jsonDecode(responseBody);
       } else {
@@ -237,7 +284,7 @@ class InventoryService extends ChangeNotifier {
 
   /// Fetches inventory balance projections and batches from backend GET /stores/{store_id}/inventory
   Future<void> fetchInventoryFromBackend() async {
-    final res = await _httpGet('/stores/$_currentStoreId/inventory?limit=100');
+    final res = await _httpGetAll('/stores/$_currentStoreId/inventory');
     if (res is Map<String, dynamic> && res['items'] is List) {
       final rawItems = (res['items'] as List).whereType<Map<String, dynamic>>().toList();
       final fetchedBatches = <BatchItem>[];
@@ -247,17 +294,26 @@ class InventoryService extends ChangeNotifier {
         final pName = item['product_name']?.toString() ?? pid;
         final unit = item['base_unit']?.toString() ?? 'TABLET';
 
-        if (!catalogueProducts.any((c) => c['id'] == pid)) {
-          catalogueProducts.add({
-            'id': pid,
-            'name': pName,
-            'unit': unit,
-            'threshold': 20.0,
-            'category': 'Pharmacy',
-          });
+        final encodedPid = Uri.encodeComponent(pid);
+        // The medicine's real reorder level from the shop's stock list.
+        final threshold = await _httpGet('/stores/$_currentStoreId/inventory/thresholds/$encodedPid');
+        final reorder = threshold is Map<String, dynamic>
+            ? (threshold['reorder_point'] as num?)?.toDouble() ?? 10.0
+            : 10.0;
+        final existing = catalogueProducts.indexWhere((c) => c['id'] == pid);
+        final entry = {
+          'id': pid,
+          'name': pName,
+          'unit': unit,
+          'threshold': reorder,
+          'category': 'Pharmacy',
+        };
+        if (existing >= 0) {
+          catalogueProducts[existing] = entry;
+        } else {
+          catalogueProducts.add(entry);
         }
 
-        final encodedPid = Uri.encodeComponent(pid);
         final batchList = await _httpGet('/stores/$_currentStoreId/products/$encodedPid/batches');
         if (batchList is List) {
           for (final b in batchList.whereType<Map<String, dynamic>>()) {
@@ -268,10 +324,10 @@ class InventoryService extends ChangeNotifier {
           }
         }
       }
-      if (fetchedBatches.isNotEmpty) {
-        _batches.removeWhere((b) => b.storeId == _currentStoreId);
-        _batches.addAll(fetchedBatches);
-      }
+      // The server is the single stock list: replace what is shown, even
+      // when the shop has no stock yet.
+      _batches.removeWhere((b) => b.storeId == _currentStoreId);
+      _batches.addAll(fetchedBatches);
       _isBackendConnected = true;
       notifyListeners();
     }
@@ -291,7 +347,7 @@ class InventoryService extends ChangeNotifier {
 
   /// Fetches authoritative transactions from backend GET /stores/{store_id}/inventory/transactions
   Future<void> fetchLedgerFromBackend() async {
-    final res = await _httpGet('/stores/$_currentStoreId/inventory/transactions?limit=100');
+    final res = await _httpGetAll('/stores/$_currentStoreId/inventory/transactions');
     if (res is Map<String, dynamic> && res['items'] is List) {
       final rawList = res['items'] as List;
       final remoteTxs = rawList
@@ -328,6 +384,31 @@ class InventoryService extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Every batch of this shop, FEFO order, ignoring the tab's filters.
+  List<BatchItem> get allStoreBatches {
+    final list = _batches.where((b) => b.storeId == _currentStoreId).toList();
+    list.sort((a, b) => a.expiryDate.compareTo(b.expiryDate));
+    return list;
+  }
+
+  /// What the Batches tab lists: batches with stock (or only the sold-out
+  /// ones when that chip is picked), after the expiry filter and search.
+  List<BatchItem> get batchesTabList => currentStoreBatches
+      .where((b) => _showSoldOutBatches ? b.currentQuantity <= 0 : b.currentQuantity > 0)
+      .toList();
+
+  /// Batches with stock in each expiry group, for the filter chip labels.
+  Map<ExpiryTierEnum, int> get expiryTierCounts {
+    final counts = {for (final t in ExpiryTierEnum.values) t: 0};
+    for (final b in allStoreBatches.where((b) => b.currentQuantity > 0)) {
+      final tier = ExpiryTierEnum.fromDays(b.daysUntilExpiry);
+      counts[tier] = counts[tier]! + 1;
+    }
+    return counts;
+  }
+
+  int get soldOutBatchesCount => allStoreBatches.where((b) => b.currentQuantity <= 0).length;
 
   // Authoritative Batches sorted by FEFO (First-Expired, First-Out)
   List<BatchItem> get currentStoreBatches {
@@ -369,7 +450,23 @@ class InventoryService extends ChangeNotifier {
   }
 
   // Stock Balance Projections computed dynamically from active batches
-  List<StockBalanceItem> get currentStoreBalances {
+  List<StockBalanceItem> get currentStoreBalances => _buildBalances(applyFilters: true);
+
+  /// Every medicine in this shop's list, whatever filter is picked.
+  int get medicineCount => _buildBalances(applyFilters: false).length;
+
+  /// How many medicines fall in each severity group, ignoring the chosen
+  /// filter and search, for the filter chip labels.
+  Map<StockAlertSeverityEnum, int> get severityCounts {
+    final counts = {for (final s in StockAlertSeverityEnum.values) s: 0};
+    for (final b in _buildBalances(applyFilters: false)) {
+      if (b.notStocked) continue;
+      counts[b.severity] = counts[b.severity]! + 1;
+    }
+    return counts;
+  }
+
+  List<StockBalanceItem> _buildBalances({required bool applyFilters}) {
     final Map<String, List<BatchItem>> grouped = {};
     for (final batch in _batches.where((b) => b.storeId == _currentStoreId)) {
       grouped.putIfAbsent(batch.productId, () => []).add(batch);
@@ -401,8 +498,11 @@ class InventoryService extends ChangeNotifier {
       final unexpiredBatches = activeStockBatches.where((b) => !b.isExpired).toList();
       final unexpiredQty = unexpiredBatches.fold<double>(0.0, (sum, b) => sum + b.currentQuantity);
 
+      final notStocked = batches.isEmpty && !_sampleStoreIds.contains(_currentStoreId);
       StockAlertSeverityEnum sev;
-      if (unexpiredQty <= 0) {
+      if (notStocked) {
+        sev = StockAlertSeverityEnum.adequate;
+      } else if (unexpiredQty <= 0) {
         sev = StockAlertSeverityEnum.outOfStock;
       } else if (unexpiredQty <= safetyStock) {
         sev = StockAlertSeverityEnum.criticalLow;
@@ -412,13 +512,15 @@ class InventoryService extends ChangeNotifier {
         sev = StockAlertSeverityEnum.adequate;
       }
 
-      final isLow = unexpiredQty <= reorderPoint;
+      final isLow = !notStocked && unexpiredQty <= reorderPoint;
 
-      if (_selectedStockAlertSeverityFilter != null && sev != _selectedStockAlertSeverityFilter) {
+      if (applyFilters &&
+          _selectedStockAlertSeverityFilter != null &&
+          (notStocked || sev != _selectedStockAlertSeverityFilter)) {
         continue;
       }
 
-      if (_searchQuery.isNotEmpty) {
+      if (applyFilters && _searchQuery.isNotEmpty) {
         final match = prodName.toLowerCase().contains(_searchQuery);
         if (!match) continue;
       }
@@ -437,6 +539,7 @@ class InventoryService extends ChangeNotifier {
         reorderThreshold: reorderPoint,
         safetyStockLevel: safetyStock,
         severity: sev,
+        notStocked: notStocked,
       ));
     }
 
@@ -444,16 +547,22 @@ class InventoryService extends ChangeNotifier {
   }
 
   // KPI Metrics
+  /// Value of all stock on hand at MRP. Units can't be added up across
+  /// tablets, bottles and tubes, but rupees can; Home shows the same figure.
+  double get stockValueAtMrp => allStoreBatches
+      .where((b) => b.currentQuantity > 0)
+      .fold<double>(0.0, (sum, b) => sum + b.currentQuantity * b.mrp);
+
   int get totalStockUnits {
-    return currentStoreBatches.fold<double>(0, (sum, b) => sum + b.currentQuantity).round();
+    return allStoreBatches.fold<double>(0, (sum, b) => sum + b.currentQuantity).round();
   }
 
   int get activeBatchesCount {
-    return currentStoreBatches.where((b) => b.currentQuantity > 0).length;
+    return allStoreBatches.where((b) => b.currentQuantity > 0).length;
   }
 
   int get expiringSoonCount {
-    return currentStoreBatches.where((b) => b.isExpiringSoon && b.currentQuantity > 0).length;
+    return allStoreBatches.where((b) => b.isExpiringSoon && b.currentQuantity > 0).length;
   }
 
   int get expiredBatchesCount {
@@ -489,10 +598,18 @@ class InventoryService extends ChangeNotifier {
     return _transactions.where((t) => t.storeId == _currentStoreId).length;
   }
 
+  /// A medicine added to the shop that has never had a batch ("Not stocked
+  /// yet"). Like Home and the Medicines catalogue, it is not counted as out of
+  /// stock or low until stock has been received at least once.
+  bool isNeverStocked(String productId) =>
+      !_sampleStoreIds.contains(_currentStoreId) &&
+      !_batches.any((b) => b.storeId == _currentStoreId && b.productId == productId);
+
   int get outOfStockProductsCount {
     int count = 0;
     for (final prod in catalogueProducts) {
       final pid = prod['id'] as String;
+      if (isNeverStocked(pid)) continue;
       final unexp = _batches
           .where((b) => b.storeId == _currentStoreId && b.productId == pid && b.currentQuantity > 0 && !b.isExpired)
           .fold<double>(0.0, (s, b) => s + b.currentQuantity);
@@ -505,6 +622,7 @@ class InventoryService extends ChangeNotifier {
     int count = 0;
     for (final prod in catalogueProducts) {
       final pid = prod['id'] as String;
+      if (isNeverStocked(pid)) continue;
       final custom = _customThresholds['$_currentStoreId-$pid'];
       final threshold = custom?.reorderPoint ?? (prod['threshold'] as double? ?? 50.0);
       final unexp = _batches
@@ -1531,6 +1649,7 @@ class InventoryService extends ChangeNotifier {
       final leadDays = custom?.leadTimeDays ?? 2;
 
       final batches = grouped[pid] ?? [];
+      if (batches.isEmpty && !_sampleStoreIds.contains(_currentStoreId)) continue; // not stocked yet
       double unexpStock = 0.0;
       double expStock = 0.0;
       double totalStock = 0.0;

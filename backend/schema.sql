@@ -359,3 +359,92 @@ WHERE item.quantity > 0
       FROM stock_movements AS movement
       WHERE movement.item_id = item.id
   );
+
+-- M13 customer orders: a medicine can be handed over on its own ("collected") while the
+-- rest of the order is still on the way, or dropped on its own ("cancelled"). special_order_items is created by the ORM in
+-- scripts.init_db, so this only updates the status rule on databases that already have it.
+DO $$
+BEGIN
+  IF to_regclass('special_order_items') IS NOT NULL THEN
+    ALTER TABLE special_order_items DROP CONSTRAINT IF EXISTS ck_special_order_items_status;
+    ALTER TABLE special_order_items ADD CONSTRAINT ck_special_order_items_status
+      CHECK (status IN ('ordered', 'arrived', 'verified', 'delayed', 'collected', 'cancelled'));
+  END IF;
+END $$;
+
+-- Customer address fields (Module 8). crm_customers is created by the ORM in scripts.init_db, which
+-- only creates missing tables, so databases created before these columns existed get them here.
+DO $$
+BEGIN
+  IF to_regclass('crm_customers') IS NOT NULL THEN
+    ALTER TABLE crm_customers ADD COLUMN IF NOT EXISTS house_no VARCHAR(80);
+    ALTER TABLE crm_customers ADD COLUMN IF NOT EXISTS street_area VARCHAR(160);
+    ALTER TABLE crm_customers ADD COLUMN IF NOT EXISTS village_town VARCHAR(120);
+    ALTER TABLE crm_customers ADD COLUMN IF NOT EXISTS city VARCHAR(100);
+    ALTER TABLE crm_customers ADD COLUMN IF NOT EXISTS pin_code VARCHAR(12);
+  END IF;
+END $$;
+
+-- One stock list: the batch ledger (batches / stock_transactions / stock_balances) is the only
+-- place stock is kept. Every in/out action (New Bill, supplier bills, purchase-order receipts,
+-- sales registers, manual adjustments, stock counts) writes here, keyed by the shop's real id.
+-- Shop ids are UUIDs (36 chars), so the ledger's 32-char columns are widened to 64.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['batches','stock_transactions','stock_balances','inventory_thresholds','audit_sessions','audit_count_items'] LOOP
+    IF to_regclass(t) IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE %I ALTER COLUMN store_id TYPE VARCHAR(64)', t);
+    END IF;
+  END LOOP;
+  IF to_regclass('stock_transactions') IS NOT NULL THEN
+    ALTER TABLE stock_transactions ALTER COLUMN created_by TYPE VARCHAR(64);
+  END IF;
+END $$;
+
+-- Per-shop medicine details for the ledger (the ledger itself only stores ids and quantities).
+CREATE TABLE IF NOT EXISTS stock_products (
+  store_id VARCHAR(64) NOT NULL,
+  product_id VARCHAR(32) NOT NULL,
+  name VARCHAR(160) NOT NULL,
+  barcode VARCHAR(80),
+  base_unit VARCHAR(32) NOT NULL DEFAULT 'TABLET',
+  selling_price NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  archived BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (store_id, product_id)
+);
+CREATE INDEX IF NOT EXISTS idx_stock_products_name ON stock_products (store_id, lower(name));
+
+-- Today dashboard & reports (M11). Same as alembic 0001/0002, so a database set up
+-- with scripts/init_db.py has them too.
+CREATE TABLE IF NOT EXISTS dashboard_task_state (
+  store_id VARCHAR(64) NOT NULL,
+  task_key TEXT NOT NULL,
+  status TEXT NOT NULL,
+  snoozed_until DATE,
+  acted_by TEXT NOT NULL DEFAULT '',
+  acted_at TIMESTAMPTZ NOT NULL,
+  idempotency_key TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT uq_store_task UNIQUE (store_id, task_key),
+  CONSTRAINT uq_store_idempotency UNIQUE (store_id, idempotency_key)
+);
+
+CREATE TABLE IF NOT EXISTS daily_store_summaries (
+  store_id VARCHAR(64) NOT NULL,
+  summary_date DATE NOT NULL,
+  total_sales_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  total_purchases_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  udhaar_collected_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  udhaar_issued_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  expired_stock_value NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  low_stock_sku_count INTEGER NOT NULL DEFAULT 0,
+  idempotency_key TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT uq_store_summary_date UNIQUE (store_id, summary_date),
+  CONSTRAINT uq_store_summary_idempotency UNIQUE (store_id, idempotency_key)
+);

@@ -1,9 +1,11 @@
 # Today Dashboard & Reports (Member 11)
 
-**Status:** Today tasks and Summary/Purchases report screens are implemented. Task facts
-and reports use PostgreSQL adapters when the shared tables are available; module-owned
-task state and daily summaries are stored in PostgreSQL migrations. Cross-module table
-names and columns still need confirmation against the owning modules before production use.
+**Status:** Today tasks and Summary/Purchases report screens are implemented. Adapters
+for inventory, customer balances, supplier orders, and sales use the shared database
+schema currently provisioned for the application. Refill schedules, the sync outbox, and
+confirmed purchase invoices are not represented there, so those sources remain unavailable
+rather than being inferred from unrelated records. Module-owned task state and daily
+summaries use PostgreSQL migrations.
 
 ## Endpoints (all under `/api/v1/stores/{store_id}/dashboard`)
 | Method | Path | Purpose |
@@ -22,10 +24,15 @@ Errors use `{"detail": "...", "code": "..."}`. Codes: `STORE_FORBIDDEN` (403), `
 `AUTH_NOT_CONFIGURED` (401), `INVALID_TASK_KEY` (400), `INVALID_SNOOZE_DATE` (400). Bad schemas return 422.
 
 ## How it works
-- `sources.py`: PostgreSQL adapters for the modules the dashboard reads from. A missing or failing source is surfaced as unavailable rather than represented as real zero-valued data.
+- `sources.py`: PostgreSQL adapters for `inventory_items`, `customers`/`customer_payments`,
+  `purchase_orders`, and `bills`. Unsupported sources are surfaced as unavailable rather
+  than represented as real zero-valued data.
 - `facts.py`: plain facts the adapters return. `engine.py`: rules and ranking (pure functions).
 - `service.py`: asks all sources in parallel (1.5 s timeout each). A failing source is listed in
   `source_status` and the rest are still returned. A missing figure is `null`, never zero.
+- Summary trend and purchase-register responses include a server-generated `generated_at`
+  timestamp. The UI displays it in the device's local timezone and does not label unavailable
+  data as synced.
 - `repository.py`: snoozed/done state storage. Daily report reads and writes are in `reports.py`.
 - `deps.py`: auth and store-access check. **Auth is a development stub** (see below).
 - This module never reads other modules' collections and never changes stock.
@@ -52,20 +59,21 @@ The adapters query shared PostgreSQL tables directly. Confirm names, columns, st
 and ownership with the corresponding module owners before merging the complete application.
 If the team chooses service/API boundaries instead of direct SQL, replace these adapters.
 
-| Adapter | Owner |
+| Adapter | Shared schema mapping |
 |---|---|
-| Inventory, batches and thresholds | Members 5 and 6 |
-| Refills and prescriptions | Members 8 and 10 |
-| Credit and payments | Member 9 |
-| Suppliers and purchase orders | Member 3 |
-| Sync queue | Members 4 and 12 |
-| Sales invoices and daily summary confirmation | Member 7 |
-| Auth in `deps.py` (development headers only) | Member 1 |
+| Inventory and stock health | `inventory_items` |
+| Customer credit | `customers.balance` and `customer_payments` |
+| Supplier delivery tasks | `purchase_orders`, `purchase_order_items`, and `suppliers` |
+| Sales close task | `bills` and `daily_store_summaries` |
+| Refills | Unavailable: no refill schedule or due-date table |
+| Offline sync | Unavailable: no sync outbox table |
+| Purchase register | Unavailable: purchase orders are not confirmed purchase invoices |
+| Auth in `deps.py` | Development headers only |
 
 ## Not tested yet
-PostgreSQL migrations, adapters, and report queries still need integration testing against
-a live database with the agreed shared schema. The backend unit/API tests use fakes and do
-not prove that other modules' schemas match these SQL queries.
+The adapters map the shared schema, but still need integration testing against a production-like
+database with representative records. The backend unit/API tests use fakes and do not verify
+real pharmacy data or schema permissions.
 
 ## Run
 ```
@@ -76,9 +84,3 @@ uvicorn app.main:app --reload
 # open http://127.0.0.1:8000/docs and try GET /api/v1/stores/demo-store/dashboard/today
 ```
 Dev headers (optional): `X-Dev-Role: owner|staff`, `X-Dev-Stores: demo-store`.
-
-## Rules
-- Follow the PostgreSQL and API guidance in the repository README and `docs/database-setup.md`.
-- Enforce authentication and store-level authorization on the backend.
-- Add tests for success, validation errors, permissions, retries, and relevant integration paths.
-- Update this README when endpoints, collections, environment variables, or setup steps are added.

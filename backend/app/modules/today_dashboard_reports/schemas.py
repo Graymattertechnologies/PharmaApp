@@ -3,7 +3,7 @@
 Money is an integer number of paise (1 rupee = 100 paise) to avoid rounding errors.
 Dates and times use India Standard Time (UTC+05:30) and are returned as ISO 8601.
 
-Storage follows the lead's universal schema conventions: store_id VARCHAR(32) NOT NULL,
+Storage follows the lead's universal schema conventions: store_id VARCHAR(64) NOT NULL,
 UNIQUE (store_id, idempotency_key) on writes, created_at/updated_at TIMESTAMPTZ.
 """
 
@@ -116,6 +116,7 @@ class TrendPoint(BaseModel):
 
 class TrendResponse(BaseModel):
     points: list[TrendPoint]
+    generated_at: datetime | None = None
     error: str | None = None
 
 
@@ -160,6 +161,7 @@ class PurchaseRegisterResponse(BaseModel):
     rows: list[PurchaseRegisterRow] = []
     total_paise: int | None = None
     total_count: int = 0
+    generated_at: datetime | None = None
 
 
 class TaskStateResponse(BaseModel):

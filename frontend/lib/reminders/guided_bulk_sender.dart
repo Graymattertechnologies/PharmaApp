@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/theme/brand_colors.dart';
+
 import '../api/api_client.dart';
 import '../app_config.dart';
 import '../app_scope.dart';
@@ -169,9 +171,8 @@ class _GuidedSendingScreenState extends State<GuidedSendingScreen>
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        toolbarHeight: 48,
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        backgroundColor: BrandColors.header,
+        foregroundColor: Colors.white,
         titleSpacing: 12,
         title: Text(
           _showingSummary ? strings.confirmSentThese : strings.sendingReminders,

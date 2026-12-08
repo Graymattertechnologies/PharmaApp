@@ -51,6 +51,12 @@ String trf(String key, Map<String, String> values) {
 
 const Map<String, Map<String, String>> _table = {
   'en': {
+    'navStock': 'Stock',
+    'navPurchases': 'Purchases',
+    'navCustomers': 'Customers',
+    'navRecord': 'Record',
+    'navProfile': 'Profile & Settings',
+    'navSync': 'Sync status',
     'appTitle': 'Pharmacy Store',
     'navHome': 'Home',
     'navShops': 'Shops',
@@ -209,6 +215,12 @@ const Map<String, Map<String, String>> _table = {
   },
 
   'hi': {
+    'navStock': 'स्टॉक',
+    'navPurchases': 'खरीद',
+    'navCustomers': 'ग्राहक',
+    'navRecord': 'दर्ज करें',
+    'navProfile': 'प्रोफ़ाइल और सेटिंग्स',
+    'navSync': 'सिंक स्थिति',
     'appTitle': 'फार्मेसी स्टोर',
     'navHome': 'होम',
     'navShops': 'दुकानें',
@@ -528,6 +540,12 @@ const Map<String, Map<String, String>> _table = {
   },
 
   'te': {
+    'navStock': 'స్టాక్',
+    'navPurchases': 'కొనుగోళ్లు',
+    'navCustomers': 'కస్టమర్లు',
+    'navRecord': 'నమోదు',
+    'navProfile': 'ప్రొఫైల్ & సెట్టింగ్‌లు',
+    'navSync': 'సింక్ స్థితి',
     'appTitle': 'ఫార్మసీ స్టోర్',
     'navHome': 'హోమ్',
     'navShops': 'దుకాణాలు',

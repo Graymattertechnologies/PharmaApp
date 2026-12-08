@@ -14,8 +14,14 @@ class PharmacyBottomNavigation extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
+  /// The full app turns this off: its own bottom bar (Home · Stock · ＋ ·
+  /// Purchases · Customers) is the only one, and these screens open with a
+  /// back button. Kept on by default so the screens still work standalone.
+  static bool visible = true;
+
   @override
   Widget build(BuildContext context) {
+    if (!visible) return const SizedBox.shrink();
     final colors = Theme.of(context).colorScheme;
     final labels = [
       strings.navToday,

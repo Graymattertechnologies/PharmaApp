@@ -1,24 +1,47 @@
 /// Shared frame for the three dashboard tabs (Member 11).
 ///
-/// Design tokens from the prototype (docs/design/): ink #222222, secondary
-/// #555555, muted #8A8A8A, hairline #D9D9D9, chip background #F3F3F3, paper #FAFAFA.
-/// Every tab renders [DashboardHeader] so the store row and tab bar stay identical
-/// across frames 01-11.
+/// Colours come from the app palette ([BrandColors]) so the dashboard looks like
+/// the rest of the app: dark green bars and buttons, slate text, white cards on a
+/// light slate page. Inside the app the tabs live in [DashboardHome]'s green app
+/// bar (see [DashboardHost]); shown on its own, each tab renders the full
+/// [DashboardHeader].
 library;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/brand_colors.dart';
+
 /// The three top-level tabs from the prototype frames.
 enum DashboardTab { today, summary, purchases }
 
-const Color ink = Color(0xFF222222);
-const Color secondary = Color(0xFF555555);
-const Color muted = Color(0xFF8A8A8A);
-const Color hairline = Color(0xFFD9D9D9);
-const Color chipBg = Color(0xFFF3F3F3);
-const Color paper = Color(0xFFFAFAFA);
+/// The signed-in shop's name, shown in the header instead of its id.
+abstract final class DashboardShop {
+  static String? name;
+}
 
-const String fontFamily = 'Inter';
+const Color ink = BrandColors.ink;
+const Color secondary = BrandColors.body;
+const Color muted = BrandColors.muted;
+const Color hairline = BrandColors.outline;
+const Color chipBg = BrandColors.neutralBg;
+const Color paper = BrandColors.canvas;
+
+/// Main buttons, the active tab and selected filters (the app's dark green).
+const Color accent = BrandColors.header;
+
+const String fontFamily = 'Roboto';
+
+/// Marks the tab screens as shown inside [DashboardHome], whose app bar already
+/// has the shop name and the tabs.
+class DashboardHost extends InheritedWidget {
+  const DashboardHost({super.key, required super.child});
+
+  static bool isHosted(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DashboardHost>() != null;
+
+  @override
+  bool updateShouldNotify(DashboardHost oldWidget) => false;
+}
 
 /// Store row + tab bar. The active tab gets the black underline (frames 08-11).
 class DashboardHeader extends StatelessWidget {
@@ -37,6 +60,19 @@ class DashboardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (DashboardHost.isHosted(context)) {
+      // The app bar shows the shop and tabs; keep only the "Updated" time here.
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+            statusPill.replaceFirst('● ', ''),
+            style: const TextStyle(fontSize: 11, color: muted),
+          ),
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -57,7 +93,7 @@ class DashboardHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    storeId,
+                    (DashboardShop.name ?? '').trim().isNotEmpty ? DashboardShop.name! : storeId,
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
@@ -65,7 +101,7 @@ class DashboardHeader extends StatelessWidget {
                     ),
                   ),
                   const Text(
-                    'మెడికల్ స్టోర్',
+                    'Today & reports',
                     style: TextStyle(fontSize: 11, color: muted),
                   ),
                 ],
@@ -108,12 +144,12 @@ class DashboardHeader extends StatelessWidget {
                             fontWeight: tab == active
                                 ? FontWeight.w700
                                 : FontWeight.w500,
-                            color: tab == active ? ink : muted,
+                            color: tab == active ? accent : muted,
                           ),
                         ),
                         Container(
                           height: 3,
-                          color: tab == active ? ink : Colors.transparent,
+                          color: tab == active ? accent : Colors.transparent,
                         ),
                       ],
                     ),
@@ -186,7 +222,7 @@ class ErrorCard extends StatelessWidget {
               child: FilledButton(
                 onPressed: onRetry,
                 style: FilledButton.styleFrom(
-                  backgroundColor: ink,
+                  backgroundColor: accent,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),

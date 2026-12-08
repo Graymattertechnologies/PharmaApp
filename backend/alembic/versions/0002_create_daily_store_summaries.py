@@ -7,7 +7,7 @@ Create Date: 2026-10-23
 The dashboard module's own table for confirmed end-of-day summaries (Summary tab,
 design frames 08/09). One row per store per business day, written when the day's
 report is confirmed - never updated after the fact. Same universal conventions as
-0001: store_id VARCHAR(32), idempotency_key with UNIQUE (store_id, idempotency_key),
+0001: store_id VARCHAR(64), idempotency_key with UNIQUE (store_id, idempotency_key),
 created_at / updated_at TIMESTAMPTZ defaulted to now().
 
 Amounts are NUMERIC(12,2) rupees; the module's adapters convert to integer paise.
@@ -27,7 +27,7 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     op.create_table(
         "daily_store_summaries",
-        sa.Column("store_id", sa.String(length=32), nullable=False),
+        sa.Column("store_id", sa.String(length=64), nullable=False),
         sa.Column("summary_date", sa.Date(), nullable=False),
         sa.Column("total_sales_amount", sa.Numeric(12, 2), nullable=False, server_default="0"),
         sa.Column("total_purchases_amount", sa.Numeric(12, 2), nullable=False, server_default="0"),

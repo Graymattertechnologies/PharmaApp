@@ -6,8 +6,15 @@ from typing import Any
 from fastapi import APIRouter, Body, HTTPException, Query, Request
 
 from app.modules.inventory_batches_stock_ledger.sql_sync import mirror_adjustment_to_sql
+from app.modules.stock import core as stock
 
 router = APIRouter()
+
+
+def _live(db: Any) -> bool:
+    """True on the running app, where stock lives in the single stock list."""
+    pool = getattr(db, "pool", None) if db is not None else None
+    return pool is not None and callable(getattr(pool, "acquire", None))
 
 
 def _col(db: Any, name: str):
@@ -98,6 +105,27 @@ async def _expiry_rows(db, store_id):
     ).date()
     rows = []
     seen_keys: set[tuple[str, str]] = set()
+
+    if _live(db):
+        # The shop's single stock list: one row per batch that still has stock.
+        async with stock.pool_of(db).acquire() as conn:
+            items = await stock.list_items(conn, store_id, include_empty=False)
+        for item in items:
+            expiry_day = item["expiry_date"].date()
+            status, days_left = _expiry_status(expiry_day, today, critical_days, warning_days)
+            rows.append({
+                "batch_id": item["id"],
+                "product_id": item["product_id"],
+                "product_name": item["medicine_name"],
+                "batch_number": item["batch_number"],
+                "expiry_date": expiry_day.isoformat(),
+                "days_left": days_left,
+                "status": status,
+                "quantity_base": float(item["quantity"]),
+                "base_unit": (item["base_unit"] or "tablet").lower(),
+                "pack_equivalent": None,
+            })
+        return rows
 
     batch_sources = []
     batches_col = _col(db, "batches")
@@ -289,6 +317,44 @@ def _low_stock_threshold(product, settings):
 
 
 async def _low_stock_rows(db, store_id):
+    if _live(db):
+        # Sellable (unexpired) stock per medicine against its reorder level.
+        async with stock.pool_of(db).acquire() as conn:
+            products = await conn.fetch(
+                """SELECT p.product_id, p.name, p.base_unit,
+                          COALESCE(t.reorder_point, $2) AS reorder_level,
+                          COALESCE(SUM(b.current_quantity) FILTER (
+                              WHERE b.is_active AND b.expiry_date > CURRENT_DATE), 0) AS quantity
+                     FROM stock_products p
+                     LEFT JOIN inventory_thresholds t
+                            ON t.store_id = p.store_id AND t.product_id = p.product_id
+                     LEFT JOIN batches b
+                            ON b.store_id = p.store_id AND b.product_id = p.product_id
+                    WHERE p.store_id = $1 AND p.archived = FALSE
+                    GROUP BY p.product_id, p.name, p.base_unit, t.reorder_point
+                    -- A medicine never stocked yet is "Not stocked yet", not
+                    -- out of stock (same rule as Home and Stock & batches).
+                   HAVING COUNT(b.id) FILTER (WHERE b.is_active) > 0""",
+                store_id,
+                stock.DEFAULT_REORDER_LEVEL,
+            )
+        live_rows = []
+        for p in products:
+            quantity = float(p["quantity"])
+            threshold = float(p["reorder_level"])
+            if quantity <= threshold:
+                live_rows.append({
+                    "product_id": p["product_id"],
+                    "product_name": p["name"],
+                    "quantity_base": quantity,
+                    "reorder_level_base": threshold,
+                    "base_unit": (p["base_unit"] or "tablet").lower(),
+                    "shortage_base": max(0.0, threshold - quantity),
+                    "status": "OUT_OF_STOCK" if quantity <= 0 else "LOW_STOCK",
+                })
+        live_rows.sort(key=lambda row: (row["quantity_base"] - row["reorder_level_base"], row["product_name"].casefold()))
+        return live_rows
+
     settings = await db.stock_settings.find_one(
         {"store_id": store_id}
     ) or {}
@@ -347,11 +413,17 @@ async def low_stock_list(
     store_id: str,
     request: Request,
     q: str | None = Query(default=None, max_length=100),
+    status: list[str] | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ):
     db = _database(request)
     rows = await _low_stock_rows(db, store_id)
+
+    # Filter chips: OUT_OF_STOCK and/or LOW (LOW_STOCK accepted too).
+    if status:
+        wanted = {"LOW_STOCK" if s.upper() == "LOW" else s.upper() for s in status}
+        rows = [row for row in rows if row["status"] in wanted]
 
     if q and q.strip():
         term = q.strip().casefold()
@@ -368,11 +440,11 @@ async def low_stock_list(
 @router.get("/stores/{store_id}/inventory/low-stock/summary")
 async def low_stock_summary(store_id: str, request: Request):
     rows = await _low_stock_rows(_database(request), store_id)
+    out_of_stock = sum(row["status"] == "OUT_OF_STOCK" for row in rows)
     return {
         "low_stock": len(rows),
-        "out_of_stock": sum(
-            row["status"] == "OUT_OF_STOCK" for row in rows
-        ),
+        "out_of_stock": out_of_stock,
+        "low": len(rows) - out_of_stock,
         "products": len(rows),
         "thresholds_configured": len(rows),
     }
@@ -389,6 +461,12 @@ async def set_low_stock_reorder_level(
     level = float(payload.get("reorder_level_base", 0) or 0)
     if level < 0:
         raise HTTPException(status_code=422, detail="reorder_level_base must be >= 0")
+
+    if _live(db):
+        # Reorder levels live in the single stock list (used by every screen).
+        async with stock.pool_of(db).acquire() as conn:
+            await stock.set_reorder_level(conn, store_id, product_id, int(round(level)))
+        return {"product_id": product_id, "reorder_level_base": level}
 
     settings = await db.stock_settings.find_one({"store_id": store_id}) or {"store_id": store_id}
     thresholds = dict(settings.get("low_stock_thresholds") or {})
@@ -645,6 +723,22 @@ async def approve_reconciliation(
         line["transaction_id"] = tx_id
         pid = line.get("product_id", "")
         batch_no = line.get("batch_number", "")
+
+        if _live(db):
+            # Set the batch to the counted quantity in the single stock list.
+            async with stock.pool_of(db).acquire() as conn:
+                async with conn.transaction():
+                    adjusted = await stock.set_batch_quantity(
+                        conn,
+                        store_id,
+                        line["batch_id"],
+                        float(line["counted_base"]),
+                        reason=f"Stock count {recon_id}",
+                        actor=approver,
+                        source={"type": "STOCK_AUDIT", "id": recon_id},
+                    )
+            line["transaction_id"] = adjusted.get("transaction_id", tx_id)
+            continue
 
         if inv_batches_col is not None and pid and batch_no:
             await inv_batches_col.update_one(

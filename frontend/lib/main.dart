@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import 'api/api_client.dart' as group3_api;
@@ -30,7 +31,14 @@ import 'screens/create_shop_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/email_history_screen.dart';
 import 'screens/expiry_dashboard_screen.dart';
+import 'core/offline/offline_sync.dart';
+import 'core/theme/brand_colors.dart';
 import 'screens/home_shell.dart';
+import 'screens/sync_status_screen.dart';
+import 'widgets/pharmacy_bottom_navigation.dart';
+import 'screens/hubs/customers_hub_screen.dart';
+import 'screens/hubs/sales_reports_hub_screen.dart';
+import 'screens/hubs/stock_hub_screen.dart';
 import 'screens/legal_information_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/low_stock_screen.dart';
@@ -51,11 +59,23 @@ import 'features/shell/screens/main_shell_screen.dart';
 import 'features/transactions/screens/transactions_hub_screen.dart';
 import 'modules/catalogue_search_units/module.dart';
 import 'modules/suppliers_purchase_orders/providers/supplier_po_provider.dart';
+import 'core/stock_store.dart';
 
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
-  SupplierPOProvider().initialize();
-  runApp(const PharmacyApp());
+  // A plain network client, created outside the app's zone so the offline
+  // layer can use it to sync without looping back into itself.
+  final network = http.Client();
+  // Every request in the app goes through the offline layer: saves made
+  // without a connection are queued and synced when it returns, and screens
+  // show their last loaded data while offline.
+  http.runWithClient(() {
+    WidgetsFlutterBinding.ensureInitialized();
+    SupplierPOProvider().initialize();
+    // One bottom bar for the whole app; module screens use their back button.
+    PharmacyBottomNavigation.visible = false;
+    OfflineSync.instance.start(network);
+    runApp(const PharmacyApp());
+  }, () => OfflineAwareClient(network, OfflineSync.instance));
 }
 
 class PharmacyApp extends StatefulWidget {
@@ -126,6 +146,7 @@ class _PharmacyAppState extends State<PharmacyApp> {
         strings: AppStrings(_language),
         onLanguageChanged: (language) => setState(() => _language = language),
         child: MaterialApp(
+          scaffoldMessengerKey: OfflineSync.instance.messengerKey,
           title: 'Pharmacy Store',
           debugShowCheckedModeBanner: false,
           locale: _langController.locale,
@@ -138,27 +159,17 @@ class _PharmacyAppState extends State<PharmacyApp> {
             ),
             scaffoldBackgroundColor: const Color(0xFFF1F5F9),
             appBarTheme: const AppBarTheme(
-              backgroundColor: Color(0xFF0F766E),
+              // Same dark green and height as the Home header.
+              backgroundColor: BrandColors.header,
+              toolbarHeight: BrandColors.headerHeight,
               foregroundColor: Colors.white,
               elevation: 0,
               centerTitle: true,
             ),
           ),
-          darkTheme: ThemeData(
-            useMaterial3: true,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF0F766E),
-              primary: const Color(0xFF0F766E),
-              surface: const Color(0xFF112D22),
-            ),
-            scaffoldBackgroundColor: const Color(0xFF0F172A),
-            appBarTheme: const AppBarTheme(
-              backgroundColor: Color(0xFF0F766E),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              centerTitle: true,
-            ),
-          ),
+          // The screens are designed for light surfaces; the old dark theme put
+          // dark text on a dark background when the device was in dark mode.
+          themeMode: ThemeMode.light,
           builder: (context, child) =>
               MobileViewWrapper(child: child ?? const SizedBox.shrink()),
           home: widget.home ?? const WelcomeScreen(),
@@ -209,13 +220,33 @@ class _PharmacyAppState extends State<PharmacyApp> {
             '/expiry': (_) => const ExpiryDashboardScreen(),
             '/low-stock': (_) => const LowStockScreen(),
             '/reconcile': (_) => const ReconciliationScreen(),
-            '/today-dashboard': (_) => const DashboardHome(),
-            '/offline-sync': (_) => const OfflineSyncReliabilityScreen(),
+            '/today-dashboard': (ctx) => DashboardHome(
+                  initialTab: ModalRoute.of(ctx)?.settings.arguments as DashboardTab? ??
+                      DashboardTab.today,
+                ),
+            // Sync status for the whole app (replaces the old M12 home page).
+            '/offline-sync': (_) => const SyncStatusScreen(),
             '/support': (_) => const OfflineSyncReliabilityScreen(initialRoute: '/support'),
-            '/transactions': (_) => const AppShell(
-              selectedTab: 3,
-              body: TransactionsHubScreen(showTopBar: false),
+            // Bottom-bar hubs: Home · Stock · ＋ · Purchases · Customers.
+            '/stock': (_) => const StockHubScreen(),
+            '/purchases': (_) => const AppShell(
+              selectedTab: AppTab.purchases,
+              hideBackButton: true,
+              body: TransactionsHubScreen(
+                showTopBar: false,
+                includeSalesTab: false,
+              ),
             ),
+            // Old name for the Purchases tab, kept for existing links.
+            '/transactions': (_) => const AppShell(
+              selectedTab: AppTab.purchases,
+              body: TransactionsHubScreen(
+                showTopBar: false,
+                includeSalesTab: false,
+              ),
+            ),
+            '/customers-hub': (_) => const CustomersHubScreen(),
+            '/sales-hub': (_) => const SalesReportsHubScreen(),
             '/group3': (_) => const HomeShell(),
             '/customers': (_) => const CustomersRefillsPrescriptionsScreen(),
             '/udhaar': (_) => const UdhaarCreditPaymentsScreen(),
@@ -247,29 +278,96 @@ class _PharmacyAppState extends State<PharmacyApp> {
 
 /// Hosts the three dashboard tabs, keeping each screen's state alive.
 class DashboardHome extends StatefulWidget {
-  const DashboardHome({super.key});
+  const DashboardHome({super.key, this.initialTab = DashboardTab.today, this.storeId});
+
+  /// Tab to open on (Home's buttons open Summary or Purchases directly).
+  final DashboardTab initialTab;
+
+  /// Shop to show; the signed-in shop when not given.
+  final String? storeId;
 
   @override
   State<DashboardHome> createState() => _DashboardHomeState();
 }
 
 class _DashboardHomeState extends State<DashboardHome> {
-  DashboardTab _tab = DashboardTab.today;
+  late DashboardTab _tab = widget.initialTab;
+  late final String _storeId = widget.storeId ?? StockStore.idOr('demo-store');
 
   @override
   Widget build(BuildContext context) {
+    final String shop = (DashboardShop.name ?? '').trim();
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(shop.isEmpty ? 'Today & reports' : shop, overflow: TextOverflow.ellipsis),
+            if (shop.isNotEmpty)
+              const Text(
+                'Today & reports',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: Colors.white70),
+              ),
+          ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(46),
+          child: Row(
+            children: <Widget>[
+              for (final DashboardTab t in DashboardTab.values)
+                Expanded(
+                  child: InkWell(
+                    key: Key('dashboard_tab_${t.name}'),
+                    onTap: () => setState(() => _tab = t),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: <Widget>[
+                        Text(
+                          switch (t) {
+                            DashboardTab.today => 'Today',
+                            DashboardTab.summary => 'Summary',
+                            DashboardTab.purchases => 'Purchases',
+                          },
+                          style: TextStyle(
+                            color: t == _tab ? Colors.white : Colors.white70,
+                            fontSize: 14,
+                            fontWeight: t == _tab ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          height: 3,
+                          color: t == _tab ? Colors.white : Colors.transparent,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      body: DashboardHost(child: _tabs()),
+    );
+  }
+
+  Widget _tabs() {
     return IndexedStack(
       index: _tab.index,
       children: <Widget>[
         TodayScreen(
+          storeId: _storeId,
           activeTab: _tab,
           onTabSelected: (DashboardTab t) => setState(() => _tab = t),
         ),
         SummaryScreen(
+          storeId: _storeId,
           activeTab: _tab,
           onTabSelected: (DashboardTab t) => setState(() => _tab = t),
         ),
         PurchasesScreen(
+          storeId: _storeId,
           activeTab: _tab,
           onTabSelected: (DashboardTab t) => setState(() => _tab = t),
         ),
@@ -292,7 +390,7 @@ class _Module5InventoryScreenState extends State<Module5InventoryScreen> {
   @override
   void initState() {
     super.initState();
-    _inventoryService = InventoryService(initialStoreId: 'default_store');
+    _inventoryService = InventoryService(initialStoreId: StockStore.id);
     _inventoryService.syncAllFromBackend();
   }
 

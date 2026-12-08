@@ -18,6 +18,7 @@ from app.modules.inventory_batches_stock_ledger.service import (
     is_date_expired,
 )
 from app.modules.notifications import service as notifications
+from app.modules.stock import core as stock
 
 SHOP_STATUS_ACTIVE = "ACTIVE"
 
@@ -44,52 +45,69 @@ async def _insert_item(
     *,
     batch_fallback: str | None = None,
 ) -> dict[str, Any]:
+    """Add a medicine batch to the shop's single stock list (the batch ledger)."""
     data = _normalize(payload)
     if not data["medicine_name"]:
         raise ApiError(400, "VALIDATION_ERROR", "Medicine name is required")
     if not data["batch_number"]:
         data["batch_number"] = batch_fallback or datetime.now(timezone.utc).strftime("B%y%m%d-T")
-    now = datetime.now(timezone.utc)
     pool = await get_pg_connection(db)
-    try:
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                row = await conn.fetchrow(
-                    """INSERT INTO inventory_items
-                       (store_id, medicine_name, barcode, batch_number, expiry_date, quantity,
-                        selling_price, reorder_level, created_by, archived, created_at, updated_at)
-                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE, $10, $10)
-                       RETURNING *""",
-                    store_id,
-                    data["medicine_name"],
-                    data["barcode"],
-                    data["batch_number"],
-                    data["expiry_at"],
-                    data["quantity"],
-                    data["selling_price"],
-                    data["reorder_level"],
-                    actor_id or None,
-                    now,
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            product_id = await stock.ensure_product(
+                conn,
+                store_id,
+                name=data["medicine_name"],
+                product_id=payload.get("productId"),
+                barcode=data["barcode"],
+                selling_price=data["selling_price"],
+                reorder_level=data["reorder_level"],
+            )
+            existing = await conn.fetchval(
+                "SELECT id FROM batches WHERE store_id = $1 AND product_id = $2 AND batch_number = $3",
+                store_id,
+                product_id,
+                data["batch_number"].upper(),
+            )
+            if existing:
+                raise ApiError(
+                    409,
+                    "DUPLICATE_INVENTORY_BATCH",
+                    "This medicine and batch already exist for the shop",
                 )
-                if data["quantity"] > 0:
-                    await conn.execute(
-                        """INSERT INTO stock_movements
-                           (store_id, item_id, movement_type, quantity, reason,
-                            created_by, created_at)
-                           VALUES ($1, $2, 'IN', $3, 'Opening stock', $4, $5)""",
+            expiry = data["expiry_at"] or (datetime.now(timezone.utc) + timedelta(days=365))
+            if data["quantity"] > 0:
+                batch = await stock.receive(
+                    conn,
+                    store_id,
+                    product_id=product_id,
+                    batch_number=data["batch_number"],
+                    expiry_date=expiry,
+                    quantity=data["quantity"],
+                    mrp=data["selling_price"],
+                    movement_type=stock.ADJUST_ADD,
+                    source={"type": "MANUAL_ADJUSTMENT", "reason": "Opening stock"},
+                    actor=actor_id,
+                    notes="Opening stock",
+                )
+            else:
+                # A zero-quantity line is kept so the medicine shows as out of stock.
+                batch = dict(
+                    await conn.fetchrow(
+                        """INSERT INTO batches
+                             (id, store_id, product_id, batch_number, expiry_date, mrp, purchase_rate,
+                              current_quantity, base_unit, is_active, created_at, updated_at)
+                           VALUES ($1, $2, $3, $4, $5, $6, 0, 0, 'TABLET', TRUE, now(), now())
+                           RETURNING *""",
+                        stock._new_id("BAT"),
                         store_id,
-                        row["id"],
-                        data["quantity"],
-                        actor_id or None,
-                        now,
+                        product_id,
+                        data["batch_number"].upper(),
+                        stock.parse_expiry(expiry),
+                        data["selling_price"],
                     )
-    except UniqueViolationError:
-        raise ApiError(
-            409,
-            "DUPLICATE_INVENTORY_BATCH",
-            "This barcode and batch already exist for the shop",
-        ) from None
-    return dict(row)
+                )
+            return await stock.get_item(conn, store_id, batch["id"])
 
 
 async def _audit(db: Any, store_id: str, actor_id: str, action: str, target_id: str) -> None:
@@ -106,19 +124,10 @@ async def _audit(db: Any, store_id: str, actor_id: str, action: str, target_id: 
 
 
 async def list_items(db: Any, store_id: str, search: str | None = None) -> list[dict[str, Any]]:
+    """The shop's stock, one row per batch, from the single stock list."""
     pool = await get_pg_connection(db)
-    query = "SELECT * FROM inventory_items WHERE store_id = $1 AND archived = FALSE"
-    args: list[Any] = [store_id]
-    if search and search.strip():
-        args.append(f"%{search.strip()}%")
-        query += (
-            " AND (medicine_name ILIKE $" + str(len(args))
-            + " OR barcode ILIKE $" + str(len(args))
-            + " OR batch_number ILIKE $" + str(len(args)) + ")"
-        )
-    query += " ORDER BY medicine_name"
-    rows = await pool.fetch(query, *args)
-    return [dict(row) for row in rows]
+    async with pool.acquire() as conn:
+        return await stock.list_items(conn, store_id, search=search)
 
 
 async def create_item(
@@ -173,14 +182,11 @@ async def bulk_create_items(
 
 async def find_item(db: Any, store_id: str, item_id: str) -> dict[str, Any]:
     pool = await get_pg_connection(db)
-    row = await pool.fetchrow(
-        "SELECT * FROM inventory_items WHERE id = $1 AND store_id = $2 AND archived = FALSE",
-        item_id,
-        store_id,
-    )
-    if row:
-        return dict(row)
-    raise ApiError(404, "INVENTORY_ITEM_NOT_FOUND", "Inventory item not found")
+    async with pool.acquire() as conn:
+        item = await stock.get_item(conn, store_id, item_id)
+    if item["archived"]:
+        raise ApiError(404, "INVENTORY_ITEM_NOT_FOUND", "Inventory item not found")
+    return item
 
 
 async def update_item(
@@ -190,54 +196,68 @@ async def update_item(
     item_id: str,
     payload: dict[str, Any],
 ) -> dict[str, Any]:
-    await find_item(db, store_id, item_id)
-    mapping = {
-        "medicineName": ("medicine_name", str),
-        "barcode": ("barcode", str),
-        "batchNumber": ("batch_number", str),
-        "quantity": ("quantity", int),
-        "sellingPrice": ("selling_price", float),
-        "reorderLevel": ("reorder_level", int),
-    }
-    set_parts: list[str] = []
-    args: list[Any] = []
-    for key, (column, caster) in mapping.items():
-        if key not in payload or payload[key] is None:
-            continue
-        args.append(caster(payload[key]))
-        set_parts.append(f"{column} = ${len(args)}")
-    if payload.get("expiryDate"):
-        args.append(parse_datetime(payload["expiryDate"]))
-        set_parts.append("expiry_date = $" + str(len(args)))
-
-    if not set_parts:
-        return await find_item(db, store_id, item_id)
-
-    args.append(datetime.now(timezone.utc))
-    set_parts.append("updated_at = $" + str(len(args)))
-    args.extend([item_id, store_id])
+    """Edit a stock line. Medicine details update the medicine; a new quantity is
+    recorded as a stock adjustment so the ledger stays complete."""
+    item = await find_item(db, store_id, item_id)
     pool = await get_pg_connection(db)
-    try:
-        row = await pool.fetchrow(
-            f"""UPDATE inventory_items SET {', '.join(set_parts)}
-                WHERE id = ${len(args) - 1} AND store_id = ${len(args)} RETURNING *""",
-            *args,
-        )
-    except UniqueViolationError:
-        raise ApiError(
-            409, "DUPLICATE_INVENTORY_BATCH", "This barcode and batch already exist"
-        ) from None
-    if not row:
-        raise ApiError(404, "INVENTORY_ITEM_NOT_FOUND", "Inventory item not found")
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await stock.ensure_product(
+                conn,
+                store_id,
+                name=str(payload.get("medicineName") or item["medicine_name"]),
+                product_id=item["product_id"],
+                barcode=payload.get("barcode"),
+                selling_price=payload.get("sellingPrice"),
+                reorder_level=payload.get("reorderLevel"),
+            )
+            if payload.get("medicineName"):
+                await conn.execute(
+                    "UPDATE stock_products SET name = $3, updated_at = now() WHERE store_id = $1 AND product_id = $2",
+                    store_id,
+                    item["product_id"],
+                    str(payload["medicineName"]).strip()[:160],
+                )
+            sets: list[str] = []
+            args: list[Any] = [store_id, item_id]
+            if payload.get("batchNumber"):
+                args.append(str(payload["batchNumber"]).strip().upper())
+                sets.append(f"batch_number = ${len(args)}")
+            if payload.get("expiryDate"):
+                args.append(stock.parse_expiry(parse_datetime(payload["expiryDate"])))
+                sets.append(f"expiry_date = ${len(args)}")
+            if payload.get("sellingPrice") is not None:
+                args.append(float(payload["sellingPrice"]))
+                sets.append(f"mrp = ${len(args)}")
+            if sets:
+                try:
+                    await conn.execute(
+                        f"UPDATE batches SET {', '.join(sets)}, updated_at = now() WHERE store_id = $1 AND id = $2",
+                        *args,
+                    )
+                except UniqueViolationError:
+                    raise ApiError(
+                        409, "DUPLICATE_INVENTORY_BATCH", "This medicine and batch already exist"
+                    ) from None
+            if payload.get("quantity") is not None:
+                await stock.set_batch_quantity(
+                    conn,
+                    store_id,
+                    item_id,
+                    int(payload["quantity"]),
+                    reason="Quantity edited",
+                    actor=actor_id,
+                )
+            updated = await stock.get_item(conn, store_id, item_id)
     await _audit(db, store_id, actor_id, "owner.inventory.update", item_id)
-    return dict(row)
+    return updated
 
 
 async def archive_item(db: Any, store_id: str, actor_id: str, item_id: str) -> None:
     await find_item(db, store_id, item_id)
     pool = await get_pg_connection(db)
     await pool.execute(
-        "UPDATE inventory_items SET archived = TRUE, updated_at = $1 WHERE id = $2 AND store_id = $3",
+        "UPDATE batches SET is_active = FALSE, updated_at = $1 WHERE id = $2 AND store_id = $3",
         datetime.now(timezone.utc),
         item_id,
         store_id,
@@ -256,95 +276,91 @@ async def adjust_stock(
     *,
     client_ref: str | None = None,
 ) -> dict[str, Any]:
+    """Manual stock in / out on one batch, recorded in the ledger."""
     kind = (movement_type or "").strip().upper()
     if kind not in ("IN", "OUT"):
         raise ApiError(400, "INVALID_MOVEMENT", "Movement type must be IN or OUT")
     if quantity < 1:
         raise ApiError(400, "VALIDATION_ERROR", "Quantity must be at least 1")
-
-    now = datetime.now(timezone.utc)
-    delta = quantity if kind == "IN" else -quantity
+    item = await find_item(db, store_id, item_id)
     pool = await get_pg_connection(db)
+    source = {"type": "MANUAL_ADJUSTMENT", "reason": reason, "clientRef": client_ref}
     async with pool.acquire() as conn:
         async with conn.transaction():
-            row = await conn.fetchrow(
-                """UPDATE inventory_items
-                   SET quantity = quantity + $1, updated_at = $2
-                   WHERE id = $3 AND store_id = $4 AND quantity + $1 >= 0
-                   RETURNING *""",
-                delta,
-                now,
-                item_id,
-                store_id,
-            )
-            if row is None:
-                current_quantity = await conn.fetchval(
-                    "SELECT quantity FROM inventory_items WHERE id = $1 AND store_id = $2 AND archived = FALSE",
-                    item_id,
+            if kind == "IN":
+                await stock.receive(
+                    conn,
                     store_id,
+                    product_id=item["product_id"],
+                    batch_number=item["batch_number"],
+                    expiry_date=item["expiry_date"],
+                    quantity=quantity,
+                    movement_type=stock.ADJUST_ADD,
+                    source=source,
+                    idempotency_key=f"ADJ-{client_ref}" if client_ref else None,
+                    actor=actor_id,
+                    notes=reason,
                 )
-                if current_quantity is None:
-                    raise ApiError(404, "INVENTORY_ITEM_NOT_FOUND", "Inventory item not found")
-                raise ApiError(
-                    400,
-                    "INSUFFICIENT_STOCK",
-                    f"Only {current_quantity} left",
+            else:
+                await stock.issue_from_batch(
+                    conn,
+                    store_id,
+                    item_id,
+                    quantity,
+                    movement_type=stock.ADJUST_SUBTRACT,
+                    source=source,
+                    idempotency_key=f"ADJ-{client_ref}" if client_ref else None,
+                    actor=actor_id,
+                    notes=reason,
+                    allow_expired=True,
                 )
-            await conn.execute(
-                """INSERT INTO stock_movements
-                   (store_id, item_id, movement_type, quantity, reason, created_by,
-                    client_ref, created_at)
-                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8)""",
-                store_id,
-                item_id,
-                kind,
-                quantity,
-                reason,
-                actor_id or None,
-                client_ref,
-                now,
-            )
+            updated = await stock.get_item(conn, store_id, item_id)
     await _audit(db, store_id, actor_id, f"owner.inventory.{kind.lower()}", item_id)
-    return dict(row)
+    return updated
 
 
 async def list_movements(db: Any, store_id: str, item_id: str) -> list[dict[str, Any]]:
+    """Stock history of one batch, newest first, with the balance after each."""
     pool = await get_pg_connection(db)
-    rows = await pool.fetch(
-        """SELECT movement.*,
-                  SUM(CASE WHEN movement_type = 'IN' THEN quantity ELSE -quantity END)
-                    OVER (ORDER BY created_at, id) AS balance_after
-           FROM stock_movements AS movement
-           WHERE store_id = $1 AND item_id = $2
-           ORDER BY created_at DESC, id DESC LIMIT 100""",
-        store_id,
-        item_id,
-    )
-    return [dict(row) for row in rows]
+    async with pool.acquire() as conn:
+        rows = await stock.movements_for_batch(conn, store_id, item_id)
+        current = await conn.fetchval(
+            "SELECT current_quantity FROM batches WHERE store_id = $1 AND id = $2", store_id, item_id
+        )
+    balance = float(current or 0)
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        qty = float(row["quantity"])
+        source = row.get("source_document") or {}
+        if isinstance(source, str):
+            try:
+                import json as _json
+
+                source = _json.loads(source)
+            except ValueError:
+                source = {}
+        out.append(
+            {
+                "id": row["id"],
+                "store_id": row["store_id"],
+                "item_id": item_id,
+                "movement_type": "IN" if qty > 0 else "OUT",
+                "ledger_type": row["movement_type"],
+                "quantity": int(abs(qty)),
+                "reason": row.get("notes") or (source.get("reason") if isinstance(source, dict) else None),
+                "created_by": row.get("created_by"),
+                "created_at": row["created_at"],
+                "balance_after": int(balance),
+            }
+        )
+        balance -= qty
+    return out
 
 
 async def stock_summary(db: Any, store_id: str) -> dict[str, Any]:
     pool = await get_pg_connection(db)
-    row = await pool.fetchrow(
-        """SELECT
-             COUNT(*) AS total_items,
-             COALESCE(SUM(quantity), 0) AS total_units,
-             COALESCE(SUM(quantity * selling_price), 0) AS stock_value,
-             COUNT(*) FILTER (WHERE quantity <= reorder_level) AS low_stock,
-             COUNT(*) FILTER (WHERE expiry_date IS NOT NULL AND expiry_date < NOW() + INTERVAL '30 days') AS expiring_30,
-             COUNT(*) FILTER (WHERE expiry_date IS NOT NULL AND expiry_date < NOW() + INTERVAL '90 days') AS expiring_90
-           FROM inventory_items
-           WHERE store_id = $1 AND archived = FALSE""",
-        store_id,
-    )
-    return {
-        "totalItems": int(row["total_items"]) if row else 0,
-        "totalUnits": int(row["total_units"]) if row else 0,
-        "stockValue": round(float(row["stock_value"]), 2) if row else 0.0,
-        "lowStock": int(row["low_stock"]) if row else 0,
-        "expiring30": int(row["expiring_30"]) if row else 0,
-        "expiring90": int(row["expiring_90"]) if row else 0,
-    }
+    async with pool.acquire() as conn:
+        return await stock.summary(conn, store_id)
 
 
 async def import_template(
@@ -460,3 +476,20 @@ async def scan_bill_image(db: Any, store_id: str, actor_id: str, data: bytes) ->
         "storeId": store_id,
         "scannedBy": actor_id,
     }
+
+
+async def medicine_count(db: Any, store_id: str) -> int:
+    """Active medicines in the shop's stock list (stocked or not yet)."""
+    async with stock.pool_of(db).acquire() as conn:
+        return int(await conn.fetchval(
+            """SELECT count(*) FROM (
+                   SELECT product_id FROM stock_products
+                    WHERE store_id = $1 AND COALESCE(archived, FALSE) = FALSE
+                   UNION
+                   SELECT b.product_id FROM batches b
+                    WHERE b.store_id = $1 AND b.is_active = TRUE
+                      AND NOT EXISTS (SELECT 1 FROM stock_products p
+                                       WHERE p.store_id = b.store_id AND p.product_id = b.product_id)
+               ) AS medicines""",
+            store_id,
+        ) or 0)

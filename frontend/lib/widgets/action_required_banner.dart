@@ -43,6 +43,7 @@ class _ActionRequiredBannerState extends State<ActionRequiredBanner> {
       if (response.statusCode != 200) return;
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final items = data['items'] as List<dynamic>? ?? [];
+      if (!mounted) return;
       setState(() {
         _actions = items.whereType<Map<String, dynamic>>().toList(
           growable: false,
@@ -53,6 +54,7 @@ class _ActionRequiredBannerState extends State<ActionRequiredBanner> {
         AppSounds.playAlert();
       }
     } catch (_) {
+      if (!mounted) return;
       setState(() {
         _actions = [];
         _loading = false;

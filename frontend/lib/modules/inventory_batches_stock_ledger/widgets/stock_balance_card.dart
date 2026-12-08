@@ -43,6 +43,11 @@ class StockBalanceCard extends StatelessWidget {
         severityLabel = 'IN STOCK';
         break;
     }
+    if (item.notStocked) {
+      severityBg = AppTheme.slateBorder.withOpacity(0.5);
+      severityFg = AppTheme.slateDark;
+      severityLabel = 'NOT STOCKED YET';
+    }
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

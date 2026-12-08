@@ -1,12 +1,13 @@
 import '../core/api_client.dart';
 import '../core/app_config.dart';
+import '../core/stock_store.dart';
 import '../models/expiry.dart';
 
 class ExpiryRepository {
   ExpiryRepository(this._api);
   final ApiClient _api;
 
-  String get _base => '/stores/${AppConfig.storeId}/inventory/expiry';
+  String get _base => '/stores/${StockStore.idOr(AppConfig.storeId)}/inventory/expiry';
 
   Future<ExpirySummary> summary() async =>
       ExpirySummary.fromJson(await _api.get('$_base/summary') as Map<String, dynamic>);

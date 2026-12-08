@@ -15,6 +15,10 @@ class Medicine {
   final bool isActive;
   final List<MedicineBatchSummary> batches;
 
+  /// False for a medicine that has never had stock (no batches yet). It shows
+  /// as "Not stocked yet" and is not counted as low stock, like on Home.
+  final bool isStocked;
+
   const Medicine({
     required this.productId,
     required this.name,
@@ -30,9 +34,12 @@ class Medicine {
     this.lowStockThreshold = 20,
     this.isActive = true,
     this.batches = const [],
+    this.isStocked = true,
   });
 
-  bool get isLowStock => currentStock <= lowStockThreshold;
+  /// Same rule as Home and the Low stock page: unexpired stock at or below
+  /// the reorder level.
+  bool get isLowStock => isStocked && currentStock <= lowStockThreshold;
 
   int get totalBatches => batches.length;
 
@@ -85,6 +92,7 @@ class Medicine {
       lowStockThreshold: lowStockThreshold ?? this.lowStockThreshold,
       isActive: isActive ?? this.isActive,
       batches: batches ?? this.batches,
+      isStocked: isStocked,
     );
   }
 
@@ -128,7 +136,9 @@ class Medicine {
     if (json['strength'] != null) {
       strengthStr = json['strength'].toString();
     } else if (json['strength_value'] != null) {
-      strengthStr = '${json['strength_value']} ${json['strength_unit'] ?? 'mg'}';
+      final value = json['strength_value'];
+      final shown = value is num && value == value.roundToDouble() ? value.toInt().toString() : value.toString();
+      strengthStr = '$shown ${json['strength_unit'] ?? 'mg'}'.trim();
     }
 
     return Medicine(
@@ -136,7 +146,8 @@ class Medicine {
       name: (json['brand_name'] ?? json['name'] ?? '').toString(),
       genericName: (json['generic_name'] ?? json['genericName'] ?? '').toString(),
       strength: strengthStr,
-      form: (json['form'] ?? 'Tablet').toString(),
+      form: MedicineForms.normalize(json['form']?.toString(),
+          unit: (json['base_unit'] ?? json['sale_unit'] ?? json['saleUnit'])?.toString()),
       category: (json['category'] ?? 'Medicine').toString(),
       manufacturer: (json['manufacturer'] ?? '').toString(),
       packUnit: pack,
@@ -145,7 +156,16 @@ class Medicine {
       currentStock: (json['current_stock'] ?? json['currentStock'] as num?)?.toInt() ?? 0,
       lowStockThreshold: (json['low_stock_threshold'] ?? json['lowStockThreshold'] as num?)?.toInt() ?? 20,
       isActive: json['status'] == null ? (json['is_active'] ?? json['isActive'] ?? true) : json['status'] == 'active',
-      batches: [],
+      batches: [
+        for (final b in (json['batches'] as List<dynamic>? ?? const []))
+          if (b is Map && DateTime.tryParse('${b['expiry_date']}') != null)
+            MedicineBatchSummary(
+              batchNumber: '${b['batch_number'] ?? ''}',
+              expiryDate: DateTime.parse('${b['expiry_date']}'),
+              quantity: (b['quantity'] as num?)?.toInt() ?? 0,
+            ),
+      ],
+      isStocked: json['stocked'] != false,
     );
   }
 }
@@ -188,22 +208,117 @@ abstract class MedicineCategories {
   ];
 }
 
-/// Official Forms matching backend products validator
+/// Dosage forms. Each one has the unit stock is counted in and the usual
+/// pack, so a syrup is counted in bottles and a gel in tubes, not tablets.
+class DosageUnits {
+  final String saleUnit;
+  final String packUnit;
+  final int unitsPerPack;
+  const DosageUnits(this.saleUnit, this.packUnit, this.unitsPerPack);
+}
+
 abstract class MedicineForms {
   static const String tablet = 'Tablet';
-  static const String strip = 'Strip';
-  static const String bottle = 'Bottle';
+  static const String capsule = 'Capsule';
+  static const String syrup = 'Syrup';
+  static const String drops = 'Drops';
   static const String injection = 'Injection';
-  static const String tube = 'Tube';
+  static const String creamGel = 'Cream / Gel';
+  static const String powder = 'Powder';
+  static const String inhaler = 'Inhaler';
   static const String other = 'Other';
 
   static const List<String> all = [
     tablet,
-    strip,
-    bottle,
+    capsule,
+    syrup,
+    drops,
     injection,
-    tube,
+    creamGel,
+    powder,
+    inhaler,
     other,
   ];
+
+  static const Map<String, String> _codes = {
+    tablet: 'tablet',
+    capsule: 'capsule',
+    syrup: 'syrup',
+    drops: 'drops',
+    injection: 'injection',
+    creamGel: 'cream_gel',
+    powder: 'powder',
+    inhaler: 'inhaler',
+    other: 'other',
+  };
+
+  static const Map<String, DosageUnits> _units = {
+    tablet: DosageUnits('tablet', 'strip', 10),
+    capsule: DosageUnits('capsule', 'strip', 10),
+    syrup: DosageUnits('bottle', 'bottle', 1),
+    drops: DosageUnits('bottle', 'bottle', 1),
+    injection: DosageUnits('vial', 'vial', 1),
+    creamGel: DosageUnits('tube', 'tube', 1),
+    powder: DosageUnits('sachet', 'sachet', 1),
+    inhaler: DosageUnits('piece', 'piece', 1),
+    other: DosageUnits('piece', 'piece', 1),
+  };
+
+  /// Units stock can be counted in (same list as the stock module).
+  static const List<String> saleUnits = [
+    'tablet', 'capsule', 'bottle', 'vial', 'ampoule', 'tube', 'sachet', 'piece', 'ml', 'gm',
+  ];
+
+  /// The code sent to the server, e.g. "cream_gel".
+  static String code(String form) => _codes[normalize(form)] ?? 'other';
+
+  static DosageUnits unitsFor(String form) => _units[normalize(form)] ?? _units[other]!;
+
+  /// Reads a form from the server or older records ("strip", "bottle",
+  /// "tube" were packs, not forms). When the form says nothing useful the
+  /// stock unit decides, so a medicine counted in bottles is a syrup.
+  static String normalize(String? raw, {String? unit}) {
+    final r = (raw ?? '').trim().toLowerCase();
+    for (final e in _codes.entries) {
+      if (r == e.value || r == e.key.toLowerCase()) {
+        if (e.key == tablet && unit != null) return fromUnit(unit) ?? tablet;
+        return e.key;
+      }
+    }
+    switch (r) {
+      case 'strip':
+        return tablet;
+      case 'bottle':
+      case 'liquid':
+      case 'suspension':
+        return syrup;
+      case 'tube':
+      case 'cream':
+      case 'gel':
+      case 'ointment':
+        return creamGel;
+    }
+    return (unit != null ? fromUnit(unit) : null) ?? (r.isEmpty ? tablet : other);
+  }
+
+  /// Form implied by a stock unit, or null for tablets / unknown.
+  static String? fromUnit(String unit) {
+    switch (unit.trim().toLowerCase()) {
+      case 'capsule':
+        return capsule;
+      case 'bottle':
+      case 'ml':
+        return syrup;
+      case 'vial':
+      case 'ampoule':
+        return injection;
+      case 'tube':
+      case 'gm':
+        return creamGel;
+      case 'sachet':
+        return powder;
+    }
+    return null;
+  }
 }
 

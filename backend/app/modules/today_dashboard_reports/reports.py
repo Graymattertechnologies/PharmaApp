@@ -101,86 +101,59 @@ async def trend(pool: Pool, store_id: str, today: date) -> TrendResponse:
 
 
 async def stock_now(pool: Pool, store_id: str, today: date) -> StockNow:
-    """Current stock health from batches + inventory_thresholds (Members 5/6's tables).
-
-    Returns available=False when their tables are not merged yet, so the frontend
-    shows dashes instead of false zeros.
-    """
+    """Current stock health from the shop's stock list (batches + stock_products)."""
     has_tables = await pool.fetchval(
-        """
-        SELECT CASE WHEN to_regclass('batches') IS NOT NULL
-                     AND to_regclass('inventory_thresholds') IS NOT NULL
-                    THEN 1 ELSE 0 END
-        """
+        "SELECT to_regclass('batches') IS NOT NULL AND to_regclass('stock_products') IS NOT NULL"
     )
     if not has_tables:
-        return StockNow(available=False, note="Inventory module has not been merged yet.")
+        return StockNow(available=False, note="Inventory data is unavailable.")
 
-    expiring_30 = await pool.fetch(
-        """
-        SELECT COUNT(*) AS n, COALESCE(SUM(b.mrp * b.current_quantity), 0) AS value
+    window = """
         FROM batches b
+        LEFT JOIN stock_products p ON p.store_id = b.store_id AND p.product_id = b.product_id
         WHERE b.store_id = $1
           AND b.is_active
           AND b.current_quantity > 0
-          AND b.expiry_date BETWEEN $2::date AND $2::date + INTERVAL '30 days'
-        """,
-        store_id,
-        today,
+          AND NOT COALESCE(p.archived, FALSE)
+          AND b.expiry_date BETWEEN $2::date + $3::int AND $2::date + $4::int
+    """
+    row30 = await pool.fetchrow(
+        "SELECT COUNT(*) AS n, COALESCE(SUM(b.mrp * b.current_quantity), 0) AS value" + window,
+        store_id, today, 0, 30,
     )
-    expiring_60 = await pool.fetchval(
+    expiring_60 = await pool.fetchval("SELECT COUNT(*)" + window, store_id, today, 31, 60)
+    expiring_90 = await pool.fetchval("SELECT COUNT(*)" + window, store_id, today, 61, 90)
+    low = await pool.fetchrow(
         """
-        SELECT COUNT(*) FROM batches b
-        WHERE b.store_id = $1
-          AND b.is_active
-          AND b.current_quantity > 0
-          AND b.expiry_date BETWEEN $2::date + INTERVAL '31 days'
-                                AND $2::date + INTERVAL '60 days'
-        """,
-        store_id,
-        today,
-    )
-    expiring_90 = await pool.fetchval(
-        """
-        SELECT COUNT(*) FROM batches b
-        WHERE b.store_id = $1
-          AND b.is_active
-          AND b.current_quantity > 0
-          AND b.expiry_date BETWEEN $2::date + INTERVAL '61 days'
-                                AND $2::date + INTERVAL '90 days'
-        """,
-        store_id,
-        today,
-    )
-    low = await pool.fetch(
-        """
-        SELECT COUNT(*) AS n,
-               COUNT(*) FILTER (
-                   WHERE COALESCE(current_quantity, 0) = 0
-               ) AS out_of_stock
+        SELECT COUNT(*) AS n, COUNT(*) FILTER (WHERE qty <= 0) AS out_of_stock
         FROM (
-            SELECT COALESCE(SUM(b.current_quantity), 0) AS current_quantity
-            FROM products p
-            JOIN inventory_thresholds th
-                 ON th.product_id = p.id AND th.store_id = p.store_id
-            LEFT JOIN batches b
-                 ON b.product_id = p.id AND b.store_id = p.store_id AND b.is_active
-            WHERE p.store_id = $1
-            GROUP BY p.id, th.reorder_point
-            HAVING COALESCE(SUM(b.current_quantity), 0) < th.reorder_point
+            SELECT p.product_id, p.name, p.base_unit,
+                   COALESCE(SUM(b.current_quantity) FILTER (
+                       WHERE b.is_active AND b.expiry_date >= $2::date), 0) AS qty,
+                   COALESCE(t.reorder_point, 10) AS reorder_level
+            FROM stock_products p
+            JOIN batches b ON b.store_id = p.store_id AND b.product_id = p.product_id
+            LEFT JOIN inventory_thresholds t
+                 ON t.store_id = p.store_id AND t.product_id = p.product_id
+            WHERE p.store_id = $1 AND NOT COALESCE(p.archived, FALSE)
+            GROUP BY p.product_id, p.name, p.base_unit, t.reorder_point
+            HAVING COUNT(b.id) FILTER (WHERE b.is_active) > 0
+               AND COALESCE(SUM(b.current_quantity) FILTER (
+                       WHERE b.is_active AND b.expiry_date >= $2::date), 0)
+                   <= COALESCE(t.reorder_point, 10)
         ) items
         """,
         store_id,
+        today,
     )
-    row30 = expiring_30[0]
     return StockNow(
         available=True,
         expiring_30=row30["n"],
         expiring_30_value_paise=_to_paise(row30["value"]),
         expiring_60=expiring_60,
         expiring_90=expiring_90,
-        below_minimum=low[0]["n"],
-        out_of_stock=low[0]["out_of_stock"],
+        below_minimum=low["n"],
+        out_of_stock=low["out_of_stock"],
     )
 
 
@@ -257,10 +230,11 @@ async def purchase_register(
         """
         SELECT COUNT(*)
         FROM purchase_invoices pi
-        LEFT JOIN suppliers s ON s.id = pi.supplier_id AND s.store_id = pi.store_id
-        WHERE pi.store_id = $1
+        LEFT JOIN suppliers s ON s.id::text = pi.supplier_id::text AND s.store_id::text = pi.store_id::text
+        WHERE pi.store_id::text = $1
           AND pi.status = 'CONFIRMED'
-          AND ($2::text = '' OR pi.invoice_no ILIKE $3 OR s.name ILIKE $3)
+          AND ($2::text = '' OR pi.invoice_number ILIKE $3
+               OR COALESCE(pi.supplier_name, s.name) ILIKE $3)
         """,
         store_id,
         query or "",
@@ -268,15 +242,17 @@ async def purchase_register(
     )
     rows = await pool.fetch(
         """
-        SELECT pi.id, pi.invoice_no, pi.invoice_date, s.name AS supplier,
-               pi.total_amount,
+        SELECT pi.id, pi.invoice_number AS invoice_no, pi.invoice_date,
+               COALESCE(pi.supplier_name, s.name) AS supplier,
+               COALESCE(pi.grand_total, pi.total_amount) AS total_amount,
                (SELECT COUNT(*) FROM purchase_invoice_items pl
-                WHERE pl.invoice_id = pi.id) AS item_count
+                WHERE pl.purchase_invoice_id = pi.id) AS item_count
         FROM purchase_invoices pi
-        LEFT JOIN suppliers s ON s.id = pi.supplier_id AND s.store_id = pi.store_id
-        WHERE pi.store_id = $1
+        LEFT JOIN suppliers s ON s.id::text = pi.supplier_id::text AND s.store_id::text = pi.store_id::text
+        WHERE pi.store_id::text = $1
           AND pi.status = 'CONFIRMED'
-          AND ($2::text = '' OR pi.invoice_no ILIKE $3 OR s.name ILIKE $3)
+          AND ($2::text = '' OR pi.invoice_number ILIKE $3
+               OR COALESCE(pi.supplier_name, s.name) ILIKE $3)
         ORDER BY pi.invoice_date DESC NULLS LAST, pi.id DESC
         LIMIT $4 OFFSET $5
         """,
@@ -294,19 +270,20 @@ async def purchase_register(
     invoice_ids = [r["id"] for r in rows]
     line_rows = await pool.fetch(
         """
-        SELECT pl.invoice_id, p.name AS medicine, pl.batch_number, pl.expiry_date,
-               pl.quantity, pl.line_amount
+        SELECT pl.purchase_invoice_id AS invoice_id,
+               COALESCE(pl.product_name, pl.medicine_name, pl.raw_medicine_name) AS medicine,
+               pl.batch_number, pl.expiry_date,
+               pl.quantity, pl.line_total AS line_amount
         FROM purchase_invoice_items pl
-        JOIN purchase_invoices pi ON pi.id = pl.invoice_id AND pi.store_id = $2
-        JOIN products p ON p.id = pl.product_id AND p.store_id = pi.store_id
-        WHERE pl.invoice_id = ANY($1)
+        JOIN purchase_invoices pi ON pi.id = pl.purchase_invoice_id AND pi.store_id::text = $2
+        WHERE pl.purchase_invoice_id = ANY($1)
         """,
         invoice_ids,
         store_id,
     )
     lines_by_invoice: dict[str, list[PurchaseLine]] = {}
     for lr in line_rows:
-        lines_by_invoice.setdefault(lr["invoice_id"], []).append(
+        lines_by_invoice.setdefault(str(lr["invoice_id"]), []).append(
             PurchaseLine(
                 medicine=lr["medicine"],
                 batch_no=lr["batch_number"],

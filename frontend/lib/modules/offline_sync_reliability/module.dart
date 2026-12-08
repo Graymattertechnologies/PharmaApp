@@ -166,7 +166,10 @@ class _M12RouterViewState extends State<_M12RouterView> {
   @override
   void initState() {
     super.initState();
-    _router = buildRouter(initialLocation: widget.initialRoute);
+    // Opened from Help / Report an issue: tickets only, no M12 home page.
+    _router = widget.initialRoute.startsWith('/support')
+        ? buildSupportRouter(initialLocation: widget.initialRoute)
+        : buildRouter(initialLocation: widget.initialRoute);
   }
 
   @override

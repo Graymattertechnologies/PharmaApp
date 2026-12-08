@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/brand_colors.dart';
+
 /// Semantic status colours used by sync surfaces. Text on each background meets
 /// WCAG AA; status is always also conveyed by text, never colour alone.
 @immutable
@@ -66,7 +68,10 @@ ThemeData buildTheme(Brightness brightness) {
   const radius = BorderRadius.all(Radius.circular(10));
   return base.copyWith(
     extensions: [brightness == Brightness.light ? StatusColors.light : StatusColors.dark],
-    appBarTheme: AppBarTheme(
+    // Light mode uses the app header (dark green, white text) like Home.
+    appBarTheme: brightness == Brightness.light
+        ? BrandColors.appBar.copyWith(centerTitle: false)
+        : AppBarTheme(
       backgroundColor: scheme.surfaceContainer,
       surfaceTintColor: Colors.transparent,
       titleTextStyle: base.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, color: scheme.onSurface),

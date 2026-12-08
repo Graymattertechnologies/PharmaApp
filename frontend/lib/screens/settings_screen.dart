@@ -11,7 +11,9 @@ import '../core/widgets/module_drawer.dart';
 import '../l10n/strings.dart';
 import '../utils/payments.dart';
 import '../utils/toast.dart';
+import '../widgets/action_required_banner.dart';
 import '../widgets/app_shell.dart';
+import 'reminder_settings_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -808,6 +810,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final settingsBody = ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Pending account steps; the Settings tab shows their count as a badge.
+          const ActionRequiredBanner(),
           if (widget.passwordUpdated)
             Card(
               color: const Color(0xFFE6F4F1),
@@ -956,6 +960,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
             ],
           ),
+          // Shop-level settings that used to sit in the dashboard module list.
+          if (!_isAdmin) ...[
+            ListTile(
+              key: const Key('settings_shop_details'),
+              leading: const Icon(Icons.storefront_outlined),
+              title: const Text('Shop details'),
+              subtitle: const Text('Name, address, licence and staff'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).pushNamed('/shop'),
+            ),
+            ListTile(
+              key: const Key('settings_reminders'),
+              leading: const Icon(Icons.chat_outlined),
+              title: const Text('Reminder & WhatsApp settings'),
+              subtitle: const Text('When and how customers are reminded'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ReminderSettingsScreen(),
+                ),
+              ),
+            ),
+            ListTile(
+              key: const Key('settings_sync'),
+              leading: const Icon(Icons.cloud_sync_outlined),
+              title: const Text('Sync status'),
+              subtitle: const Text('Offline changes waiting to upload'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).pushNamed('/offline-sync'),
+            ),
+          ],
           // Steps the account still has to complete (password, contact
           // verification, profile). The same list drives the banner, the
           // popup and the action-required emails.
@@ -1105,20 +1140,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               subtitle: const Text('Monitor and resolve owner reports'),
               onTap: () => Navigator.of(context).pushNamed('/admin-issues'),
             )
-          else ...[
+          else
+            // Help and issue reports open the same support tickets screen.
             ListTile(
-              leading: const Icon(Icons.report_problem_outlined),
-              title: const Text('Report an issue'),
-              subtitle: const Text('Tell the admin about a problem or bug'),
-              onTap: () => Navigator.of(context).pushNamed('/support'),
-            ),
-            ListTile(
+              key: const Key('settings_help'),
               leading: const Icon(Icons.help_outline),
-              title: Text(tr('helpSupport')),
-              subtitle: const Text('Support tickets and assistance'),
+              title: const Text('Help / Report an issue'),
+              subtitle: const Text('Ask for help or tell us about a problem'),
               onTap: () => Navigator.of(context).pushNamed('/support'),
             ),
-          ],
           ListTile(
             leading: const Icon(Icons.description_outlined),
             title: const Text('Terms of Use'),
@@ -1139,7 +1169,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     if (!widget.embedded) {
       return AppShell(
-        selectedTab: 4,
+        selectedTab: _isAdmin ? AppTab.settings : AppTab.none,
         body: settingsBody,
       );
     }

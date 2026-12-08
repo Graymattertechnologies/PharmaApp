@@ -4,6 +4,7 @@ import '../../../core/api/api_client.dart';
 import '../models/goods_receipt.dart';
 import '../models/purchase_order.dart';
 import '../models/supplier.dart';
+import '../../../core/stock_store.dart';
 
 /// Feature service for managing Suppliers, Purchase Orders, and Goods Receipts.
 /// Uses the central ApiClient for all network communication while maintaining
@@ -23,17 +24,19 @@ class SupplierPOService {
   }
 
   final ApiClient _apiClient;
-  String _storeId = 'main_store';
+  // Set only by tests / tools; otherwise the signed-in shop is used.
+  String? _storeIdOverride;
 
   String get baseUrl => _apiClient.baseUrl;
-  String get storeId => _storeId;
+  String get storeId => _storeIdOverride ?? StockStore.id;
+  String get _storeId => storeId;
 
   void configure({String? baseUrl, String? storeId}) {
     if (baseUrl != null) {
       _apiClient.setBaseUrl(baseUrl);
     }
     if (storeId != null) {
-      _storeId = storeId;
+      _storeIdOverride = storeId;
     }
   }
 

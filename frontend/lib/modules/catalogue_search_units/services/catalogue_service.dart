@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../../api_session.dart';
 import '../../../core/app_config.dart';
 import '../models/medicine_model.dart';
 
@@ -12,7 +13,11 @@ class CatalogueService extends ChangeNotifier {
 
   CatalogueService._internal() {
     _seedDefaultData();
+    _showingSamples = true;
   }
+
+  /// True while the built-in sample medicines are on screen.
+  bool _showingSamples = false;
 
   final List<Medicine> _medicines = [];
   bool _isLoading = false;
@@ -25,6 +30,42 @@ class CatalogueService extends ChangeNotifier {
   int get totalMedicines => _medicines.length;
   int get activeMedicinesCount => _medicines.where((m) => m.isActive).length;
   int get lowStockCount => _medicines.where((m) => m.isActive && m.isLowStock).length;
+
+  /// Signed in to a real shop: the catalogue is then the shop's stock list
+  /// (same medicines and stock as Stock & batches, Home and Low stock), so the
+  /// built-in sample medicines are not shown and every change goes to the server.
+  static bool get isShopMode =>
+      (ApiSession.accessToken ?? '').isNotEmpty &&
+      (ApiSession.user['ownerStoreId'] ?? ApiSession.user['storeId'] ?? '').toString().isNotEmpty;
+
+  Map<String, String> get _headers => ApiSession.headers;
+
+  /// Error text from a failed API call, e.g. "Dolo 650mg is already in your medicines."
+  static String _errorOf(http.Response res) {
+    try {
+      final body = jsonDecode(res.body);
+      if (body is Map) {
+        final text = body['message'] ?? body['detail'];
+        if (text is String && text.isNotEmpty) return text;
+      }
+    } catch (_) {}
+    return 'Could not save (error ${res.statusCode}). Try again.';
+  }
+
+  Map<String, dynamic> _payload(Medicine med, {int? lowStockThreshold}) => {
+        'brand_name': med.name,
+        'generic_name': med.genericName.isNotEmpty ? med.genericName : null,
+        'manufacturer': med.manufacturer.isNotEmpty ? med.manufacturer : null,
+        'strength_value': _extractNumericStrength(med.strength),
+        'strength_unit': _extractStrengthUnit(med.strength),
+        'form': MedicineForms.code(med.form),
+        'category': _mapCategoryToBackend(med.category),
+        'base_unit': med.saleUnit.toLowerCase(),
+        'unit_conversions': [
+          {'pack_unit': med.packUnit.toLowerCase(), 'factor': med.unitsPerPack}
+        ],
+        if (lowStockThreshold != null) 'low_stock_threshold': lowStockThreshold,
+      };
 
   // ===========================================================================
   // UNIT CONVERSION ENGINE (Pure Functions matching Golden Contract)
@@ -151,6 +192,31 @@ class CatalogueService extends ChangeNotifier {
     if (unitsPerPack < 1) {
       throw Exception('Pack-to-unit conversion factor must be at least 1.');
     }
+    if (isShopMode) {
+      final draft = Medicine(
+        productId: '',
+        name: name.trim(),
+        genericName: genericName.trim(),
+        strength: strength.trim(),
+        form: form.trim(),
+        category: category.trim(),
+        manufacturer: manufacturer.trim(),
+        packUnit: packUnit.trim(),
+        saleUnit: saleUnit.trim(),
+        unitsPerPack: unitsPerPack,
+      );
+      final res = await http
+          .post(
+            Uri.parse('${AppConfig.baseUrl}/products'),
+            headers: _headers,
+            body: jsonEncode({..._payload(draft, lowStockThreshold: lowStockThreshold), 'catalogue_scope': 'shop'}),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode != 201 && res.statusCode != 200) throw Exception(_errorOf(res));
+      final id = (jsonDecode(res.body) as Map<String, dynamic>)['id'].toString();
+      await syncFromBackend();
+      return getByProductId(id) ?? draft;
+    }
     if (hasDuplicateActive(name: name, strength: strength, form: form)) {
       throw Exception(
         'An active medicine with name "$name", strength "$strength", and form "$form" already exists.',
@@ -190,7 +256,7 @@ class CatalogueService extends ChangeNotifier {
         'manufacturer': newMed.manufacturer.isNotEmpty ? newMed.manufacturer : null,
         'strength_value': _extractNumericStrength(newMed.strength),
         'strength_unit': _extractStrengthUnit(newMed.strength),
-        'form': newMed.form.toLowerCase(),
+        'form': MedicineForms.code(newMed.form),
         'category': _mapCategoryToBackend(newMed.category),
         'base_unit': newMed.saleUnit.toLowerCase(),
         'unit_conversions': [
@@ -212,6 +278,18 @@ class CatalogueService extends ChangeNotifier {
   }
 
   Future<Medicine> updateMedicine(Medicine updated) async {
+    if (isShopMode) {
+      final res = await http
+          .put(
+            Uri.parse('${AppConfig.baseUrl}/products/${updated.productId}'),
+            headers: _headers,
+            body: jsonEncode(_payload(updated, lowStockThreshold: updated.lowStockThreshold)),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200) throw Exception(_errorOf(res));
+      await syncFromBackend();
+      return getByProductId(updated.productId) ?? updated;
+    }
     final index = _medicines.indexWhere((m) => m.productId == updated.productId);
     if (index == -1) {
       throw Exception('Medicine not found: ${updated.productId}');
@@ -237,7 +315,7 @@ class CatalogueService extends ChangeNotifier {
         'manufacturer': updated.manufacturer,
         'strength_value': _extractNumericStrength(updated.strength),
         'strength_unit': _extractStrengthUnit(updated.strength),
-        'form': updated.form.toLowerCase(),
+        'form': MedicineForms.code(updated.form),
         'category': _mapCategoryToBackend(updated.category),
         'base_unit': updated.saleUnit.toLowerCase(),
         'unit_conversions': [
@@ -255,6 +333,7 @@ class CatalogueService extends ChangeNotifier {
   }
 
   Future<void> deactivateMedicine(String productId) async {
+    if (isShopMode) return _setActive(productId, false);
     final index = _medicines.indexWhere((m) => m.productId == productId);
     if (index != -1) {
       _medicines[index] = _medicines[index].copyWith(isActive: false);
@@ -267,7 +346,17 @@ class CatalogueService extends ChangeNotifier {
     }
   }
 
+  Future<void> _setActive(String productId, bool active) async {
+    final action = active ? 'reactivate' : 'deactivate';
+    final res = await http
+        .post(Uri.parse('${AppConfig.baseUrl}/products/$productId/$action'), headers: _headers)
+        .timeout(const Duration(seconds: 8));
+    if (res.statusCode != 200) throw Exception(_errorOf(res));
+    await syncFromBackend();
+  }
+
   Future<void> reactivateMedicine(String productId) async {
+    if (isShopMode) return _setActive(productId, true);
     final index = _medicines.indexWhere((m) => m.productId == productId);
     if (index != -1) {
       _medicines[index] = _medicines[index].copyWith(isActive: true);
@@ -281,11 +370,30 @@ class CatalogueService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final uri = Uri.parse('${AppConfig.baseUrl}/products?status=all');
-      final res = await http.get(uri).timeout(const Duration(seconds: 5));
+      final shop = isShopMode;
+      if (shop && _showingSamples) {
+        // Never show sample medicines (with made-up stock) to a real shop.
+        _medicines.clear();
+        _showingSamples = false;
+        notifyListeners();
+      }
+      final uri = Uri.parse('${AppConfig.baseUrl}/products?status=all&limit=200');
+      var res = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 8));
+      // An expired sign-in: renew it once and ask again.
+      if (res.statusCode == 401 && await ApiSession.refresh()) {
+        res = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 8));
+      }
       if (res.statusCode == 200) {
         final List<dynamic> list = jsonDecode(utf8.decode(res.bodyBytes));
-        if (list.isNotEmpty) {
+        if (shop) {
+          // The shop's stock list replaces the sample medicines entirely.
+          _medicines
+            ..clear()
+            ..addAll([
+              for (final item in list)
+                if (item is Map<String, dynamic>) Medicine.fromJson(item),
+            ]);
+        } else if (list.isNotEmpty) {
           for (final item in list) {
             if (item is Map<String, dynamic>) {
               final med = Medicine.fromJson(item);
@@ -298,9 +406,15 @@ class CatalogueService extends ChangeNotifier {
             }
           }
         }
+      } else if (shop) {
+        _lastError = res.statusCode == 401
+            ? 'Your sign-in has expired. Please sign out and sign in again.'
+            : 'Could not load your medicines. Pull to refresh or try again.';
       }
     } catch (e) {
-      _lastError = 'Working in offline mode (mock dataset active)';
+      _lastError = isShopMode
+          ? "Can't reach the server. Showing the last list loaded."
+          : 'Working in offline mode (mock dataset active)';
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -393,7 +507,7 @@ class CatalogueService extends ChangeNotifier {
         name: 'Betadine Ointment 5%',
         genericName: 'Povidone Iodine',
         strength: '5 % w/w',
-        form: 'Tube',
+        form: MedicineForms.creamGel,
         category: 'Derma and skin care',
         manufacturer: 'Win-Medicare',
         packUnit: 'tube',
@@ -408,7 +522,7 @@ class CatalogueService extends ChangeNotifier {
         name: 'Benadryl Cough Syrup',
         genericName: 'Diphenhydramine HCl',
         strength: '14.08 mg / 5ml',
-        form: 'Bottle',
+        form: MedicineForms.syrup,
         category: 'Medicine',
         manufacturer: 'Johnson & Johnson',
         packUnit: 'bottle',

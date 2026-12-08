@@ -28,7 +28,7 @@ class SuppliersPurchaseOrdersScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const AppShell(
-      selectedTab: 3,
+      selectedTab: AppTab.purchases,
       body: TransactionsHubScreen(showTopBar: false),
     );
   }

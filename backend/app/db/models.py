@@ -34,7 +34,7 @@ JsonType = JSON().with_variant(JSONB, "postgresql")
 
 
 class Customer(Base):
-    __tablename__ = "customers"
+    __tablename__ = "crm_customers"  # "customers" is the billing table in schema.sql
     __table_args__ = (
         UniqueConstraint("store_id", "id", name="uq_customers_store_id_id"),
         Index(
@@ -75,7 +75,7 @@ class Refill(Base):
     __tablename__ = "refills"
     __table_args__ = (
         ForeignKeyConstraint(
-            ["store_id", "customer_id"], ["customers.store_id", "customers.id"],
+            ["store_id", "customer_id"], ["crm_customers.store_id", "crm_customers.id"],
             name="fk_refills_store_customer", ondelete="RESTRICT",
         ),
         UniqueConstraint("store_id", "id", name="uq_refills_store_id"),
@@ -111,7 +111,7 @@ class ReminderEvent(Base):
             name="fk_reminder_events_store_refill", ondelete="RESTRICT",
         ),
         ForeignKeyConstraint(
-            ["store_id", "customer_id"], ["customers.store_id", "customers.id"],
+            ["store_id", "customer_id"], ["crm_customers.store_id", "crm_customers.id"],
             name="fk_reminder_events_store_customer", ondelete="RESTRICT",
         ),
         UniqueConstraint("store_id", "id", name="uq_reminder_events_store_id"),
@@ -137,7 +137,7 @@ class ReminderLog(Base):
     __tablename__ = "reminder_logs"
     __table_args__ = (
         ForeignKeyConstraint(
-            ["store_id", "customer_id"], ["customers.store_id", "customers.id"],
+            ["store_id", "customer_id"], ["crm_customers.store_id", "crm_customers.id"],
             name="fk_reminder_logs_store_customer", ondelete="RESTRICT",
         ),
         UniqueConstraint("store_id", "idempotency_key", name="uq_reminder_logs_store_key"),
@@ -156,10 +156,10 @@ class ReminderLog(Base):
 
 
 class Prescription(Base):
-    __tablename__ = "prescriptions"
+    __tablename__ = "crm_prescriptions"  # "prescriptions" is the app prescriptions table in schema.sql
     __table_args__ = (
         ForeignKeyConstraint(
-            ["store_id", "customer_id"], ["customers.store_id", "customers.id"],
+            ["store_id", "customer_id"], ["crm_customers.store_id", "crm_customers.id"],
             name="fk_prescriptions_store_customer", ondelete="RESTRICT",
         ),
         Index("ix_prescriptions_store_customer", "store_id", "customer_id"),
@@ -197,7 +197,7 @@ class UdhaarAccount(Base):
     __tablename__ = "udhaar_accounts"
     __table_args__ = (
         ForeignKeyConstraint(
-            ["store_id", "customer_id"], ["customers.store_id", "customers.id"],
+            ["store_id", "customer_id"], ["crm_customers.store_id", "crm_customers.id"],
             name="fk_udhaar_accounts_store_customer", ondelete="RESTRICT",
             deferrable=True, initially="DEFERRED",
         ),
@@ -223,7 +223,7 @@ class UdhaarTransaction(Base):
             name="fk_udhaar_transactions_account", ondelete="RESTRICT",
         ),
         ForeignKeyConstraint(
-            ["store_id", "customer_id"], ["customers.store_id", "customers.id"],
+            ["store_id", "customer_id"], ["crm_customers.store_id", "crm_customers.id"],
             name="fk_udhaar_transactions_store_customer", ondelete="RESTRICT",
             deferrable=True, initially="DEFERRED",
         ),
@@ -252,7 +252,7 @@ class UdhaarReminderLog(Base):
     __tablename__ = "udhaar_reminder_log"
     __table_args__ = (
         ForeignKeyConstraint(
-            ["store_id", "customer_id"], ["customers.store_id", "customers.id"],
+            ["store_id", "customer_id"], ["crm_customers.store_id", "crm_customers.id"],
             name="fk_udhaar_reminder_customer", ondelete="RESTRICT",
         ),
         CheckConstraint("amount_at_send > 0", name="ck_udhaar_reminder_positive_amount"),

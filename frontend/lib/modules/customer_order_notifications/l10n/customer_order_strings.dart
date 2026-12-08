@@ -32,6 +32,14 @@ class CustomerOrderStrings {
   String get customer => t('కస్టమర్', 'Customer');
   String get chooseCustomer => t('కస్టమర్‌ను ఎంచుకోండి', 'Choose customer');
   String get searchCustomer => t('పేరు లేదా ఫోన్ వెతకండి', 'Search name or phone');
+  String get customerName => t('కస్టమర్ పేరు', 'Customer name');
+  String get existingCustomer => t('సేవ్ చేసిన కస్టమర్', 'Saved customer');
+  String get newCustomerHint =>
+      t('కొత్త కస్టమర్ – ఆర్డర్‌తో పాటు సేవ్ అవుతారు', 'New customer – saved with this order');
+  String get mobileOptional => t('మొబైల్ నంబర్ (ఐచ్ఛికం)', 'Mobile number (optional)');
+  String get invalidMobile => t('సరైన 10 అంకెల మొబైల్ ఇవ్వండి', 'Enter a valid 10-digit mobile');
+  String get whatsappConsentLabel =>
+      t('వాట్సాప్ మెసేజ్‌లకు కస్టమర్ అంగీకరించారు', 'Customer agreed to WhatsApp messages');
   String get noWhatsappConsent => t('వాట్సాప్ అనుమతి లేదు', 'No WhatsApp consent');
   String get medicines => t('మందులు', 'Medicines');
   String get medicineName => t('మందు పేరు', 'Medicine name');
@@ -65,6 +73,11 @@ class CustomerOrderStrings {
   String get statusOrderedHint => t('సరఫరాదారు నుండి రావలసి ఉంది.', 'Waiting for it to arrive from the supplier.');
   String get statusDelayedHint =>
       t('కస్టమర్‌కు ఇంకా ఎంత సమయం పడుతుందో తెలపండి.', 'Tell the customer how much longer it will take.');
+  String get statusCancelledHint => t(
+    'కస్టమర్‌కు ఈ మందు అక్కర్లేదు. మెసేజ్‌లలో చేర్చము. పొరపాటైతే మళ్లీ మార్చవచ్చు.',
+    'The customer no longer wants this medicine. It is left out of messages. You can change it back if this was a mistake.',
+  );
+  String get cancelledNotNeeded => t('రద్దు · కస్టమర్‌కు అక్కర్లేదు', 'Cancelled · customer no longer needs it');
   String get statusArrivedHint => t('మందు షాప్‌కు వచ్చింది.', 'The medicine is at the pharmacy.');
   String get delayedBy => t('ఎన్ని రోజులు ఆలస్యం', 'Delayed by (days)');
   String get delayedByHint => t(
@@ -83,6 +96,16 @@ class CustomerOrderStrings {
   String get verifiedReadyToCollect => t('తనిఖీ చేశాము · తీసుకెళ్లడానికి సిద్ధం', 'Verified · ready to collect');
   String get arrivedBeingChecked => t('వచ్చింది · తనిఖీ చేయాలి', 'Arrived · waiting for pharmacist check');
   String get delayedNoNewDate => t('ఆలస్యం · కొత్త తేదీ ఇంకా లేదు', 'Delayed · no new date yet');
+  String get givenToCustomer => t('కస్టమర్‌కు ఇచ్చేశాము', 'Given to the customer');
+  String get handOverReady => t('సిద్ధమైన మందులు ఇవ్వండి', 'Hand over ready medicines');
+  String get handOverTitle => t('సిద్ధమైన మందులు మాత్రమే ఇవ్వాలా?', 'Hand over only the ready medicines?');
+  String get handOverNow => t('ఇప్పుడు ఇస్తున్నవి', 'Giving now');
+  String get stillToCome => t('ఇంకా రావాల్సినవి – ఆర్డర్ తెరిచే ఉంటుంది', 'Still to come – the order stays open');
+  String handOverCount(int n) => t('$n మందు(లు) ఇవ్వండి', n == 1 ? 'Hand over 1 medicine' : 'Hand over $n medicines');
+  String partlyCollected(int given, int total) => t(
+    '$total లో $given మందులు ఇచ్చేశాము. మిగతావి వచ్చాక ఇవ్వండి.',
+    '$given of $total medicines given. The rest will be handed over when they arrive.',
+  );
   String delayedNowExpected(String eta) => t('ఆలస్యం · $eta', 'Delayed · $eta');
   String reasonLabel(String reason) => t('కారణం: $reason', 'Reason: $reason');
   String get etaDays => t('ఎన్ని రోజుల్లో వస్తుంది', 'Arrives in (days)');
@@ -91,9 +114,8 @@ class CustomerOrderStrings {
   String get save => t('సేవ్', 'Save');
   String get cancel => t('రద్దు', 'Cancel');
   String get etaNotSet => t('ETA ఇంకా లేదు', 'No ETA yet');
-  String etaInDays(int days) => days == 0
-      ? t('ఈ రోజు', 'Today')
-      : t('$days రోజుల్లో', days == 1 ? 'In 1 day' : 'In $days days');
+  String etaInDays(int days) =>
+      days == 0 ? t('ఈ రోజు', 'Today') : t('$days రోజుల్లో', days == 1 ? 'In 1 day' : 'In $days days');
   String expectedOn(String date) => t('$date లోపు', 'By $date');
   String poLabel(String po) => 'PO: $po';
   String itemCount(int count) => t('$count మందులు', count == 1 ? '1 medicine' : '$count medicines');
@@ -138,6 +160,8 @@ class CustomerOrderStrings {
     'arrived' => t('వచ్చింది', 'Arrived'),
     'verified' => t('తనిఖీ చేశాము', 'Verified'),
     'delayed' => t('ఆలస్యం', 'Delayed'),
+    'collected' => t('ఇచ్చేశాము', 'Collected'),
+    'cancelled' => t('రద్దు', 'Cancelled'),
     _ => status,
   };
 
@@ -155,6 +179,8 @@ class CustomerOrderStrings {
       'ముందుగా ఒక మందుకు ETA ఇవ్వండి లేదా "ఆలస్యం"గా గుర్తించండి.',
       'Set an ETA or mark a medicine as Delayed first.',
     ),
+    'ITEM_NOT_VERIFIED' => t('తనిఖీ చేసిన మందులు మాత్రమే ఇవ్వగలము.', 'Only verified medicines can be handed over.'),
+    'ITEM_COLLECTED' => t('ఈ మందు ఇప్పటికే కస్టమర్‌కు ఇచ్చేశాము.', 'This medicine was already given to the customer.'),
     'NO_VERIFIED_ITEMS' => t(
       'ముందుగా కనీసం ఒక మందును "తనిఖీ చేశాము"గా గుర్తించండి.',
       'Mark at least one medicine as Verified first.',

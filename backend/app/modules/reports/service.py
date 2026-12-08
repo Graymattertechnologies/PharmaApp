@@ -1,6 +1,7 @@
 from datetime import datetime, time, timedelta, timezone
 from typing import Any
 
+from app.modules.stock import core as stock
 from app.core.errors import ApiError
 from app.db.postgres import get_pg_connection
 
@@ -77,23 +78,15 @@ async def overview(
             start,
             end,
         )
-        inventory_row = await conn.fetchrow(
-            """SELECT
-                 COUNT(*) AS items,
-                 COUNT(*) FILTER (WHERE quantity <= reorder_level) AS low_stock,
-                 COUNT(*) FILTER (
-                   WHERE expiry_date IS NOT NULL
-                     AND expiry_date < NOW() + INTERVAL '30 days'
-                 ) AS expiring_30,
-                 COUNT(*) FILTER (
-                   WHERE expiry_date IS NOT NULL
-                     AND expiry_date < NOW() + INTERVAL '90 days'
-                 ) AS expiring_90,
-                 COALESCE(SUM(quantity * selling_price), 0) AS stock_value
-               FROM inventory_items
-               WHERE store_id = $1 AND archived = FALSE""",
-            store_id,
-        )
+        # Stock figures come from the shop's single stock list.
+        stock_summary = await stock.summary(conn, store_id)
+        inventory_row = {
+            "items": stock_summary["totalItems"],
+            "low_stock": stock_summary["lowStock"],
+            "expiring_30": stock_summary["expiring30"],
+            "expiring_90": stock_summary["expiring90"],
+            "stock_value": stock_summary["stockValue"],
+        }
         customers_row = await conn.fetchrow(
             """SELECT
                  COUNT(*) AS total,

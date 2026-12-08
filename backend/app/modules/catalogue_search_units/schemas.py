@@ -11,6 +11,12 @@ class UnitConversion(BaseModel):
     factor: int = Field(ge=1, description="Number of base units in one pack. Integer >= 1")
 
 
+class BatchOut(BaseModel):
+    batch_number: str
+    expiry_date: str
+    quantity: int
+
+
 class MedicineCreate(BaseModel):
     catalogue_scope: str = Field(default="shared", description="Scope of the catalogue, e.g. shared or store-specific")
     brand_name: str = Field(min_length=1, description="Brand name, cannot be empty")
@@ -22,6 +28,7 @@ class MedicineCreate(BaseModel):
     category: str = Field(description="Classification: medicine, derma, clinic, personal_care, sanitary, food")
     base_unit: str = Field(description="Smallest stock count unit, e.g. tablet, piece, ml")
     unit_conversions: List[UnitConversion] = Field(default_factory=list, description="Pack-to-base-unit conversions")
+    low_stock_threshold: Optional[int] = Field(default=None, ge=0, description="Reorder level for the shop's stock list")
 
 
 class MedicineUpdate(BaseModel):
@@ -34,6 +41,7 @@ class MedicineUpdate(BaseModel):
     category: Optional[str] = None
     base_unit: Optional[str] = None
     unit_conversions: Optional[List[UnitConversion]] = None
+    low_stock_threshold: Optional[int] = Field(default=None, ge=0)
 
 
 class MedicineOut(BaseModel):
@@ -51,6 +59,13 @@ class MedicineOut(BaseModel):
     unit_conversions: List[UnitConversion]
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
+    # Filled when a signed-in shop reads its catalogue: the catalogue is then
+    # the shop's stock list, so each medicine carries its live stock.
+    current_stock: Optional[int] = None
+    low_stock_threshold: Optional[int] = None
+    stocked: Optional[bool] = None
+    selling_price: Optional[float] = None
+    batches: List[BatchOut] = Field(default_factory=list)
 
 
 class CreateMedicineResponse(BaseModel):

@@ -6,6 +6,7 @@ import '../../../core/services/mock_data_service.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/ui/confirm_sheet.dart';
 import '../../../core/ui/inline_banner.dart';
+import '../../../core/stock_store.dart';
 
 /// Design tokens specifically conforming to the Pixel-Precise reference specification.
 abstract class _AddMedicineTokens {
@@ -232,7 +233,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
         if (openingQuantity > 0) {
           final openingKey = 'OPENING-$id-${DateTime.now().microsecondsSinceEpoch}';
           await api.postGoodsReceiptStrict(
-            storeId: 'main_store',
+            storeId: StockStore.id,
             idempotencyKey: openingKey,
             payload: {
               'source_type': 'GOODS_RECEIPT',

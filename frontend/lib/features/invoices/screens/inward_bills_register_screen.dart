@@ -48,8 +48,8 @@ class ConfirmedInvoiceSummary {
 }
 
 /// S3 / Inward Bills Register Screen:
-/// Displays total confirmed bills count, total amount, search bar,
-/// Scan New Bill (OCR) CTA, and individual invoice cards matching Reference Photo 1.
+/// A search bar at the top and the confirmed invoice cards below it.
+/// Pull down to refresh; new bills are scanned from the Scan tab.
 class InwardBillsRegisterScreen extends StatefulWidget {
   const InwardBillsRegisterScreen({super.key});
 
@@ -176,10 +176,6 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
     }).toList();
   }
 
-  double get _totalConfirmedAmount {
-    return _filteredInvoices.fold<double>(0.0, (sum, inv) => sum + inv.totalAmount);
-  }
-
   void _openBillDetails(ConfirmedInvoiceSummary invoice) {
     showModalBottomSheet<void>(
       context: context,
@@ -193,115 +189,22 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
     );
   }
 
-  Future<void> _scanNewBill() async {
-    await Navigator.of(context).pushNamed('/purchase-invoices');
-    if (mounted) {
-      _fetchInwardBills();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFF4F1EA), // beige canvas
+      color: const Color(0xFFF1F5F9), // app background
       child: RefreshIndicator(
         onRefresh: _fetchInwardBills,
-        color: const Color(0xFF5B7050),
+        color: const Color(0xFF0B4F3A),
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Top Summary Card matching Photo 1
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE5E0D8)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Inward Bills Register',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF1E293B),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${_filteredInvoices.length} confirmed bills · ₹${_totalConfirmedAmount.toStringAsFixed(2)} total',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        onPressed: _fetchInwardBills,
-                        icon: const Icon(Icons.refresh_rounded),
-                        color: const Color(0xFF475569),
-                        tooltip: 'Refresh',
-                        constraints: const BoxConstraints(),
-                        padding: EdgeInsets.zero,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 46,
-                    child: FilledButton.icon(
-                      onPressed: _scanNewBill,
-                      icon: const Icon(Icons.document_scanner_outlined, size: 20),
-                      label: const Text(
-                        '+ Scan New Bill (OCR)',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF4A5F45), // matcha dark green
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 0,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Search Bar matching Photo 1
+            // Search bar sits at the top of the register.
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE5E0D8)),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: TextField(
                 controller: _searchController,
@@ -322,7 +225,7 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 48),
                 child: Center(
-                  child: CircularProgressIndicator(color: Color(0xFF4A5F45)),
+                  child: CircularProgressIndicator(color: Color(0xFF0B4F3A)),
                 ),
               )
             else if (_errorMessage != null)
@@ -331,7 +234,7 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE5E0D8)),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
                 child: Column(
                   children: [
@@ -356,7 +259,7 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE5E0D8)),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
                 child: Column(
                   children: [
@@ -379,7 +282,7 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
                     const SizedBox(height: 16),
                     FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF4A5F45),
+                        backgroundColor: const Color(0xFF0B4F3A),
                       ),
                       onPressed: () {
                         Navigator.of(context).pushNamed('/purchase-invoices');
@@ -409,7 +312,7 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE5E0D8)),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(0.03),

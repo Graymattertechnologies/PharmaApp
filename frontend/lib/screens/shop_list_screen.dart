@@ -96,7 +96,7 @@ class _ShopListScreenState extends State<ShopListScreen> {
   Widget build(BuildContext context) {
     final pageCount = (_total / _pageSize).ceil().clamp(1, 1 << 30);
     return AppShell(
-      selectedTab: 1,
+      selectedTab: AppTab.shops,
       showBack: true,
       body: Column(
         children: [

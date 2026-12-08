@@ -15,6 +15,9 @@ class StockBalanceItem {
   final double safetyStockLevel;
   final StockAlertSeverityEnum severity;
 
+  /// No batch has ever been received for this medicine.
+  final bool notStocked;
+
   StockBalanceItem({
     required this.storeId,
     required this.productId,
@@ -29,6 +32,7 @@ class StockBalanceItem {
     this.reorderThreshold = 50.0,
     this.safetyStockLevel = 20.0,
     this.severity = StockAlertSeverityEnum.adequate,
+    this.notStocked = false,
   });
 
   factory StockBalanceItem.fromJson(Map<String, dynamic> json) {

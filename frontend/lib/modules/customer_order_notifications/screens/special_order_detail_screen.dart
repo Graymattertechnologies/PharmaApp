@@ -4,6 +4,7 @@ import 'package:pharmacy_app/api/api_client.dart';
 import 'package:pharmacy_app/api/models.dart';
 
 import '../customer_order_scope.dart';
+import '../l10n/customer_order_strings.dart';
 import '../data/special_order_models.dart';
 import '../widgets/order_widgets.dart';
 import 'send_notification_sheet.dart';
@@ -133,15 +134,74 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
     }
   }
 
-  Future<void> _collect() async {
+  /// Hands over the verified medicines. When others are still on the way, asks first and
+  /// keeps the order open for them; otherwise the order is closed as collected.
+  Future<void> _collect(SpecialOrder order) async {
+    final s = context.orderStrings;
     final scope = context.orderScope;
-    await _run(() => scope.orders.updateOrder(scope.storeId, widget.orderId, {'status': 'collected'}));
+    final ready = order.items.where((i) => i.status == 'verified').toList();
+    final waiting = order.items.where((i) => i.status != 'verified' && !isDoneItemStatus(i.status)).toList();
+    if (ready.isEmpty) return;
+    if (waiting.isNotEmpty) {
+      final t = Theme.of(context).textTheme;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(s.handOverTitle),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s.handOverNow, style: t.titleSmall),
+                for (final item in ready) Text('• ${item.medicineName} × ${item.quantity} ${item.unit}'),
+                const SizedBox(height: 12),
+                Text(s.stillToCome, style: t.titleSmall),
+                for (final item in waiting)
+                  Text('• ${item.medicineName} × ${item.quantity} ${item.unit} – ${_statusLine(s, item)}'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(s.keepOrder)),
+            FilledButton(
+              key: const Key('special_order_confirm_hand_over'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(s.handOverCount(ready.length)),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    await _run(() => scope.orders.collect(scope.storeId, widget.orderId, itemIds: [for (final i in ready) i.id]));
+  }
+
+  /// One line per medicine, matching what the customer is told.
+  String _statusLine(CustomerOrderStrings s, SpecialOrderItem item) {
+    final eta = item.etaDays == null
+        ? s.etaNotSet
+        : [
+            s.etaInDays(item.etaDays!),
+            if (item.expectedDate != null && item.etaDays! > 0) s.expectedOn(_date(item.expectedDate!)),
+          ].join(' · ');
+    return switch (item.status) {
+      'verified' => s.verifiedReadyToCollect,
+      'arrived' => s.arrivedBeingChecked,
+      'delayed' => item.etaDays == null ? s.delayedNoNewDate : s.delayedNowExpected(eta),
+      'collected' => s.givenToCustomer,
+      'cancelled' => s.cancelledNotNeeded,
+      _ => eta,
+    };
   }
 
   @override
   Widget build(BuildContext context) {
     final s = context.orderStrings;
     final order = _order;
+    final items = order?.items ?? const <SpecialOrderItem>[];
+    final hasReady = items.any((i) => i.status == 'verified');
+    final othersWaiting = items.any((i) => i.status != 'verified' && !isDoneItemStatus(i.status));
     return Scaffold(
       appBar: AppBar(title: Text(s.orderDetails)),
       body: _loading
@@ -166,6 +226,17 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
                   if (order.isClosed) ...[
                     const SizedBox(height: 12),
                     StatusBanner(text: s.closedOrderBanner, tone: BannerTone.neutral, icon: Icons.lock_outline_rounded),
+                  ] else if (order.items.any((i) => i.status == 'collected')) ...[
+                    const SizedBox(height: 12),
+                    StatusBanner(
+                      key: const Key('special_order_partly_collected'),
+                      text: s.partlyCollected(
+                        order.items.where((i) => i.status == 'collected').length,
+                        order.items.where((i) => i.status != 'cancelled').length,
+                      ),
+                      tone: BannerTone.info,
+                      icon: Icons.inventory_2_outlined,
+                    ),
                   ],
                   const SizedBox(height: 16),
                   SectionTitle(s.medicines),
@@ -204,9 +275,9 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
                     const SizedBox(height: 24),
                     FilledButton.icon(
                       key: const Key('special_order_mark_collected'),
-                      onPressed: order.status == 'ready' && !_busy ? _collect : null,
+                      onPressed: hasReady && !_busy ? () => _collect(order) : null,
                       icon: const Icon(Icons.inventory_2_outlined),
-                      label: Text(s.markCollected),
+                      label: Text(othersWaiting ? s.handOverReady : s.markCollected),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
@@ -245,18 +316,12 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
                 StatusPill(label: s.orderStatusLabel(order.status), tone: StatusPill.forOrder(order.status)),
               ],
             ),
-            if (phone != null) ...[
-              const SizedBox(height: 4),
-              Text(phone, style: t.bodyMedium),
-            ],
+            if (phone != null) ...[const SizedBox(height: 4), Text(phone, style: t.bodyMedium)],
             if (order.poRef != null) ...[
               const SizedBox(height: 4),
               Text(s.poLabel(order.poRef!), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
             ],
-            if (order.note != null) ...[
-              const SizedBox(height: 8),
-              Text(order.note!, style: t.bodyMedium),
-            ],
+            if (order.note != null) ...[const SizedBox(height: 8), Text(order.note!, style: t.bodyMedium)],
           ],
         ),
       ),
@@ -266,20 +331,10 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
   Widget _itemTile(BuildContext context, SpecialOrder order, SpecialOrderItem item) {
     final s = context.orderStrings;
     final scheme = Theme.of(context).colorScheme;
-    final eta = item.etaDays == null
-        ? s.etaNotSet
-        : [
-            s.etaInDays(item.etaDays!),
-            if (item.expectedDate != null && item.etaDays! > 0) s.expectedOn(_date(item.expectedDate!)),
-          ].join(' · ');
-    // One status line under the name, matching what the customer is told.
-    final statusLine = switch (item.status) {
-      'verified' => s.verifiedReadyToCollect,
-      'arrived' => s.arrivedBeingChecked,
-      'delayed' => item.etaDays == null ? s.delayedNoNewDate : s.delayedNowExpected(eta),
-      _ => eta,
-    };
-    final editable = !order.isClosed && !_busy;
+    final statusLine = _statusLine(s, item);
+    final collected = item.status == 'collected';
+    final cancelled = item.status == 'cancelled';
+    final editable = !order.isClosed && !collected && !_busy;
     final t = Theme.of(context).textTheme;
     return InkWell(
       key: Key('special_order_item_${item.id}'),
@@ -297,13 +352,14 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
                     '${item.medicineName} × ${item.quantity} ${item.unit}',
                     style: t.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: order.isClosed ? scheme.onSurfaceVariant : null,
+                      color: order.isClosed || collected || cancelled ? scheme.onSurfaceVariant : null,
+                      decoration: cancelled ? TextDecoration.lineThrough : null,
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 StatusPill(label: s.itemStatusLabel(item.status), tone: StatusPill.forItem(item.status)),
-                if (!order.isClosed) ...[
+                if (!order.isClosed && !collected) ...[
                   const SizedBox(width: 4),
                   TextButton.icon(
                     key: Key('special_order_item_edit_${item.id}'),
@@ -400,12 +456,13 @@ class _ItemEditSheet extends StatefulWidget {
 
 /// The three choices shown in the editor. "Verified" is not a separate choice:
 /// it is "Arrived" + the "Verified by pharmacist" tick.
-enum _Choice { ordered, delayed, arrived }
+enum _Choice { ordered, delayed, arrived, cancelled }
 
 class _ItemEditSheetState extends State<_ItemEditSheet> {
   late _Choice _choice = switch (widget.item.status) {
     'delayed' => _Choice.delayed,
     'arrived' || 'verified' => _Choice.arrived,
+    'cancelled' => _Choice.cancelled,
     _ => _Choice.ordered,
   };
   late bool _verified = widget.item.status == 'verified';
@@ -481,6 +538,8 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
         setIfChanged('status', 'delayed', item.status);
         final reason = _reason.text.trim();
         setIfChanged('delay_note', reason.isEmpty ? null : reason, item.delayNote);
+      case _Choice.cancelled:
+        setIfChanged('status', 'cancelled', item.status);
       case _Choice.arrived:
         setIfChanged('status', _verified ? 'verified' : 'arrived', item.status);
         setIfChanged('delay_note', null, item.delayNote); // it is here now
@@ -574,6 +633,7 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
       _Choice.ordered => s.statusOrderedHint,
       _Choice.delayed => s.statusDelayedHint,
       _Choice.arrived => s.statusArrivedHint,
+      _Choice.cancelled => s.statusCancelledHint,
     };
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -594,6 +654,7 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
                 _choiceChip(_Choice.ordered, 'ordered'),
                 _choiceChip(_Choice.delayed, 'delayed'),
                 _choiceChip(_Choice.arrived, 'arrived'),
+                _choiceChip(_Choice.cancelled, 'cancelled'),
               ],
             ),
             const SizedBox(height: 8),
@@ -603,18 +664,17 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
               _Choice.ordered => _orderedFields(),
               _Choice.delayed => _delayedFields(),
               _Choice.arrived => _arrivedFields(),
+              _Choice.cancelled => const <Widget>[],
             },
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(s.cancel))),
+                Expanded(
+                  child: OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(s.cancel)),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton(
-                    key: const Key('special_order_item_save'),
-                    onPressed: _save,
-                    child: Text(s.save),
-                  ),
+                  child: FilledButton(key: const Key('special_order_item_save'), onPressed: _save, child: Text(s.save)),
                 ),
               ],
             ),

@@ -12,7 +12,9 @@ import '../utils/app_sounds.dart';
 import '../utils/toast.dart';
 import '../utils/report_exporter.dart';
 import '../widgets/app_shell.dart';
-import '../widgets/action_required_banner.dart';
+import '../widgets/needs_attention_section.dart';
+import '../widgets/stock_health_card.dart';
+import '../widgets/today_reports_card.dart';
 import 'shop_details_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -39,6 +41,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Map<String, dynamic>? _shopStats;
   List<dynamic> _recentShops = [];
   Map<String, int> _ownerStats = {};
+  // Stock lines behind the Stock health card.
+  List<StockHealthItem> _ownerItems = const [];
   String? _error;
   String? _ownerShopName;
 
@@ -120,8 +124,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       }
       if (mounted) {
         setState(() {
+          _ownerItems = [
+            for (final raw in items)
+              if (raw is Map<String, dynamic>) StockHealthItem.fromJson(raw),
+          ];
           _ownerStats = {
-            'items': items.length,
+            // Medicines in the shop, like the catalogue and Stock & batches
+            // (not batches: one medicine can have several).
+            'items': (data['medicineCount'] as num?)?.toInt() ??
+                {for (final raw in items) if (raw is Map) raw['productId'] ?? raw['medicineName']}.length,
             'lowStock': lowStock,
             'expiringSoon': expiringSoon,
             'totalPaid': totalPaid.round(),
@@ -286,8 +297,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final bool isOwnerHome = widget.userRole == 'SHOP_OWNER';
     return AppShell(
-      selectedTab: 0,
+      selectedTab: AppTab.home,
       hideBackButton: isOwnerHome,
+      // Help & Support, bottom-right above the Customers tab, as in most apps.
+      floatingActionButton: isOwnerHome
+          ? FloatingActionButton(
+              key: const Key('home_help'),
+              heroTag: 'home_help',
+              tooltip: 'Help & Support',
+              backgroundColor: const Color(0xFF0B4F3A),
+              foregroundColor: Colors.white,
+              shape: const CircleBorder(),
+              onPressed: () => Navigator.of(context).pushNamed('/support'),
+              child: const Icon(Icons.support_agent_rounded, size: 28),
+            )
+          : null,
       onSignOut: _signOut,
       body: isOwnerHome
           ? _buildOwnerDashboard()
@@ -324,93 +348,92 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildOwnerDashboard() {
-    final actions = [
-      ('Medicine Catalogue & Units (M2)', Icons.medication_rounded, '/catalogue'),
-      ('Suppliers & Purchase Orders (M3)', Icons.local_shipping_outlined, '/suppliers'),
-      ('Purchase Invoices OCR (M4)', Icons.receipt_long_rounded, '/purchase-invoices'),
-      ('Inventory, Batches & Ledger (M5)', Icons.inventory_2_rounded, '/inventory'),
-      ('Expiry Alerts (M6)', Icons.event_busy_rounded, '/expiry'),
-      ('Low Stock Alerts (M6)', Icons.warning_amber_rounded, '/low-stock'),
-      ('Stock Reconciliation (M6)', Icons.fact_check_outlined, '/reconcile'),
-      ('Outward Sales Scanning (M7)', Icons.point_of_sale_rounded, '/outward-sales'),
-      ('Customers & Refills (M8)', Icons.people_outline_rounded, '/customers'),
-      (tr('prescriptions'), Icons.medical_services_rounded, '/prescriptions'),
-      ('Udhaar / Credit Ledger (M9)', Icons.account_balance_wallet_outlined, '/udhaar'),
-      ('WhatsApp & Reminders (M10)', Icons.chat_bubble_outline_rounded, '/whatsapp-notifications'),
-      ('Customer Order Notifications (M13)', Icons.notifications_active_outlined, '/customer-orders'),
-      ('Sales Report & Today KPIs (M11)', Icons.analytics_outlined, '/sales-report'),
-      ('Offline Sync & Health (M12)', Icons.sync_rounded, '/offline-sync'),
-      (tr('navMyShop'), Icons.storefront_rounded, '/shop'),
-      ('Report an issue', Icons.report_problem_rounded, '/support'),
-    ];
+    // Needs-attention counts use the same grouping as the Stock health card.
+    final now = DateTime.now();
+    // Low stock counts medicines, like the Low stock page; expiring counts batches.
+    final lowCount = StockHealthItem.lowStockMedicineCount(_ownerItems, now);
+    // Expiring goes by date alone, like the Expiry page (Expired + Critical).
+    final expiringCount = StockHealthItem.expiringBatchCount(_ownerItems, now);
     final stats = _ownerStats;
     return RefreshIndicator(
       onRefresh: _loadOwnerStats,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        // Extra bottom space so the floating Help button never covers the
+        // last item.
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
         children: [
-          const ActionRequiredBanner(),
           Text(
-            '${tr('yourPharmacy')}: ${_ownerShopName ?? widget.userName}',
+            _ownerShopName ?? widget.userName,
             style: Theme.of(context).textTheme.headlineSmall
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, constraints) {
-              // Three across on tablets/desktop, stacked on narrow phones so
-              // the labels never collide.
-              final threeAcross = constraints.maxWidth >= 520;
-              final cardWidth = threeAcross
-                  ? (constraints.maxWidth - 24) / 3
-                  : constraints.maxWidth;
+              // Two square cards per row: the six stats take three rows.
+              const gap = 12.0;
+              // Floor so rounding never pushes the second card onto its own line.
+              final cardWidth = ((constraints.maxWidth - gap) / 2).floorToDouble();
               final cards = [
                 _buildStatCard(
                   tr('stockItems'),
                   stats['items']?.toString() ?? '-',
                   Icons.inventory_2_rounded,
                   const Color(0xFF0B4F3A),
+                  square: true,
                 ),
                 _buildStatCard(
                   tr('lowStock'),
-                  stats['lowStock']?.toString() ?? '-',
+                  stats.isEmpty ? '-' : '$lowCount',
                   Icons.warning_rounded,
                   const Color(0xFFDC2626),
+                  square: true,
                 ),
                 _buildStatCard(
                   tr('expiringSoon'),
-                  stats['expiringSoon']?.toString() ?? '-',
+                  stats.isEmpty ? '-' : '$expiringCount',
                   Icons.event_busy_rounded,
                   const Color(0xFFD97706),
+                  square: true,
                 ),
                 _buildStatCard(
                   'Today Paid',
                   '₹${stats['totalPaid'] ?? '0'}',
                   Icons.payments_outlined,
                   const Color(0xFF0E7490),
+                  square: true,
                 ),
                 _buildStatCard(
                   'Udhaar Collected',
                   '₹${stats['udhaarCollected'] ?? '0'}',
                   Icons.account_balance_wallet_outlined,
                   const Color(0xFF1F7A45),
+                  square: true,
                 ),
                 _buildStatCard(
                   'Udhaar Due',
                   '₹${stats['outstandingUdhaar'] ?? '0'}',
                   Icons.handshake_outlined,
                   const Color(0xFFB86A00),
+                  square: true,
                 ),
               ];
               return Wrap(
-                spacing: 12,
-                runSpacing: 12,
+                spacing: gap,
+                runSpacing: gap,
                 children: [
                   for (final card in cards)
                     SizedBox(width: cardWidth, child: card),
                 ],
               );
             },
+          ),
+          const SizedBox(height: 16),
+          TodayReportsCard(shopName: _ownerShopName),
+          const SizedBox(height: 24),
+          NeedsAttentionSection(
+            lowStock: lowCount,
+            expiring: expiringCount,
           ),
           const SizedBox(height: 24),
           Text(
@@ -419,84 +442,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(height: 220, child: _buildOwnerStockPie(stats)),
-            ),
+          StockHealthCard(
+            items: _ownerItems,
+            onAddStock: () async {
+              await Navigator.of(context).pushNamed('/scan');
+              _loadOwnerStats();
+            },
           ),
           const SizedBox(height: 16),
-          for (final action in actions)
-            Card(
-              child: ListTile(
-                leading: Icon(action.$2, color: const Color(0xFF0B4F3A)),
-                title: Text(action.$1),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).pushNamed(action.$3),
+          SizedBox(
+            height: 52,
+            child: OutlinedButton.icon(
+              key: const Key('home_sales_reports'),
+              onPressed: () => Navigator.of(context).pushNamed('/sales-hub'),
+              icon: const Icon(Icons.analytics_outlined),
+              label: const Text(
+                'Sales & Reports',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF0B4F3A),
+                side: const BorderSide(color: Color(0xFF0B4F3A)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildOwnerStockPie(Map<String, int> stats) {
-    final total = stats['items'] ?? 0;
-    final low = stats['lowStock'] ?? 0;
-    final ok = (total - low).clamp(0, 1 << 30);
-    if (total == 0) {
-      return Center(child: Text(tr('noStockYet')));
-    }
-    return Row(
-      children: [
-        Expanded(
-          flex: 2,
-          child: PieChart(
-            PieChartData(
-              sectionsSpace: 4,
-              centerSpaceRadius: 32,
-              sections: [
-                PieChartSectionData(
-                  value: ok.toDouble(),
-                  color: const Color(0xFF059669),
-                  title: 'OK',
-                  titleStyle: const TextStyle(
-                    fontSize: 10,
-                    color: Colors.white,
-                  ),
-                ),
-                PieChartSectionData(
-                  value: low.toDouble(),
-                  color: const Color(0xFFDC2626),
-                  title: 'Low',
-                  titleStyle: const TextStyle(
-                    fontSize: 10,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _Legend(
-                  label: tr('healthyStock'),
-                  color: const Color(0xFF059669),
-                ),
-                const SizedBox(height: 8),
-                _Legend(label: tr('lowStock'), color: const Color(0xFFDC2626)),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -507,7 +481,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const ActionRequiredBanner(),
           Align(
             alignment: Alignment.centerRight,
             child: FilledButton.icon(
@@ -777,8 +750,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     String label,
     String value,
     IconData icon,
-    Color color,
-  ) {
+    Color color, {
+    bool square = false,
+  }) {
+    if (square) return _buildSquareStatCard(label, value, icon, color);
     return Card(
       elevation: 0,
       color: color.withValues(alpha: 0.1),
@@ -816,6 +791,66 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Owner home tile (medium size): icon on top, the number and the label
+  /// underneath.
+  Widget _buildSquareStatCard(
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
+    return AspectRatio(
+      // Wider than tall: medium-sized tiles, two per row.
+      aspectRatio: 1.45,
+      child: Card(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        color: color.withValues(alpha: 0.1),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: color, size: 20),
+              ),
+              const Spacer(),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

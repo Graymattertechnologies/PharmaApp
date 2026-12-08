@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../../core/theme/brand_colors.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/camera_capture_dialog.dart';
@@ -9,6 +11,7 @@ import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_api_servi
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_preview_dialog.dart';
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_upload_models.dart';
 import 'package:pharmacy_app/theme/pharmacy_theme.dart';
+import '../../core/stock_store.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Per-line controllers for the Manual Entry form
@@ -45,7 +48,8 @@ class _LineControllers {
 // Root widget
 // ─────────────────────────────────────────────────────────────────────────────
 class PurchaseInvoiceScreen extends StatefulWidget {
-  final String storeId;
+  /// Null means the signed-in shop.
+  final String? storeId;
   final String apiBaseUrl;
   final Future<InvoiceFileItem?> Function()? onPickImage;
   final Future<InvoiceFileItem?> Function()? onPickPdf;
@@ -57,7 +61,7 @@ class PurchaseInvoiceScreen extends StatefulWidget {
 
   const PurchaseInvoiceScreen({
     super.key,
-    this.storeId = 'default_store',
+    this.storeId,
     this.apiBaseUrl = 'http://127.0.0.1:8000',
     this.onPickImage,
     this.onPickPdf,
@@ -150,7 +154,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
     final resolvedUrl = PurchaseInvoiceScreen.resolveDefaultApiBaseUrl(widget.apiBaseUrl);
     _apiService = InvoiceApiService(
       baseUrl: resolvedUrl,
-      storeId: widget.storeId,
+      storeId: widget.storeId ?? StockStore.idOr('default_store'),
       client: widget.apiClient,
     );
   }
@@ -553,12 +557,13 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
     return Scaffold(
       backgroundColor: CareStockColors.background,
       appBar: AppBar(
-        backgroundColor: CareStockColors.matcha,
-        foregroundColor: CareStockColors.ink,
+        // Same header as Home: dark green with white text.
+        backgroundColor: BrandColors.header,
+        foregroundColor: Colors.white,
         elevation: 0,
         leading: _view != _View.home
             ? BackButton(
-                color: CareStockColors.ink,
+                color: Colors.white,
                 onPressed: () {
                   final tempId = _currentReviewInvoiceId ?? _selectedFile?.invoiceId;
                   if (tempId != null && tempId.isNotEmpty) {
@@ -582,12 +587,12 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: CareStockColors.ink,
+                color: Colors.white,
               ),
             ),
             const Text(
-              'Purchase Invoice Scanner • Module 4',
-              style: TextStyle(fontSize: 11, color: CareStockColors.ink),
+              'Supplier bills',
+              style: TextStyle(fontSize: 11, color: Colors.white70),
             ),
           ],
         ),
@@ -2280,7 +2285,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
           const Icon(
             Icons.info_outline_rounded,
             size: 16,
-            color: Color(0xFF3D5C36),
+            color: Color(0xFF0B4F3A),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -2288,7 +2293,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               _notice!,
               style: const TextStyle(
                 fontSize: 12.5,
-                color: Color(0xFF3D5C36),
+                color: Color(0xFF0B4F3A),
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -2298,7 +2303,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
             child: const Icon(
               Icons.close_rounded,
               size: 16,
-              color: Color(0xFF3D5C36),
+              color: Color(0xFF0B4F3A),
             ),
           ),
         ],

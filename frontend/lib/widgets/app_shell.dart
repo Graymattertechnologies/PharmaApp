@@ -5,20 +5,34 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
-import '../core/ui/scan_selection_sheet.dart';
+import '../core/offline/offline_sync.dart';
+import '../core/theme/brand_colors.dart';
 import '../core/widgets/module_drawer.dart';
 import '../l10n/strings.dart';
 import '../utils/app_sounds.dart';
+import 'record_action_sheet.dart';
 
-/// Shared app chrome used by every top-level screens:
-/// - Header: app name, sales report (owner) and notification bell with badge
-/// - Footer: Home, Shop/My Shop, Scan, Alerts, Settings; owners also get a
-///   "+ New Bill" action directly above the footer
+/// Tab indexes shared by every screen that uses [AppShell].
 ///
-/// Tab indexes: 0 = Home, 1 = Shop (Shops for SUPER_ADMIN / My Shop for
-/// SHOP_OWNER), 2 = Scan, 3 = Alerts, 4 = Settings. Pass -1 for screens that
-/// should not highlight a footer destination.
+/// Shop owners and staff: Home · Stock · ＋ · Purchases · Customers, with
+/// Alerts and Profile & Settings in the top bar.
+/// Super Admin keeps its own layout: Home · Shops · Settings.
+/// Pass [AppTab.none] for screens that should not highlight a destination.
+abstract final class AppTab {
+  static const int none = -1;
+  static const int home = 0;
+  static const int stock = 1;
+  static const int record = 2; // the ＋ button: opens a sheet, never selected
+  static const int purchases = 3;
+  static const int customers = 4;
 
+  // Super Admin only.
+  static const int shops = 10;
+  static const int settings = 11;
+}
+
+/// Shared app chrome: a header with sync, alerts and profile, and the bottom
+/// bar. Owners and staff record sales and stock from the centre ＋ button.
 class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
@@ -27,7 +41,9 @@ class AppShell extends StatefulWidget {
     this.showBack = false,
     this.hideBackButton = false,
     this.onSignOut,
+    // Kept so older call sites still compile; the ＋ button replaced the bar.
     this.showNewBillCta = true,
+    this.floatingActionButton,
   });
 
   final Widget body;
@@ -36,6 +52,10 @@ class AppShell extends StatefulWidget {
   final bool hideBackButton;
   final void Function()? onSignOut;
   final bool showNewBillCta;
+
+  /// Optional round button at the bottom-right, above the bar (e.g. Help on
+  /// Home).
+  final Widget? floatingActionButton;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -48,19 +68,24 @@ class _AppShellState extends State<AppShell> {
   );
 
   int _unreadCount = 0;
+  // Pending account steps (Action required); shown on the profile button.
+  int _actionCount = 0;
   // -1 marks the very first fetch so it never plays sound by itself.
   int _lastKnownUnread = -1;
   Timer? _pollTimer;
+
+  bool get _isAdmin => (ApiSession.user['role'] as String?) == 'SUPER_ADMIN';
 
   @override
   void initState() {
     super.initState();
     _loadUnreadCount();
-    // Keep the badge and in-app alert fresh while the screen stays open.
-    _pollTimer = Timer.periodic(
-      const Duration(seconds: 30),
-      (_) => _loadUnreadCount(),
-    );
+    _loadActionCount();
+    // Keep the badges and in-app alert fresh while the screen stays open.
+    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      _loadUnreadCount();
+      _loadActionCount();
+    });
   }
 
   @override
@@ -70,9 +95,8 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _loadUnreadCount() async {
-    if (!ApiSession.notificationsEnabled ||
-        ApiSession.accessToken == null) {
-      setState(() => _unreadCount = 0);
+    if (!ApiSession.notificationsEnabled || ApiSession.accessToken == null) {
+      if (mounted) setState(() => _unreadCount = 0);
       return;
     }
     try {
@@ -112,6 +136,33 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  Future<void> _loadActionCount() async {
+    if (ApiSession.accessToken == null) {
+      if (mounted) setState(() => _actionCount = 0);
+      return;
+    }
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$_apiBaseUrl/api/notifications/action-required'),
+            headers: ApiSession.headers,
+          )
+          .timeout(const Duration(seconds: 6));
+      if (response.statusCode != 200) return;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final items = data['items'] as List<dynamic>? ?? const [];
+      if (mounted) setState(() => _actionCount = items.length);
+    } catch (error) {
+      debugPrint('Could not read action-required steps: $error');
+    }
+  }
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).pushNamed('/settings');
+    // Steps may have been completed there, so refresh the badge.
+    _loadActionCount();
+  }
+
   Future<void> _openNotifications() async {
     if (!ApiSession.notificationsEnabled) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -119,7 +170,7 @@ class _AppShellState extends State<AppShell> {
           content: Text(tr('notificationsOff')),
           action: SnackBarAction(
             label: tr('navSettings'),
-            onPressed: () => Navigator.of(context).pushNamed('/settings'),
+            onPressed: _openSettings,
           ),
         ),
       );
@@ -130,107 +181,136 @@ class _AppShellState extends State<AppShell> {
     _loadUnreadCount();
   }
 
-  void _selectFooter(int index) {
-    if (index == widget.selectedTab) return;
-    switch (index) {
-      case 0:
-        Navigator.of(context).pushNamed('/dashboard');
-      case 1:
-        final String role = ApiSession.user['role'] as String? ?? '';
-        Navigator.of(context).pushNamed(
-          role == 'SUPER_ADMIN' ? '/shops' : '/shop',
-        );
-      case 2:
-        final String role = ApiSession.user['role'] as String? ?? '';
-        if (role == 'SUPER_ADMIN') {
-          Navigator.of(context).pushNamed('/scan');
-        } else {
-          ScanSelectionSheet.show(context);
-        }
-      case 3:
-        Navigator.of(context).pushNamed('/transactions');
-      case 4:
-        Navigator.of(context).pushNamed('/settings');
+  void _select(int tab) {
+    if (tab == AppTab.record) {
+      RecordActionSheet.show(context);
+      return;
     }
+    if (tab == widget.selectedTab) return;
+    if (tab == AppTab.settings) {
+      _openSettings();
+      return;
+    }
+    final route = switch (tab) {
+      AppTab.home => '/dashboard',
+      AppTab.stock => '/stock',
+      AppTab.purchases => '/purchases',
+      AppTab.customers => '/customers-hub',
+      AppTab.shops => '/shops',
+      _ => null,
+    };
+    // Switching tabs replaces the page, so the back stack does not grow with
+    // every tap on the bar.
+    if (route != null) Navigator.of(context).pushReplacementNamed(route);
   }
 
   @override
   Widget build(BuildContext context) {
-    final String role = ApiSession.user['role'] as String? ?? '';
-    final bool isAdmin = role == 'SUPER_ADMIN';
-    final bool isOwner = role == 'SHOP_OWNER';
-    final List<int> tabs =
-        isAdmin ? const [0, 1, 4] : const [0, 1, 2, 3, 4];
-    final int selectedIdx = tabs.indexOf(widget.selectedTab);
+    final tabs = _isAdmin
+        ? const [AppTab.home, AppTab.shops, AppTab.settings]
+        : const [
+            AppTab.home,
+            AppTab.stock,
+            AppTab.record,
+            AppTab.purchases,
+            AppTab.customers,
+          ];
+    final selectedIdx = tabs.indexOf(widget.selectedTab);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
-      drawer: const ModuleDrawer(activeModuleNumber: 0),
+      // The module list is an admin tool; shop owners navigate by job.
+      drawer: _isAdmin ? const ModuleDrawer(activeModuleNumber: 0) : null,
+      floatingActionButton: widget.floatingActionButton,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: Column(
         children: [
           _buildHeader(),
           Expanded(child: widget.body),
         ],
       ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (isOwner && widget.showNewBillCta)
-            Container(
-              color: Theme.of(context).cardColor,
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () => Navigator.of(context).pushNamed('/new-bill'),
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('New Bill'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0B4F3A),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                ),
-              ),
-            ),
-          NavigationBar(
-            selectedIndex: selectedIdx >= 0 ? selectedIdx : 0,
-            onDestinationSelected: (i) => _selectFooter(tabs[i]),
-            destinations: [
-              NavigationDestination(
-                icon: const Icon(Icons.dashboard_outlined),
-                selectedIcon: const Icon(Icons.dashboard),
-                label: tr('navHome'),
-              ),
-              NavigationDestination(
-                icon: Icon(
-                  isAdmin ? Icons.storefront_outlined : Icons.store_outlined,
-                ),
-                selectedIcon:
-                    Icon(isAdmin ? Icons.storefront : Icons.store),
-                label: isAdmin ? tr('navShops') : tr('navMyShop'),
-              ),
-              if (!isAdmin)
-                NavigationDestination(
-                  icon: const Icon(Icons.qr_code_scanner_outlined),
-                  selectedIcon: const Icon(Icons.qr_code_scanner),
-                  label: tr('navScan'),
-                ),
-              if (!isAdmin)
-                NavigationDestination(
-                  icon: const Icon(Icons.swap_horiz_outlined),
-                  selectedIcon: const Icon(Icons.swap_horiz_rounded),
-                  label: tr('navTransactions'),
-                ),
-              NavigationDestination(
-                icon: const Icon(Icons.settings_outlined),
-                selectedIcon: const Icon(Icons.settings),
-                label: tr('navSettings'),
-              ),
-            ],
-          ),
-        ],
+      bottomNavigationBar: NavigationBar(
+        // A screen outside the bar (-1) highlights no tab. NavigationBar needs
+        // some index, so park it on ＋, whose icon looks the same either way.
+        selectedIndex: selectedIdx >= 0
+            ? selectedIdx
+            : (_isAdmin ? 0 : tabs.indexOf(AppTab.record)),
+        indicatorColor: selectedIdx >= 0 ? null : Colors.transparent,
+        onDestinationSelected: (i) => _select(tabs[i]),
+        destinations: [for (final tab in tabs) _destination(tab)],
       ),
     );
+  }
+
+  NavigationDestination _destination(int tab) {
+    NavigationDestination plain(
+      IconData icon,
+      IconData selected,
+      String label,
+    ) =>
+        NavigationDestination(
+          icon: Icon(icon),
+          selectedIcon: Icon(selected),
+          label: label,
+        );
+    switch (tab) {
+      case AppTab.home:
+        return plain(Icons.home_outlined, Icons.home_rounded, tr('navHome'));
+      case AppTab.stock:
+        return plain(
+          Icons.inventory_2_outlined,
+          Icons.inventory_2_rounded,
+          tr('navStock'),
+        );
+      case AppTab.record:
+        return NavigationDestination(
+          key: const Key('nav_record'),
+          icon: Container(
+            width: 44,
+            height: 44,
+            decoration: const BoxDecoration(
+              color: Color(0xFF0B4F3A),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+          ),
+          label: tr('navRecord'),
+        );
+      case AppTab.purchases:
+        return plain(
+          Icons.local_shipping_outlined,
+          Icons.local_shipping_rounded,
+          tr('navPurchases'),
+        );
+      case AppTab.customers:
+        return plain(
+          Icons.people_outline_rounded,
+          Icons.people_rounded,
+          tr('navCustomers'),
+        );
+      case AppTab.shops:
+        return plain(
+          Icons.storefront_outlined,
+          Icons.storefront,
+          tr('navShops'),
+        );
+      default:
+        return NavigationDestination(
+          icon: Badge.count(
+            isLabelVisible: _actionCount > 0,
+            count: _actionCount,
+            backgroundColor: const Color(0xFFDC2626),
+            child: const Icon(Icons.settings_outlined),
+          ),
+          selectedIcon: Badge.count(
+            isLabelVisible: _actionCount > 0,
+            count: _actionCount,
+            backgroundColor: const Color(0xFFDC2626),
+            child: const Icon(Icons.settings),
+          ),
+          label: tr('navSettings'),
+        );
+    }
   }
 
   Widget _buildHeader() {
@@ -241,8 +321,10 @@ class _AppShellState extends State<AppShell> {
       color: const Color(0xFF0B4F3A),
       child: SafeArea(
         bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        // Fixed height, the same as every module app bar.
+        child: Container(
+          height: BrandColors.headerHeight,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
             children: [
               if (showBackBtn)
@@ -253,12 +335,12 @@ class _AppShellState extends State<AppShell> {
                   onPressed: () {
                     if (Navigator.of(context).canPop()) {
                       Navigator.of(context).pop();
-                    } else if (widget.selectedTab != 0) {
+                    } else if (widget.selectedTab != AppTab.home) {
                       Navigator.of(context).pushReplacementNamed('/dashboard');
                     }
                   },
                 ),
-              if (!widget.showBack)
+              if (_isAdmin && !widget.showBack)
                 Builder(
                   builder: (ctx) => IconButton(
                     visualDensity: VisualDensity.compact,
@@ -282,6 +364,39 @@ class _AppShellState extends State<AppShell> {
                   ),
                 ),
               ),
+              if (!_isAdmin)
+                // Live sync state: offline, actions waiting, or all synced.
+                AnimatedBuilder(
+                  animation: OfflineSync.instance,
+                  builder: (context, _) {
+                    final sync = OfflineSync.instance;
+                    final waiting = sync.pendingCount;
+                    return IconButton(
+                      key: const Key('header_sync'),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: !sync.isOnline
+                          ? 'Offline · $waiting waiting'
+                          : waiting > 0
+                              ? '$waiting waiting to sync'
+                              : tr('navSync'),
+                      icon: Badge.count(
+                        isLabelVisible: waiting > 0,
+                        count: waiting,
+                        backgroundColor: const Color(0xFFD97706),
+                        child: Icon(
+                          !sync.isOnline
+                              ? Icons.cloud_off_rounded
+                              : waiting > 0
+                                  ? Icons.cloud_upload_outlined
+                                  : Icons.cloud_done_outlined,
+                          color: Colors.white,
+                        ),
+                      ),
+                      onPressed: () =>
+                          Navigator.of(context).pushNamed('/offline-sync'),
+                    );
+                  },
+                ),
               IconButton(
                 tooltip: tr('notifications'),
                 icon: Badge.count(
@@ -295,7 +410,22 @@ class _AppShellState extends State<AppShell> {
                 ),
                 onPressed: _openNotifications,
               ),
-              if (widget.onSignOut != null)
+              if (!_isAdmin)
+                IconButton(
+                  key: const Key('header_profile'),
+                  tooltip: tr('navProfile'),
+                  icon: Badge.count(
+                    isLabelVisible: _actionCount > 0,
+                    count: _actionCount,
+                    backgroundColor: const Color(0xFFDC2626),
+                    child: const Icon(
+                      Icons.account_circle_outlined,
+                      color: Colors.white,
+                    ),
+                  ),
+                  onPressed: _openSettings,
+                ),
+              if (_isAdmin && widget.onSignOut != null)
                 IconButton(
                   tooltip: tr('signOut'),
                   icon: const Icon(Icons.logout, color: Colors.white),

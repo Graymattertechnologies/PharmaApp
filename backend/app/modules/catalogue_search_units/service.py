@@ -24,7 +24,11 @@ class ConversionError(ValueError):
     """Business rule violation for pack and unit conversions."""
 
 
-ALLOWED_FORMS = {"tablet", "strip", "bottle", "injection", "tube", "other"}
+# Dosage forms. "strip", "bottle" and "tube" are packs, kept so older records stay valid.
+ALLOWED_FORMS = {
+    "tablet", "capsule", "syrup", "drops", "injection", "cream_gel", "powder", "inhaler", "other",
+    "strip", "bottle", "tube",
+}
 ALLOWED_CATEGORIES = {"medicine", "derma", "clinic", "personal_care", "sanitary", "food"}
 REQUIRED_FIELDS = ["catalogue_scope", "brand_name", "form", "category", "base_unit", "unit_conversions"]
 EDITABLE_FIELDS = {

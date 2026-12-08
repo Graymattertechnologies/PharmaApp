@@ -7,19 +7,20 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_upload_models.dart';
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/purchase_invoice_screen.dart';
+import 'package:pharmacy_app/core/theme/brand_colors.dart';
 import 'package:pharmacy_app/theme/pharmacy_theme.dart';
 
 void main() {
-  test('CareStock theme uses the approved pharmacy palette', () {
+  test('CareStock theme uses the shared app (Home dashboard) palette', () {
     final theme = CareStockTheme.light;
 
-    expect(theme.colorScheme.primary, const Color(0xFF849A76));
-    expect(theme.scaffoldBackgroundColor, const Color(0xFFF5F1E9));
-    expect(theme.colorScheme.surface, const Color(0xFFF8F5EE));
-    expect(CareStockColors.chai, const Color(0xFFD9A441));
-    expect(CareStockColors.danger, const Color(0xFFC85C54));
-    expect(CareStockColors.ink, const Color(0xFF493A2B));
-    expect(CareStockColors.muted, const Color(0xFF857667));
+    expect(theme.colorScheme.primary, BrandColors.primary);
+    expect(theme.scaffoldBackgroundColor, BrandColors.canvas);
+    expect(theme.colorScheme.surface, BrandColors.surface);
+    expect(CareStockColors.chai, BrandColors.warning);
+    expect(CareStockColors.danger, BrandColors.danger);
+    expect(CareStockColors.ink, BrandColors.ink);
+    expect(CareStockColors.muted, BrandColors.muted);
   });
 
   testWidgets('mobile Purchase Inward uses the approved palette and shows primary options', (
@@ -43,8 +44,9 @@ void main() {
     final appBar = tester.widget<AppBar>(find.byType(AppBar).first);
 
     expect(scaffold.backgroundColor, CareStockColors.background);
-    expect(appBar.backgroundColor, CareStockColors.matcha);
-    expect(appBar.foregroundColor, CareStockColors.ink);
+    // Same header as Home: dark green with white text.
+    expect(appBar.backgroundColor, BrandColors.header);
+    expect(appBar.foregroundColor, Colors.white);
     expect(find.byKey(const Key('option_upload_invoice')), findsOneWidget);
     expect(find.byKey(const Key('option_manual_entry')), findsOneWidget);
   });
@@ -88,7 +90,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Purchase Inward (కొనుగోలు ఇన్వాయిస్)'), findsOneWidget);
-    expect(find.text('Purchase Invoice Scanner • Module 4'), findsOneWidget);
+    expect(find.text('Supplier bills'), findsOneWidget);
     expect(find.byKey(const Key('option_upload_invoice')), findsOneWidget);
     expect(find.byKey(const Key('option_manual_entry')), findsOneWidget);
   });
@@ -487,7 +489,7 @@ void main() {
 
       // Verify dialog did not open and screen is still in normal state
       expect(find.byType(Dialog), findsNothing);
-      expect(find.text('Purchase Invoice Scanner • Module 4'), findsOneWidget);
+      expect(find.text('Supplier bills'), findsOneWidget);
     },
   );
 

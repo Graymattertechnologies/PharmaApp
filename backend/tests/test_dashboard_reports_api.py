@@ -5,12 +5,17 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.modules.today_dashboard_reports import deps, service
+from app.modules.today_dashboard_reports import deps, reports, service
 from app.modules.today_dashboard_reports.facts import CreditFact, ExpiryFact, RefillFact
 from app.modules.today_dashboard_reports.repository import InMemoryTaskStateRepo
 from app.modules.today_dashboard_reports.router import router
 from app.modules.today_dashboard_reports.service import IST
-from app.modules.today_dashboard_reports.sources import PostgresSalesReportSource
+from app.modules.today_dashboard_reports.sources import (
+    PostgresCreditSource,
+    PostgresInventorySource,
+    PostgresSalesReportSource,
+    PostgresSupplierSource,
+)
 
 NOW = datetime(2026, 10, 12, 18, 40, tzinfo=IST)
 OWNER = {"X-Dev-Role": "owner", "X-Dev-Stores": "demo-store"}
@@ -250,7 +255,12 @@ def test_trend_returns_seven_days_when_the_pool_exists_only():
     # No pool in the test app: the response is honestly empty, not fabricated.
     client, _ = make_client(default_sources())
     r = client.get("/api/v1/stores/demo-store/dashboard/reports/trend", headers=OWNER)
-    assert r.status_code == 200 and r.json() == {"points": [], "error": "Database not configured"}
+    assert r.status_code == 200
+    assert r.json() == {
+        "points": [],
+        "generated_at": NOW.isoformat(),
+        "error": "Database not configured",
+    }
 
 
 def test_stock_now_is_unavailable_without_a_database():
@@ -265,6 +275,7 @@ def test_purchase_register_is_unavailable_without_a_database():
         "/api/v1/stores/demo-store/dashboard/reports/purchase-register?q=INV", headers=OWNER
     ).json()
     assert body["available"] is False and body["rows"] == [] and body["total_paise"] is None
+    assert body["generated_at"] == NOW.isoformat()
 
 
 def test_sales_source_returns_empty_without_querying_a_missing_table():
@@ -309,7 +320,123 @@ def test_purchase_register_paginates_and_returns_total_filtered_count():
     assert response.status_code == 200
     assert response.json()["total_count"] == 123
     assert len(response.json()["rows"]) == 1
+    assert response.json()["generated_at"] == NOW.isoformat()
     assert pool.invoice_query_args[-2:] == (10, 20)
+
+
+def test_inventory_source_reads_the_shop_stock_list():
+    class InventoryPool:
+        async def fetch(self, query, *_args):
+            assert "batches b" in query
+            if "b.batch_number" in query:
+                return [{
+                    "id": "batch-1",
+                    "batch_number": "B-1",
+                    "expiry_date": date(2026, 10, 20),
+                    "current_quantity": 5,
+                    "base_unit": "BOTTLE",
+                    "mrp": 12.5,
+                    "product_name": "Medicine",
+                }]
+            assert "stock_products" in query and "reorder_point" in query
+            return [{
+                "product_id": "P-1",
+                "name": "Medicine",
+                "base_unit": "TABLET",
+                "qty": 3,
+                "reorder_level": 10,
+            }]
+
+    facts = asyncio.run(PostgresInventorySource(InventoryPool()).fetch("demo-store", NOW))
+    assert len(facts) == 2
+    assert facts[0].medicine == "Medicine"
+    assert facts[0].value_paise == 6250
+    assert "bottle" in facts[0].quantity_text
+    assert facts[1].out_of_stock is False
+    assert facts[1].minimum_text == "10"
+
+
+def test_credit_source_uses_customer_balance_and_payments():
+    class CreditPool:
+        async def fetch(self, query, *_args):
+            assert "customer_payments" in query
+            return [{
+                "id": "customer-1",
+                "name": "Customer",
+                "balance": 25.5,
+                "created_at": NOW - timedelta(days=60),
+                "last_payment": NOW - timedelta(days=20),
+            }]
+
+    facts = asyncio.run(PostgresCreditSource(CreditPool()).fetch("demo-store", NOW))
+    assert len(facts) == 1
+    assert facts[0].balance_paise == 2550
+    assert facts[0].days_since_payment == 20
+    assert facts[0].credit_limit_paise is None
+
+
+def test_supplier_source_uses_shared_purchase_order_columns():
+    class SupplierPool:
+        async def fetch(self, query, *_args):
+            assert "purchase_order_id" in query
+            return [{
+                "id": "po-1",
+                "po_number": "PO-1",
+                "supplier": "Supplier",
+                "total": 125.5,
+                "expected_date": "2026-10-10",
+                "item_count": 2,
+            }]
+
+    facts = asyncio.run(PostgresSupplierSource(SupplierPool()).fetch("demo-store", NOW))
+    assert len(facts) == 1
+    assert facts[0].days_late == 2
+    assert facts[0].value_paise == 12550
+
+
+def test_sales_source_reads_bills_table():
+    class BillsPool:
+        def __init__(self):
+            self.queries = []
+
+        async def fetchval(self, query, *_args):
+            self.queries.append(query)
+            if "to_regclass" in query:
+                return True
+            if "FROM bills" in query:
+                return 1
+            return None
+
+    pool = BillsPool()
+    facts = asyncio.run(PostgresSalesReportSource(pool).fetch("demo-store", NOW))
+    assert facts and facts[0].key == "close:daily_report"
+    assert any("FROM bills" in query for query in pool.queries)
+
+
+def test_stock_now_reads_the_shop_stock_list():
+    class InventoryPool:
+        def __init__(self):
+            self.fetchvals = 0
+
+        async def fetchval(self, query, *_args):
+            self.fetchvals += 1
+            if self.fetchvals == 1:
+                assert "batches" in query and "stock_products" in query
+                return True
+            return 2
+
+        async def fetchrow(self, query, *_args):
+            assert "FROM batches b" in query or "FROM stock_products p" in query
+            if "value" in query:
+                return {"n": 3, "value": 10.5}
+            return {"n": 4, "out_of_stock": 1}
+
+    result = asyncio.run(reports.stock_now(InventoryPool(), "demo-store", NOW.date()))
+    assert result.available is True
+    assert result.expiring_30 == 3
+    assert result.expiring_30_value_paise == 1050
+    assert result.below_minimum == 4
+    assert result.out_of_stock == 1
 
 
 def test_daily_summary_confirmation_requires_explicit_nonnegative_values():

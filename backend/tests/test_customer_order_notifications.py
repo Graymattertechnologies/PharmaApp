@@ -446,3 +446,128 @@ def test_status_transitions(client, add_customer):
     assert again.status_code == 409 and again.json()["code"] == "ORDER_CLOSED"
     by_status = client.get(BASE, headers=_headers(), params={"status": "cancelled"}).json()["items"]
     assert [o["id"] for o in by_status] == [order["id"]]
+
+
+# ---- handing over part of an order ---------------------------------------
+
+
+def _item_patch(client, order_id, item_id, body):
+    response = client.patch(f"{BASE}/{order_id}/items/{item_id}", json=body, headers=_headers())
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_collect_ready_medicine_keeps_delayed_one_open(client, add_customer):
+    add_customer()
+    order = _create_order(client)
+    dolo, thyro = order["items"]
+    _item_patch(client, order["id"], dolo["id"], {"status": "verified"})
+    _item_patch(client, order["id"], thyro["id"], {"status": "delayed", "eta_days": 13, "delay_note": "Supplier out"})
+    assert _send(client, order["id"], "ready_to_collect", "Dolo ready", "msg-ready").status_code == 201
+
+    partial = client.post(f"{BASE}/{order['id']}/collect", json={}, headers=_headers())
+    assert partial.status_code == 200, partial.text
+    body = partial.json()
+    assert body["status"] == "eta_shared"  # still open for the delayed medicine
+    statuses = {i["medicine_name"]: i for i in body["items"]}
+    assert statuses["Dolo 650"]["status"] == "collected"
+    assert statuses["Thyronorm 50"]["status"] == "delayed"
+    assert statuses["Thyronorm 50"]["eta_days"] == 13 and statuses["Thyronorm 50"]["expected_date"]
+
+    # Retrying the same hand-over is harmless; a collected medicine can no longer be edited.
+    again = client.post(f"{BASE}/{order['id']}/collect", json={"item_ids": [dolo["id"]]}, headers=_headers())
+    assert again.status_code == 200 and again.json()["status"] == "eta_shared"
+    locked = client.patch(f"{BASE}/{order['id']}/items/{dolo['id']}", json={"status": "ordered"}, headers=_headers())
+    assert locked.status_code == 409 and locked.json()["code"] == "ITEM_COLLECTED"
+    direct = client.patch(f"{BASE}/{order['id']}/items/{thyro['id']}", json={"status": "collected"}, headers=_headers())
+    assert direct.status_code == 422
+
+    # The next messages only talk about what is still to come.
+    eta = client.get(f"{BASE}/{order['id']}/messages/eta_update/preview", headers=_headers()).json()
+    assert eta["can_send"] and "Thyronorm 50" in eta["text"] and "Dolo 650" not in eta["text"]
+
+    # Nothing verified is left, so there is nothing to hand over yet.
+    empty = client.post(f"{BASE}/{order['id']}/collect", json={}, headers=_headers())
+    assert empty.status_code == 409 and empty.json()["code"] == "NO_VERIFIED_ITEMS"
+    early = client.post(f"{BASE}/{order['id']}/collect", json={"item_ids": [thyro["id"]]}, headers=_headers())
+    assert early.status_code == 409 and early.json()["code"] == "ITEM_NOT_VERIFIED"
+
+    # When the last medicine arrives and is handed over, the order closes.
+    _item_patch(client, order["id"], thyro["id"], {"status": "verified"})
+    ready = client.get(f"{BASE}/{order['id']}/messages/ready_to_collect/preview", headers=_headers()).json()
+    assert "Thyronorm 50" in ready["text"] and "Dolo 650" not in ready["text"]
+    closed = client.post(f"{BASE}/{order['id']}/collect", json={}, headers=_headers()).json()
+    assert closed["status"] == "collected"
+    assert {i["status"] for i in closed["items"]} == {"collected"}
+
+
+def test_collect_everything_at_once_closes_order(client, add_customer):
+    add_customer()
+    order = _create_order(client)
+    for item in order["items"]:
+        _item_patch(client, order["id"], item["id"], {"status": "verified"})
+    closed = client.post(f"{BASE}/{order['id']}/collect", json={}, headers=_headers())
+    assert closed.json()["status"] == "collected"
+    after = client.post(f"{BASE}/{order['id']}/collect", json={}, headers=_headers())
+    assert after.status_code == 409 and after.json()["code"] == "ORDER_CLOSED"
+    unknown_order = _create_order(client, key="order-2")
+    missing = client.post(f"{BASE}/{unknown_order['id']}/collect", json={"item_ids": ["nope"]}, headers=_headers())
+    assert missing.status_code == 404
+    read_only = client.post(f"{BASE}/{unknown_order['id']}/collect", json={}, headers=_headers(role="viewer"))
+    assert read_only.status_code == 403
+
+
+# ---- cancelling one medicine ---------------------------------------------
+
+
+def test_cancelled_medicine_is_left_out_and_order_stays_open(client, add_customer):
+    add_customer()
+    order = _create_order(client)
+    dolo, thyro = order["items"]
+    cancelled = _item_patch(client, order["id"], thyro["id"], {"status": "cancelled"})
+    assert cancelled["status"] == "cancelled"
+    still_open = client.get(f"{BASE}/{order['id']}", headers=_headers()).json()
+    assert still_open["status"] == "ordered"
+
+    placed = client.get(f"{BASE}/{order['id']}/messages/order_placed/preview", headers=_headers()).json()
+    assert "Dolo 650" in placed["text"] and "Thyronorm 50" not in placed["text"]
+    _item_patch(client, order["id"], dolo["id"], {"eta_days": 2})
+    eta = client.get(f"{BASE}/{order['id']}/messages/eta_update/preview", headers=_headers()).json()
+    assert "Dolo 650" in eta["text"] and "Thyronorm 50" not in eta["text"]
+
+    # A cancelled medicine can be put back (cancelled by mistake) and cannot be handed over.
+    refused = client.post(f"{BASE}/{order['id']}/collect", json={"item_ids": [thyro["id"]]}, headers=_headers())
+    assert refused.status_code == 409 and refused.json()["code"] == "ITEM_NOT_VERIFIED"
+
+    # Handing over the only medicine left closes the order as collected.
+    _item_patch(client, order["id"], dolo["id"], {"status": "verified"})
+    closed = client.post(f"{BASE}/{order['id']}/collect", json={}, headers=_headers()).json()
+    assert closed["status"] == "collected"
+    assert {i["medicine_name"]: i["status"] for i in closed["items"]} == {
+        "Dolo 650": "collected",
+        "Thyronorm 50": "cancelled",
+    }
+
+
+def test_cancelling_the_last_open_medicine_closes_the_order(client, add_customer):
+    add_customer()
+    # After one medicine was handed over: closes as collected.
+    order = _create_order(client)
+    dolo, thyro = order["items"]
+    _item_patch(client, order["id"], dolo["id"], {"status": "verified"})
+    client.post(f"{BASE}/{order['id']}/collect", json={}, headers=_headers())
+    _item_patch(client, order["id"], thyro["id"], {"status": "cancelled"})
+    assert client.get(f"{BASE}/{order['id']}", headers=_headers()).json()["status"] == "collected"
+
+    # Every medicine cancelled: the order is cancelled.
+    other = _create_order(client, key="order-2")
+    for item in other["items"]:
+        _item_patch(client, other["id"], item["id"], {"status": "cancelled"})
+    assert client.get(f"{BASE}/{other['id']}", headers=_headers()).json()["status"] == "cancelled"
+
+    # Put back by mistake on an open order: the medicine is on the order again.
+    third = _create_order(client, key="order-3")
+    first = third["items"][0]
+    _item_patch(client, third["id"], first["id"], {"status": "cancelled"})
+    restored = _item_patch(client, third["id"], first["id"], {"status": "ordered"})
+    assert restored["status"] == "ordered"

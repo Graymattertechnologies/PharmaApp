@@ -1,6 +1,6 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Header
 from fastapi.responses import HTMLResponse
 
 from app.common.deps import get_current_user, get_db
@@ -33,10 +33,11 @@ async def create_bill(
     payload: CreateBillIn,
     user: dict[str, Any] = Depends(get_current_user),
     db: Any = Depends(get_db),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> Any:
     store_id = await resolve_store_id(db, user, payload.storeId)
     bill = await service.create_bill(
-        db, store_id, str(user["sub"]), payload.model_dump()
+        db, store_id, str(user["sub"]), payload.model_dump(), idempotency_key=idempotency_key
     )
     return serialize({"bill": bill})
 

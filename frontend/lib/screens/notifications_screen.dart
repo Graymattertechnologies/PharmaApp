@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
+import '../core/theme/brand_colors.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
@@ -205,9 +207,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 48,
-        backgroundColor: colors.surface,
-        foregroundColor: colors.onSurface,
+        backgroundColor: BrandColors.header,
+        foregroundColor: Colors.white,
         titleSpacing: 12,
         title: Row(
           children: [

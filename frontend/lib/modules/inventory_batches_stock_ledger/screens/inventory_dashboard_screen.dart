@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/theme/brand_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/batch_model.dart';
 import '../models/enums.dart';
@@ -52,6 +54,18 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
   }
 
   void _openAddBatchModal() {
+    // A batch belongs to a medicine already in the shop's stock list.
+    if (widget.service.catalogueProducts.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No medicines in stock yet. Add one first with ＋ → Add or adjust stock, '
+            'or scan a supplier bill.',
+          ),
+        ),
+      );
+      return;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -134,7 +148,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                         children: [
                           Row(
                             children: const [
-                              Icon(Icons.fact_check, color: Colors.indigo),
+                              Icon(Icons.fact_check, color: BrandColors.primary),
                               SizedBox(width: 8),
                               Text(
                                 'Physical Audits & Counts',
@@ -144,7 +158,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                           ),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.indigo,
+                              backgroundColor: BrandColors.primary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             ),
@@ -263,7 +277,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                                               ],
                                               ElevatedButton.icon(
                                                 style: ElevatedButton.styleFrom(
-                                                  backgroundColor: a.status == AuditStatusEnum.reconciled ? Colors.teal : Colors.deepPurple,
+                                                  backgroundColor: a.status == AuditStatusEnum.reconciled ? Colors.teal : BrandColors.primary,
                                                   foregroundColor: Colors.white,
                                                 ),
                                                 icon: Icon(a.status == AuditStatusEnum.reconciled ? Icons.receipt_long : Icons.rate_review, size: 14),
@@ -410,62 +424,30 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
         return Scaffold(
           backgroundColor: AppTheme.backgroundLight,
           appBar: AppBar(
-            backgroundColor: AppTheme.backgroundLight,
+            // Same header as Home: dark green with white text.
+            backgroundColor: BrandColors.header,
+            foregroundColor: Colors.white,
             elevation: 0,
-            leadingWidth: Navigator.of(context).canPop() ? 92 : 56,
-            leading: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (Navigator.of(context).canPop())
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
+            titleSpacing: Navigator.of(context).canPop() ? 0 : 16,
+            automaticallyImplyLeading: false,
+            leading: Navigator.of(context).canPop()
+                ? IconButton(
                     tooltip: 'Back',
-                    icon: const Icon(
-                      Icons.arrow_back_rounded,
-                      size: 20,
-                      color: AppTheme.slateDark,
-                    ),
+                    icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                     onPressed: () => Navigator.of(context).maybePop(),
-                  ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surfaceCard,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppTheme.slateBorder),
-                    ),
-                    child: const Icon(Icons.grid_view_rounded, size: 16, color: AppTheme.slateDark),
-                  ),
-                  tooltip: 'All System Modules',
-                  onPressed: widget.onOpenDrawer,
-                ),
-              ],
-            ),
+                  )
+                : null,
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        'Pharmacy Store',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.slateDark),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    SizedBox(width: 4),
-                    Text(
-                      '• Module 5',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.primaryTeal),
-                    ),
-                  ],
+                const Text(
+                  'Stock & batches',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+                  overflow: TextOverflow.ellipsis,
                 ),
                 Text(
                   service.currentStoreName,
-                  style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
+                  style: const TextStyle(fontSize: 12, color: Colors.white70),
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
@@ -476,18 +458,18 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                 icon: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.indigo.withOpacity(0.1),
+                    color: Colors.white.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.indigo.withOpacity(0.3)),
+                    border: Border.all(color: Colors.white.withOpacity(0.4)),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.fact_check_outlined, size: 16, color: Colors.indigo),
+                      Icon(Icons.fact_check_outlined, size: 16, color: Colors.white),
                       SizedBox(width: 4),
                       Text(
                         'Audits',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.indigo),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                       ),
                     ],
                   ),
@@ -501,16 +483,16 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                 icon: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppTheme.surfaceCard,
+                    color: Colors.white.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppTheme.slateBorder),
+                    border: Border.all(color: Colors.white.withOpacity(0.4)),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.storefront_outlined, size: 16, color: AppTheme.slateDark),
+                      Icon(Icons.storefront_outlined, size: 16, color: Colors.white),
                       SizedBox(width: 4),
-                      Icon(Icons.arrow_drop_down, size: 16, color: AppTheme.slateDark),
+                      Icon(Icons.arrow_drop_down, size: 16, color: Colors.white),
                     ],
                   ),
                 ),
@@ -586,7 +568,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                             const SizedBox(width: 4),
                             const Text('Balances'),
                             const SizedBox(width: 4),
-                            _buildTabCountBadge(service.currentStoreBalances.length),
+                            _buildTabCountBadge(service.medicineCount, service.medicineCount == 1 ? 'medicine' : 'medicines'),
                           ],
                         ),
                       ),
@@ -598,7 +580,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                             const SizedBox(width: 4),
                             const Text('Batches (FEFO)'),
                             const SizedBox(width: 4),
-                            _buildTabCountBadge(service.currentStoreBatches.length),
+                            _buildTabCountBadge(service.activeBatchesCount, 'with stock'),
                           ],
                         ),
                       ),
@@ -610,7 +592,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                             const SizedBox(width: 4),
                             const Text('Ledger'),
                             const SizedBox(width: 4),
-                            _buildTabCountBadge(service.currentStoreTransactions.length),
+                            _buildTabCountBadge(service.currentStoreTransactions.length, service.currentStoreTransactions.length == 1 ? 'entry' : 'entries'),
                           ],
                         ),
                       ),
@@ -622,57 +604,42 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
           ),
           body: Column(
             children: [
-              // Backend Status Bar
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: service.isBackendConnected ? const Color(0xFFEDF3EC) : AppTheme.amberLight,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: service.isBackendConnected ? AppTheme.primaryTeal.withOpacity(0.3) : AppTheme.amberWarning.withOpacity(0.4),
+              // Only shown when the server can't be reached: a plain message
+              // and Retry. (The old bar showed the raw API route and a
+              // developer "Simulate Offline" switch.)
+              if (!service.isBackendConnected)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Container(
+                    key: const Key('inventory_offline_banner'),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.amberLight,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.amberWarning.withOpacity(0.4)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.cloud_off, size: 16, color: AppTheme.amberWarning),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            "Can't reach the server - showing saved stock.",
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.slateDark,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: service.isSyncing ? null : service.syncAllFromBackend,
+                          child: Text(service.isSyncing ? 'Retrying…' : 'Retry'),
+                        ),
+                      ],
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        service.isBackendConnected ? Icons.cloud_done : Icons.cloud_off,
-                        size: 14,
-                        color: service.isBackendConnected ? AppTheme.primaryTeal : AppTheme.amberWarning,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Backend Route: /stores/${service.currentStoreId}/inventory/connectivity [${service.backendDbStatus}]',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            fontFamily: 'monospace',
-                            color: service.isBackendConnected ? AppTheme.slateDark : AppTheme.amberWarning,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      InkWell(
-                        onTap: service.toggleBackendStatus,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surfaceCard,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: AppTheme.slateBorder),
-                          ),
-                          child: Text(
-                            service.isBackendConnected ? 'Simulate Offline' : 'Reconnect Live',
-                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppTheme.slateHeading),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
-              ),
 
               // KPI Overviews & Search Header
               Padding(
@@ -765,7 +732,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
     );
   }
 
-  Widget _buildTabCountBadge(int count) {
+  Widget _buildTabCountBadge(int count, String unit) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
@@ -773,7 +740,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
-        '$count',
+        '$count $unit',
         style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.slateHeading),
       ),
     );
@@ -783,6 +750,13 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
     final balances = service.currentStoreBalances;
     final outOfStockCount = service.outOfStockProductsCount;
     final lowStockCount = service.lowStockProductsCount;
+    // The low count already includes the out-of-stock medicines.
+    final runningLowCount = (lowStockCount - outOfStockCount).clamp(0, lowStockCount);
+    final bannerTitle = outOfStockCount > 0 && runningLowCount > 0
+        ? '$lowStockCount medicines need restocking: $outOfStockCount out of stock · $runningLowCount running low'
+        : outOfStockCount > 0
+            ? '$outOfStockCount ${outOfStockCount == 1 ? 'medicine is' : 'medicines are'} out of stock'
+            : '$runningLowCount ${runningLowCount == 1 ? 'medicine is' : 'medicines are'} running low';
 
     return CustomScrollView(
       slivers: [
@@ -814,9 +788,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          outOfStockCount > 0
-                              ? '$outOfStockCount Out-of-Stock & $lowStockCount Low/Reorder Alert Products'
-                              : '$lowStockCount Medicines Breached Reorder Threshold',
+                          bannerTitle,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -825,7 +797,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                         ),
                         const SizedBox(height: 2),
                         const Text(
-                          'Unexpired stock has fallen to or below configured reorder levels. Tap "Thresholds" on any item to configure safety stock rules.',
+                          'Their unexpired stock is at or below the reorder level. Tap "Threshold" on a medicine to change its reorder level.',
                           style: TextStyle(fontSize: 11, color: AppTheme.slateBody),
                         ),
                       ],
@@ -844,7 +816,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
             child: Row(
               children: [
                 FilterChip(
-                  label: const Text('All Items', style: TextStyle(fontSize: 11)),
+                  label: Text('All medicines (${service.medicineCount})', style: const TextStyle(fontSize: 11)),
                   selected: service.selectedStockAlertSeverityFilter == null,
                   onSelected: (_) => service.setStockAlertSeverityFilter(null),
                   selectedColor: AppTheme.tealSurface,
@@ -852,25 +824,26 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                 ),
                 const SizedBox(width: 6),
                 ...StockAlertSeverityEnum.values.map((sev) {
+                  final counts = service.severityCounts;
                   final isSelected = service.selectedStockAlertSeverityFilter == sev;
                   Color chipColor;
                   String label;
                   switch (sev) {
                     case StockAlertSeverityEnum.outOfStock:
                       chipColor = AppTheme.roseLight;
-                      label = 'Out of Stock (0)';
+                      label = 'Out of stock (${counts[sev]})';
                       break;
                     case StockAlertSeverityEnum.criticalLow:
                       chipColor = AppTheme.roseLight;
-                      label = 'Critical Low (<= Safety)';
+                      label = 'Critically low (${counts[sev]})';
                       break;
                     case StockAlertSeverityEnum.reorderRecommended:
                       chipColor = AppTheme.amberLight;
-                      label = 'Reorder Required';
+                      label = 'Reorder soon (${counts[sev]})';
                       break;
                     case StockAlertSeverityEnum.adequate:
                       chipColor = AppTheme.tealSurface;
-                      label = 'Adequate Stock';
+                      label = 'Enough stock (${counts[sev]})';
                       break;
                   }
 
@@ -920,7 +893,8 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
   }
 
   Widget _buildBatchesTab(InventoryService service) {
-    final batches = service.currentStoreBatches;
+    final batches = service.batchesTabList;
+    final tierCounts = service.expiryTierCounts;
     final expiredCount = service.expiredBatchesCount;
     final criticalCount = service.criticalExpiryCount;
     final atRiskUnits = service.atRiskUnitsCount;
@@ -955,9 +929,10 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        expiredCount > 0
-                            ? '$expiredCount Expired & $criticalCount Critical Batches Identified'
-                            : '$criticalCount Critical Near-Expiry Batches (<30d)',
+                        [
+                          if (expiredCount > 0) '$expiredCount expired',
+                          if (criticalCount > 0) '$criticalCount expiring within 30 days',
+                        ].join(' · ') + ' (batches with stock)',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -983,8 +958,8 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
           child: Row(
             children: [
               FilterChip(
-                label: const Text('All Batches', style: TextStyle(fontSize: 11)),
-                selected: service.selectedExpiryTierFilter == null,
+                label: Text('All with stock (${service.activeBatchesCount})', style: const TextStyle(fontSize: 11)),
+                selected: service.selectedExpiryTierFilter == null && !service.showSoldOutBatches,
                 onSelected: (_) => service.setExpiryTierFilter(null),
                 selectedColor: AppTheme.tealSurface,
                 checkmarkColor: AppTheme.primaryTeal,
@@ -1010,14 +985,14 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                   child: FilterChip(
                     label: Text(
                       tier == ExpiryTierEnum.expired
-                          ? 'Expired (<0d)'
+                          ? 'Expired (${tierCounts[tier]})'
                           : tier == ExpiryTierEnum.critical30
-                              ? 'Critical (<30d)'
+                              ? 'Within 30 days (${tierCounts[tier]})'
                               : tier == ExpiryTierEnum.near60
-                                  ? 'Near (31-60d)'
+                                  ? '31-60 days (${tierCounts[tier]})'
                                   : tier == ExpiryTierEnum.attention90
-                                      ? 'Attention (61-90d)'
-                                      : 'Safe (>90d)',
+                                      ? '61-90 days (${tierCounts[tier]})'
+                                      : 'Over 90 days (${tierCounts[tier]})',
                       style: const TextStyle(fontSize: 11),
                     ),
                     selected: isSelected,
@@ -1029,6 +1004,13 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                   ),
                 );
               }),
+              FilterChip(
+                label: Text('Sold out (${service.soldOutBatchesCount})', style: const TextStyle(fontSize: 11)),
+                selected: service.showSoldOutBatches,
+                onSelected: (selected) => service.setShowSoldOutBatches(selected),
+                selectedColor: AppTheme.slateBorder,
+                checkmarkColor: AppTheme.primaryTeal,
+              ),
             ],
           ),
         ),
@@ -1036,7 +1018,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
         // Batches List
         Expanded(
           child: batches.isEmpty
-              ? _buildEmptyState('No batches found for the selected expiry filter')
+              ? _buildEmptyState(service.showSoldOutBatches ? 'No sold-out batches' : 'No batches with stock in this group')
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
                   itemCount: batches.length,

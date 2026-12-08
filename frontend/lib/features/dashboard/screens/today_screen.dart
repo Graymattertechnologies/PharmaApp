@@ -12,6 +12,8 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/brand_colors.dart';
+
 import '../../../data/api_client.dart';
 import 'dashboard_frame.dart';
 
@@ -345,7 +347,7 @@ class _ErrorView extends StatelessWidget {
                 child: FilledButton(
                   onPressed: onRetry,
                   style: FilledButton.styleFrom(
-                    backgroundColor: _ink,
+                    backgroundColor: accent,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -520,8 +522,8 @@ class _PartialBanner extends StatelessWidget {
           OutlinedButton(
             onPressed: onRetry,
             style: OutlinedButton.styleFrom(
-              foregroundColor: _ink,
-              side: const BorderSide(color: _ink),
+              foregroundColor: accent,
+              side: const BorderSide(color: accent),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(6),
               ),
@@ -555,9 +557,9 @@ class _UrgencyBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<(String, int, Color, Color)> segments =
         <(String, int, Color, Color)>[
-          ('Urgent', counts.urgent, _ink, Colors.white),
-          ('Soon', counts.soon, _secondary, Colors.white),
-          ('Routine', counts.routine, _hairline, _ink),
+          ('Urgent', counts.urgent, BrandColors.danger, Colors.white),
+          ('Soon', counts.soon, BrandColors.warning, Colors.white),
+          ('Routine', counts.routine, BrandColors.successBg, BrandColors.successFg),
         ];
     return SizedBox(
       height: 40,
@@ -576,7 +578,7 @@ class _UrgencyBar extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
                       border: selected == seg.$1
-                          ? Border.all(color: _ink, width: 2)
+                          ? Border.all(color: accent, width: 2)
                           : null,
                     ),
                     child: Text(
@@ -690,9 +692,9 @@ class _CategoryChips extends StatelessWidget {
       yield Padding(
         padding: const EdgeInsets.only(right: 8),
         child: Material(
-          color: active ? _ink : Colors.white,
+          color: active ? accent : Colors.white,
           shape: StadiumBorder(
-            side: BorderSide(color: active ? _ink : _hairline),
+            side: BorderSide(color: active ? accent : _hairline),
           ),
           child: InkWell(
             customBorder: const StadiumBorder(),
@@ -766,8 +768,8 @@ class _EmptyCard extends StatelessWidget {
             child: OutlinedButton(
               onPressed: null,
               style: OutlinedButton.styleFrom(
-                foregroundColor: _ink,
-                side: const BorderSide(color: _ink),
+                foregroundColor: accent,
+                side: const BorderSide(color: accent),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -813,7 +815,7 @@ class _TaskRow extends StatelessWidget {
             width: _barWidth,
             margin: const EdgeInsets.only(top: 2, bottom: 6),
             decoration: BoxDecoration(
-              color: _ink,
+              color: accent,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -886,7 +888,7 @@ class _TaskRow extends StatelessWidget {
                       child: FilledButton(
                         onPressed: () => onPrimary(task),
                         style: FilledButton.styleFrom(
-                          backgroundColor: _ink,
+                          backgroundColor: accent,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           shape: RoundedRectangleBorder(

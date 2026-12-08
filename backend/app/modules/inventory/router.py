@@ -31,7 +31,10 @@ async def list_items(
         item["low_stock"] = int(item.get("quantity") or 0) <= int(
             item.get("reorder_level") or 0
         )
-    return serialize({"items": items})
+    # Medicines in the shop (one per medicine, including ones not stocked yet):
+    # the same number the Medicines catalogue and Stock & batches show.
+    medicine_count = await service.medicine_count(db, store_id)
+    return serialize({"items": items, "medicineCount": medicine_count})
 
 
 @router.post("/items", status_code=201)

@@ -14,6 +14,7 @@ import '../../../core/api/api_client.dart';
 import '../../sales/models/sales_report.dart';
 import '../../sales/services/mock_sales_ocr_adapter.dart';
 import '../../sales/screens/sales_hub_screen.dart';
+import '../../../core/stock_store.dart';
 
 /// Data class representing an extracted invoice line with auditability & manual corrections
 class ExtractedInvoiceLine {
@@ -1483,7 +1484,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                           // 1. Post sales deduction to API
                           try {
                             await ApiClient().postSalesDeductionStrict(
-                              storeId: 'main_store',
+                              storeId: StockStore.id,
                               idempotencyKey: idempotencyKey,
                               payload: {
                                 'source_type': 'SALES_REPORT',
@@ -1502,7 +1503,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                           } catch (_) {
                             try {
                               await ApiClient().postSalesDeduction(
-                                storeId: 'main_store',
+                                storeId: StockStore.id,
                                 idempotencyKey: idempotencyKey,
                                 payload: {
                                   'source_type': 'SALES_REPORT',
@@ -1572,14 +1573,14 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                           final idempotencyKey = 'GRN-$invNum-${DateTime.now().millisecondsSinceEpoch}';
                           try {
                             await ApiClient().postGoodsReceiptStrict(
-                              storeId: 'main_store',
+                              storeId: StockStore.id,
                               idempotencyKey: idempotencyKey,
                               payload: payload,
                             );
                           } catch (_) {
                             try {
                               await ApiClient().postGoodsReceipt(
-                                storeId: 'main_store',
+                                storeId: StockStore.id,
                                 idempotencyKey: idempotencyKey,
                                 payload: payload,
                               );

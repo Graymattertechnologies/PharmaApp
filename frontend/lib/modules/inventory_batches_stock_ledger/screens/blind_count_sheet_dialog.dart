@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/theme/brand_colors.dart';
 import '../models/audit_model.dart';
 import '../services/inventory_service.dart';
 
@@ -254,7 +256,7 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.indigo,
+                      backgroundColor: BrandColors.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     ),
@@ -295,10 +297,10 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                               dense: true,
                               leading: CircleAvatar(
                                 radius: 14,
-                                backgroundColor: Colors.indigo.shade50,
+                                backgroundColor: BrandColors.primary,
                                 child: Text(
                                   '${idx + 1}',
-                                  style: TextStyle(fontSize: 11, color: Colors.indigo.shade800),
+                                  style: TextStyle(fontSize: 11, color: BrandColors.primary),
                                 ),
                               ),
                               title: Text(

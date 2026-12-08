@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/theme/brand_colors.dart';
+
 import '../api/models.dart';
 import '../app_config.dart';
 import '../app_scope.dart';
@@ -242,10 +244,9 @@ class _CustomersListScreenState extends State<CustomersListScreen>
     return Scaffold(
       backgroundColor: colors.surface,
       appBar: AppBar(
-        toolbarHeight: 48,
         centerTitle: false,
-        backgroundColor: colors.surfaceContainerLow,
-        foregroundColor: colors.onSurface,
+        backgroundColor: BrandColors.header,
+        foregroundColor: Colors.white,
         title: Text(
           '${strings.customers} · ${strings.teluguLabel}',
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),

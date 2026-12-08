@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 import '../api_session.dart';
 import '../l10n/strings.dart';
 import '../utils/toast.dart';
-import '../widgets/action_required_banner.dart';
 import 'owner_setup_screen.dart';
 import 'dashboard_screen.dart';
 
@@ -113,9 +112,6 @@ class _LoginScreenState extends State<LoginScreen> {
         if (role == 'SHOP_OWNER' || role == 'SUPER_ADMIN') {
           await _showWelcomeDialog();
         }
-        if (!mounted) return;
-        // Surface anything still blocking the account before the dashboard.
-        await showActionRequiredPopup(context);
         if (!mounted) return;
         if (role == 'SHOP_OWNER' &&
             ApiSession.onboarding['mustChangePassword'] == true) {

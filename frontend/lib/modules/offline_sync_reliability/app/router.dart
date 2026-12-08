@@ -67,3 +67,33 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
         ),
       ],
     );
+
+/// Support tickets only, for the app's Help / Report an issue entry. The
+/// module's own Home and sync pages are left out, so going back from the
+/// tickets list leaves straight to the Pharmacy app.
+GoRouter buildSupportRouter({String initialLocation = '/support'}) => GoRouter(
+      initialLocation: initialLocation,
+      routes: [
+        GoRoute(
+          path: '/support',
+          builder: (_, _) => const TicketsListScreen(),
+          routes: [
+            GoRoute(
+              path: 'new',
+              builder: (_, s) => CreateTicketScreen(
+                relatedOperationId: s.uri.queryParameters['operationId'],
+                relatedModule: s.uri.queryParameters['module'],
+              ),
+            ),
+            GoRoute(
+              path: 'tickets/:id',
+              builder: (_, s) => TicketDetailScreen(ticketId: s.pathParameters['id']!),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/tour',
+          builder: (_, s) => TourScreen(restart: s.uri.queryParameters['restart'] == '1'),
+        ),
+      ],
+    );

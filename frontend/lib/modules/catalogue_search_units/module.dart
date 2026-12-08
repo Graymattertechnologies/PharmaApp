@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/brand_colors.dart';
+
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/module_drawer.dart';
 import 'models/medicine_model.dart';
@@ -41,7 +43,7 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
   void initState() {
     super.initState();
     _service = widget.service ?? CatalogueService();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
     // Background sync from backend API
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _service.syncFromBackend();
@@ -88,73 +90,30 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
           backgroundColor: AppTheme.backgroundLight,
           drawer: widget.onOpenDrawer == null ? const ModuleDrawer(activeModuleNumber: 2) : null,
           appBar: AppBar(
-            backgroundColor: AppTheme.backgroundLight,
+            // Same header as Home: dark green with white text.
+            backgroundColor: BrandColors.header,
+            foregroundColor: Colors.white,
             elevation: 0,
-            leadingWidth: Navigator.of(context).canPop() ? 92 : 56,
-            leading: Builder(
-              builder: (ctx) {
-                final canPop = Navigator.of(ctx).canPop();
-                return Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (canPop)
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: 'Back',
-                        icon: const Icon(
-                          Icons.arrow_back_rounded,
-                          size: 20,
-                          color: AppTheme.slateDark,
-                        ),
-                        onPressed: () => Navigator.of(ctx).maybePop(),
-                      ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      icon: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: AppTheme.surfaceCard,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppTheme.slateBorder),
-                        ),
-                        child: const Icon(Icons.grid_view_rounded, size: 16, color: AppTheme.slateDark),
-                      ),
-                      tooltip: 'All System Modules',
-                      onPressed: () {
-                        if (widget.onOpenDrawer != null) {
-                          widget.onOpenDrawer!();
-                        } else {
-                          Scaffold.of(ctx).openDrawer();
-                        }
-                      },
-                    ),
-                  ],
-                );
-              },
-            ),
-            title: Column(
+            titleSpacing: Navigator.of(context).canPop() ? 0 : 16,
+            leading: Navigator.of(context).canPop()
+                ? IconButton(
+                    tooltip: 'Back',
+                    icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  )
+                : null,
+            automaticallyImplyLeading: false,
+            title: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Flexible(
-                      child: Text(
-                        'Pharmacy Store',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.slateDark),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    SizedBox(width: 4),
-                    Text(
-                      '• Module 2',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.primaryTeal),
-                    ),
-                  ],
+                Text(
+                  'Medicines',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const Text(
-                  'Medicine Catalogue, Search & Units',
-                  style: TextStyle(fontSize: 11, color: AppTheme.slateMuted),
+                Text(
+                  'Catalogue, search & units',
+                  style: TextStyle(fontSize: 12, color: Colors.white70),
                 ),
               ],
             ),
@@ -164,9 +123,9 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                     ? const SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primaryTeal),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
-                    : const Icon(Icons.sync_rounded, size: 20, color: AppTheme.slateDark),
+                    : const Icon(Icons.sync_rounded, size: 20, color: Colors.white),
                 tooltip: 'Sync Catalogue with Backend',
                 onPressed: _service.isLoading ? null : () => _service.syncFromBackend(),
               ),
@@ -207,16 +166,6 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                         ],
                       ),
                     ),
-                    const Tab(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.verified_outlined, size: 16),
-                          SizedBox(width: 6),
-                          Text('Rules & Invariants'),
-                        ],
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -230,9 +179,6 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
 
               // TAB 2: Interactive Unit Converter
               _buildConverterTab(),
-
-              // TAB 3: Rules & Data Contracts
-              _buildRulesTab(),
             ],
           ),
           floatingActionButton: FloatingActionButton.extended(
@@ -339,14 +285,31 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                       Text(
                         _searchController.text.isNotEmpty
                             ? 'No medicines match "${_searchController.text}"'
-                            : 'No medicines in catalogue',
+                            : _service.lastError != null
+                                ? 'Could not load your medicines'
+                                : 'No medicines in catalogue',
                         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.slateDark),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Try clearing search filters or add a new medicine.',
-                        style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Text(
+                          _searchController.text.isEmpty && _service.lastError != null
+                              ? _service.lastError!
+                              : 'Try clearing search filters or add a new medicine.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                        ),
                       ),
+                      if (_searchController.text.isEmpty && _service.lastError != null) ...[
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          key: const Key('catalogue_retry'),
+                          onPressed: _service.syncFromBackend,
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('Try again'),
+                        ),
+                      ],
                     ],
                   ),
                 )
@@ -438,6 +401,18 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                           'LOW STOCK',
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.amberWarning),
                         ),
+                      )
+                    else if (!med.isStocked)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppTheme.slateBorder.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'NOT STOCKED YET',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.slateDark),
+                        ),
                       ),
                   ],
                 ),
@@ -474,7 +449,8 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                         ],
                       ),
                     ),
-                    // Strength badge
+                    // Strength badge (hidden when no strength is set)
+                    if (med.strength.trim().isNotEmpty)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
@@ -511,7 +487,7 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                         const Icon(Icons.swap_horiz_rounded, size: 14, color: AppTheme.primaryTeal),
                         const SizedBox(width: 4),
                         Text(
-                          '1 ${med.packUnit} = ${med.unitsPerPack} ${med.saleUnit}s',
+                          med.unitsPerPack > 1 ? '1 ${med.packUnit} = ${med.unitsPerPack} ${med.saleUnit}s' : 'Pack size not set',
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.primaryTealDark),
                         ),
                       ],
@@ -637,98 +613,6 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
           );
         }),
       ],
-    );
-  }
-
-  // ===========================================================================
-  // TAB 3: RULES & INTEGRITY INVARIANTS
-  // ===========================================================================
-
-  Widget _buildRulesTab() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        _buildRuleCard(
-          number: '1',
-          title: 'Authoritative Stable Product Identity',
-          description:
-              'Product IDs are generated as immutable "MED-XXXXXX" (e.g. MED-000101). Editing a medicine preserves its productId unconditionally.',
-          icon: Icons.fingerprint_rounded,
-        ),
-        const SizedBox(height: 12),
-        _buildRuleCard(
-          number: '2',
-          title: 'Normalized Duplicate Detection',
-          description:
-              'Duplicate validation checks exact normalized (name, strength, form) for active medicines. Different strengths (e.g. Paracetamol 500mg vs 650mg) or forms (Tablet vs Syrup) are permitted distinct catalogue items.',
-          icon: Icons.copy_outlined,
-        ),
-        const SizedBox(height: 12),
-        _buildRuleCard(
-          number: '3',
-          title: 'Pack-to-Base Unit Conversion Invariant',
-          description:
-              'Every product defines a pack_unit, sale_unit, and integer conversion factor >= 1 (e.g., 1 strip = 10 tablets). Inward stock is normalized: Base Units = Packs × Factor. Stored ledger movements always represent normalized base units.',
-          icon: Icons.calculate_outlined,
-        ),
-        const SizedBox(height: 12),
-        _buildRuleCard(
-          number: '4',
-          title: 'Soft Deactivation vs Deletion',
-          description:
-              'Medicines are never hard deleted to preserve relational integrity across historical purchase orders, inward goods receipts, and sales movements. Inactive medicines can be reactivated anytime.',
-          icon: Icons.archive_outlined,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRuleCard({
-    required String number,
-    required String title,
-    required String description,
-    required IconData icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceCard,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.slateBorder),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppTheme.tealTint,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Center(
-              child: Icon(icon, color: AppTheme.primaryTeal, size: 20),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Rule $number: $title',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppTheme.slateDark),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  description,
-                  style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted, height: 1.4),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

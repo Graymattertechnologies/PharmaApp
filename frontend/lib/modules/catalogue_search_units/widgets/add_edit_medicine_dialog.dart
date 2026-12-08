@@ -44,7 +44,7 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
     final m = widget.medicine;
     _nameController = TextEditingController(text: m?.name ?? '');
     _genericController = TextEditingController(text: m?.genericName ?? '');
-    _strengthController = TextEditingController(text: m?.strength ?? '650 mg');
+    _strengthController = TextEditingController(text: m?.strength ?? '');
     _manufacturerController = TextEditingController(text: m?.manufacturer ?? '');
     _packUnitController = TextEditingController(text: m?.packUnit ?? 'strip');
     _saleUnitController = TextEditingController(text: m?.saleUnit ?? 'tablet');
@@ -52,7 +52,14 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
     _stockController = TextEditingController(text: (m?.currentStock ?? 0).toString());
     _thresholdController = TextEditingController(text: (m?.lowStockThreshold ?? 20).toString());
 
-    _selectedForm = m != null && MedicineForms.all.contains(m.form) ? m.form : MedicineForms.tablet;
+    _selectedForm = m != null ? MedicineForms.normalize(m.form, unit: m.saleUnit) : MedicineForms.tablet;
+    // A unit outside the known list (e.g. a typo like "tablt") falls back to
+    // the form's own unit.
+    if (!MedicineForms.saleUnits.contains(_saleUnitController.text.trim().toLowerCase())) {
+      _saleUnitController.text = MedicineForms.unitsFor(_selectedForm).saleUnit;
+    } else {
+      _saleUnitController.text = _saleUnitController.text.trim().toLowerCase();
+    }
     _selectedCategory = m != null && MedicineCategories.all.contains(m.category)
         ? m.category
         : MedicineCategories.medicine;
@@ -360,7 +367,15 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                                       items: MedicineForms.all.map((f) => DropdownMenuItem(value: f, child: Text(f, style: const TextStyle(fontSize: 13)))).toList(),
                                       onChanged: (v) {
                                         if (v != null) {
-                                          setState(() => _selectedForm = v);
+                                          // Pick the unit stock is counted in for this form:
+                                          // syrup -> bottle, gel -> tube, powder -> sachet.
+                                          final units = MedicineForms.unitsFor(v);
+                                          setState(() {
+                                            _selectedForm = v;
+                                            _saleUnitController.text = units.saleUnit;
+                                            _packUnitController.text = units.packUnit;
+                                            _factorController.text = '${units.unitsPerPack}';
+                                          });
                                           _checkDuplicate();
                                         }
                                       },
@@ -455,9 +470,16 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                                         children: [
                                           const Text('Base / Sale Unit', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.slateDark)),
                                           const SizedBox(height: 4),
-                                          TextFormField(
-                                            controller: _saleUnitController,
-                                            decoration: const InputDecoration(hintText: 'e.g. tablet, ml'),
+                                          DropdownButtonFormField<String>(
+                                            key: ValueKey('sale_unit_${_saleUnitController.text}'),
+                                            initialValue: _saleUnitController.text,
+                                            isExpanded: true,
+                                            items: MedicineForms.saleUnits
+                                                .map((u) => DropdownMenuItem(value: u, child: Text(u, style: const TextStyle(fontSize: 13))))
+                                                .toList(),
+                                            onChanged: (v) {
+                                              if (v != null) setState(() => _saleUnitController.text = v);
+                                            },
                                           ),
                                         ],
                                       ),
@@ -480,9 +502,20 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                                     const Text('Current Stock (Base Units)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
                                     const SizedBox(height: 6),
                                     TextFormField(
+                                      key: const Key('medicine_stock_field'),
                                       controller: _stockController,
                                       keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(hintText: '0'),
+                                      // In a shop, stock only changes through bills, supplier
+                                      // bills, Add Batch and stock counts, so the stock list stays right.
+                                      readOnly: CatalogueService.isShopMode,
+                                      enabled: !CatalogueService.isShopMode,
+                                      decoration: InputDecoration(
+                                        hintText: '0',
+                                        helperText: CatalogueService.isShopMode
+                                            ? (isEdit ? 'Change stock in Stock & batches' : 'Add stock with Add Batch or a supplier bill')
+                                            : null,
+                                        helperMaxLines: 2,
+                                      ),
                                     ),
                                   ],
                                 ),

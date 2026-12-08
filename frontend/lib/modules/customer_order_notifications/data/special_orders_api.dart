@@ -151,6 +151,17 @@ class SpecialOrdersApi {
     return SpecialOrder.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Hands medicines to the customer: [itemIds], or every verified medicine when null.
+  /// The order closes only when no medicine is left; a repeated call changes nothing.
+  Future<SpecialOrder> collect(String storeId, String orderId, {List<String>? itemIds}) async {
+    final data = await _request(
+      'POST',
+      '${_base(storeId)}/$orderId/collect',
+      body: {if (itemIds != null) 'item_ids': itemIds},
+    );
+    return SpecialOrder.fromJson(data as Map<String, dynamic>);
+  }
+
   /// [changes] may hold `status`, `eta_days` (null clears it) and/or `delay_note`.
   Future<SpecialOrderItem> updateItem(
     String storeId,

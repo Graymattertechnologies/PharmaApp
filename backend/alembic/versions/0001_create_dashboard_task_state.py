@@ -6,7 +6,8 @@ Create Date: 2026-10-22
 
 The first migration is the baseline every future table joins. The dashboard module
 owns exactly this table; other modules' tables arrive in their own migrations.
-Follows the lead's universal conventions: store_id VARCHAR(32) NOT NULL, an
+Follows the lead's universal conventions: store_id VARCHAR(64) NOT NULL (fits UUID
+store IDs from the M1 store module), an
 idempotency_key column with UNIQUE (store_id, idempotency_key), and created_at /
 updated_at TIMESTAMPTZ defaulted to now().
 """
@@ -25,7 +26,7 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     op.create_table(
         "dashboard_task_state",
-        sa.Column("store_id", sa.String(length=32), nullable=False),
+        sa.Column("store_id", sa.String(length=64), nullable=False),
         sa.Column("task_key", sa.Text(), nullable=False),
         sa.Column("status", sa.Text(), nullable=False),
         sa.Column("snoozed_until", sa.Date(), nullable=True),

@@ -227,7 +227,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final productBatches = widget.service.currentStoreBatches
+    final productBatches = widget.service.allStoreBatches
         .where((b) => b.productId == _selectedProductId)
         .toList();
 

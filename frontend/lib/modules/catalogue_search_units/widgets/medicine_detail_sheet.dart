@@ -251,10 +251,17 @@ class MedicineDetailSheet extends StatelessWidget {
                                 ),
                                 label: Text(currentMed.isActive ? 'Deactivate' : 'Reactivate'),
                                 onPressed: () async {
-                                  if (currentMed.isActive) {
-                                    await service.deactivateMedicine(currentMed.productId);
-                                  } else {
-                                    await service.reactivateMedicine(currentMed.productId);
+                                  final messenger = ScaffoldMessenger.of(context);
+                                  try {
+                                    if (currentMed.isActive) {
+                                      await service.deactivateMedicine(currentMed.productId);
+                                    } else {
+                                      await service.reactivateMedicine(currentMed.productId);
+                                    }
+                                  } catch (error) {
+                                    messenger.showSnackBar(SnackBar(
+                                      content: Text(error.toString().replaceFirst('Exception: ', '')),
+                                    ));
                                   }
                                 },
                               ),

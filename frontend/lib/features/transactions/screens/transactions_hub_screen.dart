@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/brand_colors.dart';
+
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/localization/app_localizations.dart';
@@ -20,10 +22,15 @@ class TransactionsHubScreen extends StatefulWidget {
   final int initialTabIndex;
   final bool showTopBar;
 
+  /// False for the Purchases tab: buying only (orders, suppliers, inward
+  /// bills). Sales registers live under Home → Sales & Reports.
+  final bool includeSalesTab;
+
   const TransactionsHubScreen({
     super.key,
     this.initialTabIndex = 0,
     this.showTopBar = true,
+    this.includeSalesTab = true,
   });
 
   @override
@@ -38,7 +45,7 @@ class _TransactionsHubScreenState extends State<TransactionsHubScreen>
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 4,
+      length: widget.includeSalesTab ? 4 : 3,
       vsync: this,
       initialIndex: widget.initialTabIndex,
     );
@@ -83,10 +90,11 @@ class _TransactionsHubScreenState extends State<TransactionsHubScreen>
             icon: const Icon(Icons.receipt_long_outlined, size: 18),
             text: strings.inwardBills,
           ),
-          Tab(
-            icon: const Icon(Icons.point_of_sale_outlined, size: 18),
-            text: strings.salesReports,
-          ),
+          if (widget.includeSalesTab)
+            Tab(
+              icon: const Icon(Icons.point_of_sale_outlined, size: 18),
+              text: strings.salesReports,
+            ),
         ],
       ),
     );
@@ -94,7 +102,7 @@ class _TransactionsHubScreenState extends State<TransactionsHubScreen>
     final body = Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: PreferredSize(
-        preferredSize: Size.fromHeight(widget.showTopBar ? 118 : 58),
+        preferredSize: Size.fromHeight(widget.showTopBar ? BrandColors.headerHeight + 58 : 58),
         child: widget.showTopBar
             ? Column(
                 mainAxisSize: MainAxisSize.min,
@@ -112,11 +120,11 @@ class _TransactionsHubScreenState extends State<TransactionsHubScreen>
       ),
       body: TabBarView(
         controller: _tabController,
-        children: const [
-          POListScreen(),
-          SupplierListScreen(),
-          InwardBillsRegisterScreen(),
-          SalesHubScreen(),
+        children: [
+          const POListScreen(),
+          const SupplierListScreen(),
+          const InwardBillsRegisterScreen(),
+          if (widget.includeSalesTab) const SalesHubScreen(),
         ],
       ),
     );

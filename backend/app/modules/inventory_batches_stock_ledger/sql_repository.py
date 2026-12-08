@@ -14,7 +14,9 @@ from typing import Any, Optional
 import uuid
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
+
+from app.modules.stock.core import DEFAULT_REORDER_LEVEL
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.inventory_batches_stock_ledger.models import (
@@ -112,6 +114,24 @@ class InventorySqlRepository:
     # --------------------------------------------------------------------------
     # Connectivity Probe
     # --------------------------------------------------------------------------
+    async def _product_name(self, store_id: str, product_id: str) -> str:
+        """Real medicine name from the shop's stock list, not one guessed from the id."""
+        name = await self.session.scalar(
+            text("SELECT name FROM stock_products WHERE store_id = :s AND product_id = :p"),
+            {"s": store_id, "p": product_id},
+        )
+        return str(name) if name else product_id.replace("PROD-", "").replace("prod-", "").replace("-", " ").title()
+
+    async def _reorder_point(self, store_id: str, product_id: str) -> float:
+        """The medicine's reorder level (falls back to the app default)."""
+        level = await self.session.scalar(
+            select(InventoryThresholdTable.reorder_point).where(
+                InventoryThresholdTable.store_id == store_id,
+                InventoryThresholdTable.product_id == product_id,
+            )
+        )
+        return float(level) if level is not None else float(DEFAULT_REORDER_LEVEL)
+
     async def connectivity_probe(self, store_id: str) -> dict[str, Any]:
         result = await self.session.execute(select(1))
         val = result.scalar()
@@ -167,8 +187,17 @@ class InventorySqlRepository:
                     if earliest is None or b.expiry_date < earliest:
                         earliest = b.expiry_date
 
-            prod_name = pid.replace("PROD-", "").replace("prod-", "").replace("-", " ").title()
-            is_low = total_qty <= 20.0
+            prod_name = await self._product_name(store_id, pid)
+            # The medicine's own unit (bottle, tube...) wins over the batch's copy.
+            product_unit = await self.session.scalar(
+                text("SELECT base_unit FROM stock_products WHERE store_id = :s AND product_id = :p"),
+                {"s": store_id, "p": pid},
+            )
+            if product_unit:
+                base_unit = str(product_unit)
+            # Low stock goes by sellable (unexpired) stock, like everywhere else.
+            sellable = sum(float(b.current_quantity) for b in prod_batches if b.expiry_date >= today and b.is_active)
+            is_low = sellable <= await self._reorder_point(store_id, pid)
 
             if search and search.strip():
                 st = search.strip().lower()
@@ -192,6 +221,36 @@ class InventorySqlRepository:
                     is_low_stock=is_low,
                 )
             )
+
+        # Medicines added to the shop (e.g. from the Medicines catalogue) that
+        # have not had any stock yet still belong to the stock list.
+        if not low_stock_only:
+            rows = await self.session.execute(
+                text(
+                    """SELECT product_id, name, base_unit FROM stock_products
+                        WHERE store_id = :s AND COALESCE(archived, FALSE) = FALSE"""
+                ),
+                {"s": store_id},
+            )
+            for pid, name, unit in rows.all():
+                if pid in grouped:
+                    continue
+                if search and search.strip():
+                    st = search.strip().lower()
+                    if st not in pid.lower() and st not in (name or "").lower():
+                        continue
+                items.append(
+                    ProductInventorySummary(
+                        product_id=pid,
+                        product_name=name or pid,
+                        store_id=store_id,
+                        total_quantity=0.0,
+                        base_unit=unit or "TABLET",
+                        active_batch_count=0,
+                        is_low_stock=False,
+                        stocked=False,
+                    )
+                )
 
         items.sort(key=lambda x: x.total_quantity, reverse=True)
         items_page = items[skip : skip + limit]
@@ -1046,7 +1105,7 @@ class InventorySqlRepository:
                     batch_id=b.id,
                     batch_number=b.batch_number,
                     product_id=b.product_id,
-                    product_name=b.product_id.replace("PROD-", "").replace("prod-", "").replace("-", " ").title(),
+                    product_name=await self._product_name(store_id, b.product_id),
                     expiry_date=b.expiry_date,
                     days_until_expiry=days_remaining,
                     tier=item_tier,
@@ -1324,7 +1383,7 @@ class InventorySqlRepository:
             earliest_exp: Optional[date] = None
             active_count = 0
             base_u = "TABLET"
-            prod_name = pid.replace("PROD-", "").replace("prod-", "").replace("-", " ").title()
+            prod_name = await self._product_name(store_id, pid)
 
             for b in prod_batches:
                 qty = float(b.current_quantity)
@@ -1431,7 +1490,7 @@ class InventorySqlRepository:
             InventoryThresholdTable.product_id == product_id,
         )
         record = await self.session.scalar(stmt)
-        prod_name = product_id.replace("PROD-", "").replace("prod-", "").replace("-", " ").title()
+        prod_name = await self._product_name(store_id, product_id)
 
         if not record:
             record = InventoryThresholdTable(
@@ -1480,7 +1539,7 @@ class InventorySqlRepository:
             InventoryThresholdTable.product_id == product_id,
         )
         record = await self.session.scalar(stmt)
-        prod_name = product_id.replace("PROD-", "").replace("prod-", "").replace("-", " ").title()
+        prod_name = await self._product_name(store_id, product_id)
 
         if record:
             return ProductThresholdConfig(
@@ -1499,9 +1558,10 @@ class InventorySqlRepository:
             store_id=store_id,
             product_id=product_id,
             product_name=prod_name,
-            reorder_point=50.0,
-            safety_stock_level=20.0,
-            reorder_quantity=100.0,
+            # Same default as the rest of the app's single stock list.
+            reorder_point=float(DEFAULT_REORDER_LEVEL),
+            safety_stock_level=float(DEFAULT_REORDER_LEVEL) / 2,
+            reorder_quantity=float(DEFAULT_REORDER_LEVEL) * 2,
             lead_time_days=2,
             notes="Standard store default thresholds",
         )

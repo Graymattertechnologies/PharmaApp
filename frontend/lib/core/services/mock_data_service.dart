@@ -10,6 +10,7 @@ import '../models/purchase_order.dart';
 import '../models/goods_receipt.dart';
 import '../models/customer.dart';
 import '../../features/sales/models/sales_report.dart';
+import '../../core/stock_store.dart';
 
 /// Central state repository and service for offline testing & live API binding.
 /// Contains realistic Indian pharmacy data per PART 4.10.
@@ -32,8 +33,9 @@ class MockDataService extends ChangeNotifier {
         .trim();
     final cfgStore = AppConfig.storeId.trim();
     return <String>{
-      'main_store',
+      // The signed-in shop first: its stock and orders are the real ones.
       if (ownerStore.isNotEmpty && ownerStore != 's1') ownerStore,
+      'main_store',
       if (cfgStore.isNotEmpty && cfgStore != 's1') cfgStore,
     }.toList(growable: false);
   }
@@ -258,7 +260,7 @@ class MockDataService extends ChangeNotifier {
           int currentStock = 0;
           List<MedicineBatch> batches = [];
           try {
-            final balance = await api.getStockBalance(storeId: 'main_store', productId: id);
+            final balance = await api.getStockBalance(storeId: StockStore.id, productId: id);
             if (balance != null) {
               currentStock = (balance['current_stock'] as num?)?.toInt() ?? 0;
               final bList = balance['batches'];

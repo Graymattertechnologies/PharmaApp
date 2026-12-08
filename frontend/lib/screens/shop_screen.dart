@@ -73,7 +73,7 @@ class _ShopScreenState extends State<ShopScreen> {
   @override
   Widget build(BuildContext context) {
     return AppShell(
-      selectedTab: 1,
+      selectedTab: AppTab.none,
       body: _isLoading
           ? const Center(
               child: CircularProgressIndicator(color: Color(0xFF0B4F3A)),

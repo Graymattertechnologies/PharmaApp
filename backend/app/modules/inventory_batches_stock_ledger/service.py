@@ -41,6 +41,7 @@ from app.modules.inventory_batches_stock_ledger.schemas import (
     ReconciliationReport,
     StockMovementRecord,
 )
+from app.modules.stock import core as stock
 from app.modules.inventory_batches_stock_ledger.sql_sync import (
     mirror_inward_to_sql,
     mirror_outward_to_sql,
@@ -155,6 +156,30 @@ class InventoryService:
     def __init__(self, db: Any = None):
         self.db = db
 
+    @property
+    def _live(self) -> bool:
+        """True on the running app: stock is read and written in the shop's
+        single stock list (app.modules.stock.core). Unit tests without a
+        database keep using the in-memory store."""
+        pool = getattr(self.db, "pool", None) if self.db is not None else None
+        return pool is not None and callable(getattr(pool, "acquire", None))
+
+    async def _live_product_id(self, conn: Any, store_id: str, product_id: str, name: str | None = None) -> str:
+        """Map a catalogue / document product id to the shop's stock product."""
+        found = await stock.find_product(conn, store_id, product_id=product_id)
+        if found:
+            return found["product_id"]
+        if not name:
+            try:
+                name = (await self._resolve_product(product_id)).get("brand_name")
+            except Exception:
+                name = None
+        if name:
+            found = await stock.find_product(conn, store_id, name=name)
+            if found:
+                return found["product_id"]
+        return product_id
+
     async def _resolve_product(self, product_id: str) -> dict:
         """Find authoritative product definition in PostgreSQL or fallback catalogue."""
         norm_id = _normalize_id(product_id)
@@ -197,10 +222,26 @@ class InventoryService:
             "unit_conversions": [{"pack_unit": "strip", "factor": 10}, {"pack_unit": "pack", "factor": 1}],
         }
 
-    async def _resolve_products_by_generic(self, generic_name: str) -> list[dict]:
+    async def _resolve_products_by_generic(self, generic_name: str, store_id: str | None = None) -> list[dict]:
         """Find all products matching the generic medicine name across brands."""
         clean_gen = generic_name.strip().lower()
         matched = []
+        if self._live and store_id:
+            pool = stock.pool_of(self.db)
+            rows = await pool.fetch(
+                """SELECT product_id, name, base_unit FROM stock_products
+                    WHERE store_id = $1 AND archived = FALSE AND name ILIKE $2""",
+                store_id,
+                f"%{clean_gen}%",
+            )
+            for r in rows:
+                matched.append({
+                    "id": r["product_id"],
+                    "brand_name": r["name"],
+                    "generic_name": generic_name,
+                    "base_unit": (r["base_unit"] or "tablet").lower(),
+                    "unit_conversions": [],
+                })
         if self.db is not None:
             products_col = self.db["products"]
             query = {
@@ -360,7 +401,47 @@ class InventoryService:
             )
             movements.append(mv_record)
 
-            if self.db is not None:
+            if self._live:
+                pool = stock.pool_of(self.db)
+                async with pool.acquire() as conn:
+                    async with conn.transaction():
+                        pid = await stock.ensure_product(
+                            conn,
+                            store_id,
+                            name=line["product_name"],
+                            product_id=line["product_id"],
+                            base_unit=line["base_unit"],
+                        )
+                        rate = (line["purchase_rate_paise"] or 0) / 100
+                        batch = await stock.receive(
+                            conn,
+                            store_id,
+                            product_id=pid,
+                            batch_number=line["batch_number"],
+                            expiry_date=line["expiry_date"],
+                            quantity=line["base_units"],
+                            purchase_rate=rate,
+                            base_unit=line["base_unit"],
+                            movement_type=stock.PURCHASE_IN,
+                            source={
+                                "type": request.source_type,
+                                "id": request.source_id,
+                                "number": request.source_number,
+                                "supplier": line["supplier_name"],
+                            },
+                            idempotency_key=(
+                                f"{request.idempotency_key}:{pid}:{line['batch_number']}"
+                                if request.idempotency_key
+                                else None
+                            ),
+                            actor=request.verified_by,
+                            notes=f"{request.source_type} {request.source_number}",
+                            entered_qty=line["accepted_entered"],
+                            entered_unit=line["unit_entered"],
+                            factor=line["conversion_factor"],
+                        )
+                current_batch_qty = int(float(batch["current_quantity"]))
+            elif self.db is not None:
                 # Update/Insert inventoryBatches
                 batches_col = self.db["inventoryBatches"]
                 await batches_col.update_one(
@@ -491,6 +572,9 @@ class InventoryService:
 
     async def _ensure_seed_batches(self, store_id: str) -> None:
         """Seed initial inventory batches if PostgreSQL collection is empty."""
+        if self._live:
+            # Never invent stock for a real shop.
+            return
         if self.db is not None:
             batches_col = self.db["inventoryBatches"]
             balances_col = self.db["stock_balances"]
@@ -536,6 +620,30 @@ class InventoryService:
         await self._ensure_seed_batches(store_id)
         norm_pid = _normalize_id(product_id)
         valid_batches = []
+
+        if self._live:
+            pool = stock.pool_of(self.db)
+            async with pool.acquire() as conn:
+                pid = await self._live_product_id(conn, store_id, product_id)
+                rows = await conn.fetch(
+                    """SELECT * FROM batches
+                        WHERE store_id = $1 AND product_id = $2 AND current_quantity > 0
+                          AND is_active = TRUE AND expiry_date >= CURRENT_DATE
+                        ORDER BY expiry_date ASC, created_at ASC""",
+                    store_id,
+                    pid,
+                )
+            return [
+                {
+                    "id": r["id"],
+                    "store_id": store_id,
+                    "product_id": pid,
+                    "batch_number": r["batch_number"],
+                    "expiry_date": r["expiry_date"].isoformat(),
+                    "quantity": int(float(r["current_quantity"])),
+                }
+                for r in rows
+            ]
 
         if self.db is not None:
             batches_col = self.db["inventoryBatches"]
@@ -595,7 +703,7 @@ class InventoryService:
         for idx, item in enumerate(request.items, start=1):
             if item.generic_name and item.generic_name.strip():
                 generic_key = item.generic_name.strip()
-                group_prods = await self._resolve_products_by_generic(generic_key)
+                group_prods = await self._resolve_products_by_generic(generic_key, store_id)
                 if not group_prods and item.product_id and item.product_id.strip():
                     group_prods = [await self._resolve_product(item.product_id)]
                 if not group_prods:
@@ -724,62 +832,103 @@ class InventoryService:
         allocations_out: List[BatchAllocationDetail] = []
         deductions_per_product: Dict[str, int] = {}
 
-        for batch, qty_deducted, pid, prod_name in allocations_plan:
-            batch_no = batch.get("batch_number", "AUTO_FEFO")
-            exp_date = batch.get("expiry_date", "")
-            deductions_per_product[pid] = deductions_per_product.get(pid, 0) + qty_deducted
+        live_conn_ctx = None
+        live_conn = None
+        live_tx = None
+        if self._live:
+            live_conn_ctx = stock.pool_of(self.db).acquire()
+            live_conn = await live_conn_ctx.__aenter__()
+            live_tx = live_conn.transaction()
+            await live_tx.start()
+        out_type = {
+            "SUPPLIER_RETURN": stock.RETURN_OUT,
+            "EXPIRED_DISPOSAL": stock.ADJUST_SUBTRACT,
+        }.get(request.source_type, stock.SALES_OUT)
 
-            mv_id = f"MOV-{uuid.uuid4().hex[:8].upper()}"
-            mv_record = StockMovementRecord(
-                movement_id=mv_id,
-                store_id=store_id,
-                product_id=pid,
-                product_name=prod_name,
-                batch_number=batch_no,
-                quantity=-qty_deducted,
-                unit="tablet",
-                movement_type=f"{request.source_type}_OUT",
-                source_doc_type=request.source_type,
-                source_doc_id=request.source_id,
-                source_doc_number=request.source_number,
-                posted_by=request.posted_by,
-                idempotency_key=request.idempotency_key,
-                created_at=now,
-            )
-            movements.append(mv_record)
-            allocations_out.append(
-                BatchAllocationDetail(
+        try:
+            for batch, qty_deducted, pid, prod_name in allocations_plan:
+                batch_no = batch.get("batch_number", "AUTO_FEFO")
+                exp_date = batch.get("expiry_date", "")
+                deductions_per_product[pid] = deductions_per_product.get(pid, 0) + qty_deducted
+
+                mv_id = f"MOV-{uuid.uuid4().hex[:8].upper()}"
+                mv_record = StockMovementRecord(
+                    movement_id=mv_id,
+                    store_id=store_id,
                     product_id=pid,
+                    product_name=prod_name,
                     batch_number=batch_no,
-                    expiry_date=exp_date,
-                    quantity_deducted=qty_deducted,
-                    base_unit="tablet",
+                    quantity=-qty_deducted,
+                    unit="tablet",
+                    movement_type=f"{request.source_type}_OUT",
+                    source_doc_type=request.source_type,
+                    source_doc_id=request.source_id,
+                    source_doc_number=request.source_number,
+                    posted_by=request.posted_by,
+                    idempotency_key=request.idempotency_key,
+                    created_at=now,
                 )
-            )
+                movements.append(mv_record)
+                allocations_out.append(
+                    BatchAllocationDetail(
+                        product_id=pid,
+                        batch_number=batch_no,
+                        expiry_date=exp_date,
+                        quantity_deducted=qty_deducted,
+                        base_unit="tablet",
+                    )
+                )
 
-            if self.db is not None:
-                await self.db["inventoryBatches"].update_one(
-                    {
-                        "store_id": store_id,
-                        "product_id": pid,
-                        "batch_number": batch_no,
-                    },
-                    {
-                        "$inc": {"quantity": -qty_deducted},
-                        "$set": {"updated_at": now},
-                    },
-                )
-                await self.db["stockMovements"].insert_one(mv_record.model_dump())
-            else:
-                norm_pid = _normalize_id(pid)
-                b_key = (store_id, norm_pid, batch_no.upper())
-                if b_key in fallback_inventory_store.batches:
-                    fallback_inventory_store.batches[b_key]["quantity"] -= qty_deducted
-                    fallback_inventory_store.batches[b_key]["updated_at"] = now
-                fallback_inventory_store.movements.append(mv_record.model_dump())
+                if self._live:
+                    await stock.issue_from_batch(
+                        live_conn,
+                        store_id,
+                        batch["id"],
+                        qty_deducted,
+                        movement_type=out_type,
+                        source={
+                            "type": request.source_type,
+                            "id": request.source_id,
+                            "number": request.source_number,
+                        },
+                        actor=request.posted_by,
+                        notes=f"{request.source_type} {request.source_number}",
+                    )
+                elif self.db is not None:
+                    await self.db["inventoryBatches"].update_one(
+                        {
+                            "store_id": store_id,
+                            "product_id": pid,
+                            "batch_number": batch_no,
+                        },
+                        {
+                            "$inc": {"quantity": -qty_deducted},
+                            "$set": {"updated_at": now},
+                        },
+                    )
+                    await self.db["stockMovements"].insert_one(mv_record.model_dump())
+                else:
+                    norm_pid = _normalize_id(pid)
+                    b_key = (store_id, norm_pid, batch_no.upper())
+                    if b_key in fallback_inventory_store.batches:
+                        fallback_inventory_store.batches[b_key]["quantity"] -= qty_deducted
+                        fallback_inventory_store.batches[b_key]["updated_at"] = now
+                    fallback_inventory_store.movements.append(mv_record.model_dump())
+
+            if live_tx is not None:
+                await live_tx.commit()
+        except BaseException:
+            if live_tx is not None:
+                await live_tx.rollback()
+            raise
+        finally:
+            if live_conn_ctx is not None:
+                await live_conn_ctx.__aexit__(None, None, None)
 
         # Update aggregate product balances
         for pid, total_for_product in deductions_per_product.items():
+            if self._live:
+                continue
             if self.db is not None:
                 await self.db["stock_balances"].update_one(
                     {"store_id": store_id, "product_id": pid},

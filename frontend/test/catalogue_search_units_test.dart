@@ -215,10 +215,9 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Pharmacy Store'), findsOneWidget);
-      expect(find.text('• Module 2'), findsOneWidget);
+      expect(find.text('Medicines'), findsOneWidget);
       expect(find.text('Unit Converter'), findsOneWidget);
-      expect(find.text('Rules & Invariants'), findsOneWidget);
+      expect(find.text('Rules & Invariants'), findsNothing);
       expect(find.text('Add Medicine'), findsOneWidget);
     });
 
@@ -229,8 +228,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Pharmacy Store'), findsOneWidget);
-      expect(find.text('• Module 2'), findsOneWidget);
+      expect(find.text('Medicines'), findsOneWidget);
       expect(find.text('Unit Converter'), findsOneWidget);
       expect(find.text('Add Medicine'), findsOneWidget);
     });

@@ -1032,7 +1032,9 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Stock ${isInward ? 'added' : 'removed'}. Now ${updated?['quantity'] ?? '?'} in stock.',
+              data['queued'] == true
+                  ? 'Offline: stock ${isInward ? 'in' : 'out'} saved and will sync automatically.'
+                  : 'Stock ${isInward ? 'added' : 'removed'}. Now ${updated?['quantity'] ?? '?'} in stock.',
             ),
           ),
         );
@@ -1189,7 +1191,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         : selectedShop.first['shopName']?.toString() ?? 'Selected shop';
 
     return AppShell(
-      selectedTab: 2,
+      selectedTab: AppTab.stock,
       showBack: true,
       body: LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
@@ -1231,7 +1233,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Module 4: Purchase Invoice Scanning',
+                                      'Scan a supplier bill',
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontWeight: FontWeight.bold,

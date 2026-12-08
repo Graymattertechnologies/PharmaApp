@@ -73,7 +73,8 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
                   children: [
                     Expanded(
                       child: FilterChipsRow<SupplierFilter>(
-                        items: SupplierFilter.values,
+                        // "Inactive" is not offered as a filter here.
+                        items: const [SupplierFilter.all, SupplierFilter.active],
                         selectedItem: _currentFilter,
                         labelBuilder: (f) {
                           switch (f) {
@@ -89,6 +90,8 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
                             setState(() => _currentFilter = filter),
                       ),
                     ),
+                    // Keep the chips clear of the Add Supplier button.
+                    const SizedBox(width: 12),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(

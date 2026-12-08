@@ -563,7 +563,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
               const Text(
                 'One medicine per line:\n'
                 'Name | barcode | batch | expiry (YYYY-MM-DD) | qty | price | reorder',
-                style: TextStyle(fontSize: 12, color: Color(0xFF5A6E69)),
+                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -688,6 +688,21 @@ class _NewBillScreenState extends State<NewBillScreen> {
           )
           .timeout(const Duration(seconds: 20));
       final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (data['queued'] == true) {
+        // No connection: the bill is saved on this device and will be sent
+        // (and stock deducted) automatically when the connection returns.
+        if (!mounted) return;
+        AppToast.show(context, 'Offline: bill saved and will sync automatically');
+        setState(() {
+          _lines.clear();
+          _notes.clear();
+          _discount.text = '0';
+          _tax.text = '0';
+          _paid.clear();
+          _paymentStatus = 'PAID';
+        });
+        return;
+      }
       if (response.statusCode != 201) {
         throw Exception(data['message'] ?? 'Could not save bill');
       }
@@ -1148,7 +1163,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFE1E9E6)),
+        side: const BorderSide(color: Color(0xFFE2E8F0)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -1194,7 +1209,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
               Container(
                 margin: const EdgeInsets.only(top: 6),
                 decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFE1E9E6)),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Column(
@@ -1227,7 +1242,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                         '${_customer!['name']} · ₹${(_customer!['balance'] as num?)?.toStringAsFixed(2) ?? '0.00'} due',
                         style: const TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF5A6E69),
+                          color: Color(0xFF64748B),
                         ),
                       ),
                     ),
@@ -1337,7 +1352,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFE1E9E6)),
+        side: const BorderSide(color: Color(0xFFE2E8F0)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -1386,7 +1401,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
               Container(
                 margin: const EdgeInsets.only(top: 6),
                 decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFE1E9E6)),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Column(
@@ -1418,7 +1433,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                 child: Center(
                   child: Text(
                     'No medicines added yet',
-                    style: TextStyle(color: Color(0xFF5A6E69)),
+                    style: TextStyle(color: Color(0xFF64748B)),
                   ),
                 ),
               )
@@ -1456,7 +1471,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   '${line['available'] != null ? ' · ${line['available']} in stock' : ''}',
                   style: const TextStyle(
                     fontSize: 11,
-                    color: Color(0xFF5A6E69),
+                    color: Color(0xFF64748B),
                   ),
                 ),
               ],
@@ -1502,7 +1517,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFE1E9E6)),
+        side: const BorderSide(color: Color(0xFFE2E8F0)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -1723,7 +1738,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE1E9E6)),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Image.memory(uploadedQr, width: 180, height: 180),
             ),
@@ -1764,7 +1779,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE1E9E6)),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
             child: QrImageView(
               data: _onlineUpiUri!,

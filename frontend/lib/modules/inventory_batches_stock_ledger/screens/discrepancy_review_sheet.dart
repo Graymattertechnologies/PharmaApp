@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/theme/brand_colors.dart';
 import '../models/audit_model.dart';
 import '../services/inventory_service.dart';
 
@@ -160,10 +162,10 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: Colors.deepPurple.withOpacity(0.12),
+                            color: BrandColors.primary.withOpacity(0.12),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.analytics_outlined, color: Colors.deepPurple, size: 26),
+                          child: const Icon(Icons.analytics_outlined, color: BrandColors.primary, size: 26),
                         ),
                         const SizedBox(width: 14),
                         Expanded(

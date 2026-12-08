@@ -1,12 +1,13 @@
 import '../core/api_client.dart';
 import '../core/app_config.dart';
+import '../core/stock_store.dart';
 import '../models/reconciliation.dart';
 
 class ReconciliationRepository {
   ReconciliationRepository(this._api);
   final ApiClient _api;
 
-  String get _base => '/stores/${AppConfig.storeId}/inventory/reconciliations';
+  String get _base => '/stores/${StockStore.idOr(AppConfig.storeId)}/inventory/reconciliations';
 
   Future<ReconPage> list({int page = 1, int pageSize = 20}) async => ReconPage.fromJson(
         await _api.get(_base, query: {'page': '$page', 'page_size': '$pageSize'})

@@ -26,8 +26,12 @@ class _FakeBackend {
   final recorded = <Map<String, dynamic>>[];
   final recordKeys = <String?>[];
   final itemPatches = <Map<String, dynamic>>[];
+  final createdCustomers = <Map<String, dynamic>>[];
+  final createdOrders = <Map<String, dynamic>>[];
+  final collectCalls = <Map<String, dynamic>>[];
 
-  _FakeBackend() {
+  /// With [partlyReady], Dolo 650 is verified and a second medicine is delayed by 13 days.
+  _FakeBackend({bool partlyReady = false}) {
     orders['o1'] = {
       'id': 'o1',
       'store_id': 's1',
@@ -54,6 +58,22 @@ class _FakeBackend {
       'last_message_kind': null,
       'last_message_at': null,
     };
+    if (partlyReady) {
+      final o1 = orders['o1']!;
+      o1['status'] = 'ready';
+      ((o1['items'] as List).first as Map<String, dynamic>)['status'] = 'verified';
+      (o1['items'] as List).add({
+        'id': 'i2',
+        'medicine_id': null,
+        'medicine_name': 'Metformin 500',
+        'quantity': 1,
+        'unit': 'strip',
+        'status': 'delayed',
+        'eta_days': 13,
+        'expected_date': '2026-11-25',
+        'delay_note': null,
+      });
+    }
   }
 
   Map<String, dynamic> _customer() => {
@@ -85,10 +105,39 @@ class _FakeBackend {
       });
     }
     if (request.method == 'GET' && path.endsWith('/stores/s1/customers/c1')) return _json(200, _customer());
+    if (request.method == 'POST' && path.endsWith('/stores/s1/customers')) {
+      final body = jsonDecode(utf8.decode(request.bodyBytes)) as Map<String, dynamic>;
+      createdCustomers.add(body);
+      return _json(201, {
+        ..._customer(),
+        'id': 'c-new',
+        'name': body['name'],
+        'mobile': body['mobile'],
+        'mobile_masked': null,
+        'whatsapp_consent': body['whatsapp_consent'],
+      });
+    }
+    if (request.method == 'POST' && path.endsWith('/stores/s1/special-orders')) {
+      final body = jsonDecode(utf8.decode(request.bodyBytes)) as Map<String, dynamic>;
+      createdOrders.add(body);
+      return _json(201, {...order, 'id': 'o2', 'customer_id': body['customer_id']});
+    }
     if (request.method == 'GET' && path.endsWith('/stores/s1/special-orders')) {
       return _json(200, {'items': orders.values.toList()});
     }
     if (request.method == 'GET' && path.endsWith('/special-orders/o1')) return _json(200, order);
+    if (request.method == 'POST' && path.endsWith('/special-orders/o1/collect')) {
+      final body = jsonDecode(utf8.decode(request.bodyBytes)) as Map<String, dynamic>;
+      collectCalls.add(body);
+      final ids = (body['item_ids'] as List).cast<String>();
+      final items = (order['items'] as List).cast<Map<String, dynamic>>();
+      for (final item in items) {
+        if (ids.contains(item['id'])) item['status'] = 'collected';
+      }
+      final left = items.where((i) => i['status'] != 'collected');
+      order['status'] = left.isEmpty ? 'collected' : 'eta_shared';
+      return _json(200, order);
+    }
     if (request.method == 'GET' && path.endsWith('/special-orders/o1/messages')) {
       return _json(200, {'items': messages.reversed.toList()});
     }
@@ -106,9 +155,10 @@ class _FakeBackend {
         'blocked_reason': blocked,
       });
     }
-    if (request.method == 'PATCH' && path.endsWith('/items/i1')) {
+    if (request.method == 'PATCH' && path.contains('/special-orders/o1/items/')) {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
-      final item = (order['items'] as List).first as Map<String, dynamic>;
+      final itemId = path.split('/').last;
+      final item = (order['items'] as List).cast<Map<String, dynamic>>().firstWhere((i) => i['id'] == itemId);
       itemPatches.add(body);
       item.addAll(body);
       if (body.containsKey('eta_days')) item['expected_date'] = body['eta_days'] == null ? null : '2026-11-14';
@@ -139,15 +189,15 @@ class _FakeBackend {
   }
 }
 
-Future<({_FakeBackend backend, List<String> opened})> _pump(WidgetTester tester) async {
+Future<({_FakeBackend backend, List<String> opened})> _pump(WidgetTester tester, {bool partlyReady = false}) async {
   // Tall phone-sized viewport so every section of the detail screen is on screen.
   tester.view.physicalSize = const Size(1200, 2400);
   tester.view.devicePixelRatio = 1.5;
   addTearDown(tester.view.reset);
-  // Device in dark mode: the module follows the device theme on every screen, like Module 12.
+  // Device in dark mode: the module still uses the app's light theme so text stays readable.
   tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-  final backend = _FakeBackend();
+  final backend = _FakeBackend(partlyReady: partlyReady);
   final client = MockClient(backend.handle);
   final opened = <String>[];
   final appApi = ApiClient(baseUrl: 'http://api.test/api/v1', headers: const {'X-Store-Role': 'owner'}, client: client);
@@ -174,15 +224,15 @@ Future<({_FakeBackend backend, List<String> opened})> _pump(WidgetTester tester)
 }
 
 void main() {
-  testWidgets('list shows the order with customer name, status and dark module theme', (tester) async {
+  testWidgets('list shows the order with customer name, status and light module theme', (tester) async {
     await _pump(tester);
     expect(find.text('Customer orders'), findsOneWidget);
     expect(find.text('Lakshmi'), findsOneWidget);
     expect(find.text('Dolo 650'), findsOneWidget);
     expect(find.textContaining('PO: PO-7'), findsOneWidget);
     final theme = Theme.of(tester.element(find.text('Lakshmi')));
-    expect(theme.brightness, Brightness.dark);
-    expect(theme.extension<OrderStatusColors>(), OrderStatusColors.dark);
+    expect(theme.brightness, Brightness.light);
+    expect(theme.extension<OrderStatusColors>(), OrderStatusColors.light);
   });
 
   testWidgets('ETA update is blocked until an ETA is set, then the edited message is recorded', (tester) async {
@@ -192,7 +242,7 @@ void main() {
     expect(find.text('Order details'), findsOneWidget);
     expect(find.text('No ETA yet'), findsOneWidget);
     // Theme carried into the pushed route.
-    expect(Theme.of(tester.element(find.text('Order details'))).brightness, Brightness.dark);
+    expect(Theme.of(tester.element(find.text('Order details'))).brightness, Brightness.light);
 
     // Blocked: no ETA on any medicine yet.
     await tester.tap(find.byKey(const Key('special_order_notify_eta_update')));
@@ -287,5 +337,164 @@ void main() {
     expect(env.opened, hasLength(1));
     expect(env.backend.recorded, isEmpty);
     expect(find.text('Not sent, nothing recorded'), findsOneWidget);
+  });
+
+  group('new order customer field', () {
+    Future<void> openForm(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('special_orders_new_button')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> fillMedicineAndSave(WidgetTester tester) async {
+      await tester.enterText(
+        find.descendant(of: find.byKey(const Key('special_order_item_name_0')), matching: find.byType(TextFormField)),
+        'Dolo 650',
+      );
+      await tester.ensureVisible(find.byKey(const Key('special_order_save')));
+      await tester.tap(find.byKey(const Key('special_order_save')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is required', (tester) async {
+      final run = await _pump(tester);
+      await openForm(tester);
+      await fillMedicineAndSave(tester);
+      expect(find.text('Required'), findsOneWidget);
+      expect(run.backend.createdOrders, isEmpty);
+    });
+
+    testWidgets('typing suggests a saved customer and uses it', (tester) async {
+      final run = await _pump(tester);
+      await openForm(tester);
+      await tester.enterText(find.byKey(const Key('special_order_customer_name')), 'lak');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Lakshmi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Saved customer'), findsOneWidget);
+      expect(find.byKey(const Key('special_order_new_mobile')), findsNothing);
+      await fillMedicineAndSave(tester);
+      expect(run.backend.createdCustomers, isEmpty);
+      expect(run.backend.createdOrders.single['customer_id'], 'c1');
+    });
+
+    testWidgets('a new typed name is saved as a customer with the order', (tester) async {
+      final run = await _pump(tester);
+      await openForm(tester);
+      await tester.enterText(find.byKey(const Key('special_order_customer_name')), 'Ravi Kumar');
+      await tester.pumpAndSettle();
+      expect(find.text('New customer – saved with this order'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('special_order_new_mobile')), '98765');
+      await tester.pumpAndSettle();
+      await fillMedicineAndSave(tester);
+      expect(find.text('Enter a valid 10-digit mobile'), findsOneWidget);
+      expect(run.backend.createdCustomers, isEmpty);
+
+      await tester.enterText(find.byKey(const Key('special_order_new_mobile')), '9123456780');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('special_order_new_consent')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('special_order_save')));
+      await tester.tap(find.byKey(const Key('special_order_save')));
+      await tester.pumpAndSettle();
+      expect(run.backend.createdCustomers.single, {
+        'name': 'Ravi Kumar',
+        'mobile': '9123456780',
+        'whatsapp_same': true,
+        'whatsapp_consent': true,
+        'reminder_language': 'en',
+      });
+      expect(run.backend.createdOrders.single['customer_id'], 'c-new');
+    });
+  });
+
+  group('handing over medicines', () {
+    Future<void> openOrder(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('special_order_card_o1')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapCollect(WidgetTester tester) async {
+      await tester.ensureVisible(find.byKey(const Key('special_order_mark_collected')));
+      await tester.tap(find.byKey(const Key('special_order_mark_collected')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('ready medicine is handed over while the delayed one keeps its ETA', (tester) async {
+      final env = await _pump(tester, partlyReady: true);
+      await openOrder(tester);
+      expect(find.text('Hand over ready medicines'), findsOneWidget);
+
+      await tapCollect(tester);
+      expect(find.text('Hand over only the ready medicines?'), findsOneWidget);
+      expect(find.textContaining('Metformin 500 × 1 strip – Delayed · In 13 days'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('special_order_confirm_hand_over')));
+      await tester.pumpAndSettle();
+
+      expect(env.backend.collectCalls.single, {
+        'item_ids': ['i1'],
+      });
+      expect(find.byKey(const Key('special_order_partly_collected')), findsOneWidget);
+      expect(find.text('Given to the customer'), findsOneWidget);
+      expect(find.textContaining('Delayed · In 13 days'), findsOneWidget);
+      expect(find.byKey(const Key('special_order_item_edit_i1')), findsNothing); // handed over: locked
+      expect(find.byKey(const Key('special_order_item_edit_i2')), findsOneWidget);
+      expect(find.text('This order is closed. It can no longer be changed or messaged.'), findsNothing);
+      // Nothing verified is left, so the button waits for the next medicine.
+      final button = tester.widget<ButtonStyleButton>(find.byKey(const Key('special_order_mark_collected')));
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('keeping the order changes nothing', (tester) async {
+      final env = await _pump(tester, partlyReady: true);
+      await openOrder(tester);
+      await tapCollect(tester);
+      await tester.tap(find.text('Keep order'));
+      await tester.pumpAndSettle();
+      expect(env.backend.collectCalls, isEmpty);
+    });
+
+    testWidgets('when everything is ready, Mark collected closes the order without asking', (tester) async {
+      final env = await _pump(tester);
+      env.backend.orders['o1']!['status'] = 'ready';
+      ((env.backend.orders['o1']!['items'] as List).first as Map<String, dynamic>)['status'] = 'verified';
+      await openOrder(tester);
+      expect(find.text('Mark collected'), findsOneWidget);
+      await tapCollect(tester);
+      expect(env.backend.collectCalls.single, {
+        'item_ids': ['i1'],
+      });
+      expect(find.text('This order is closed. It can no longer be changed or messaged.'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a single medicine can be cancelled and is left out of the hand-over', (tester) async {
+    final env = await _pump(tester, partlyReady: true);
+    await tester.tap(find.byKey(const Key('special_order_card_o1')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('special_order_item_edit_i2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('special_order_item_status_cancelled')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('no longer wants this medicine'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('special_order_item_save')));
+    await tester.pumpAndSettle();
+
+    expect(env.backend.itemPatches.last, {'status': 'cancelled'});
+    expect(find.text('Cancelled · customer no longer needs it'), findsOneWidget);
+    final name = tester.widget<Text>(find.text('Metformin 500 × 1 strip'));
+    expect(name.style?.decoration, TextDecoration.lineThrough);
+    // Still editable, so a mistake can be undone.
+    expect(find.byKey(const Key('special_order_item_edit_i2')), findsOneWidget);
+
+    // Nothing else is waiting, so Mark collected hands over Dolo 650 without asking.
+    expect(find.text('Mark collected'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('special_order_mark_collected')));
+    await tester.tap(find.byKey(const Key('special_order_mark_collected')));
+    await tester.pumpAndSettle();
+    expect(find.text('Hand over only the ready medicines?'), findsNothing);
+    expect(env.backend.collectCalls.single, {
+      'item_ids': ['i1'],
+    });
   });
 }

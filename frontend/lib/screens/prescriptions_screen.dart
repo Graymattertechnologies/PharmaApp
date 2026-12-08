@@ -103,7 +103,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
   @override
   Widget build(BuildContext context) {
     return AppShell(
-      selectedTab: 1,
+      selectedTab: AppTab.customers,
       showBack: true,
       body: _isLoading
           ? const Center(

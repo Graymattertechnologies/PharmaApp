@@ -89,7 +89,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
               builder: (BuildContext context, AsyncSnapshot<TrendResponse> trendSnap) {
                 final Widget header = DashboardHeader(
                   storeId: widget.storeId,
-                  statusPill: '● Synced ${formatTime(_nowIst())}',
+                  statusPill: '● Synced ${formatTime(DateTime.now())}',
                   active: DashboardTab.summary,
                   onTab: _onTab,
                 );
@@ -236,10 +236,10 @@ class _DayPicker extends StatelessWidget {
                 child: Container(
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: _sameDay(day, selected) ? hairline : Colors.white,
+                    color: _sameDay(day, selected) ? accent : Colors.white,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: _sameDay(day, selected) ? secondary : hairline,
+                      color: _sameDay(day, selected) ? accent : hairline,
                     ),
                   ),
                   child: Column(
@@ -247,13 +247,17 @@ class _DayPicker extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         formatDay(day).split(' ').first,
-                        style: const TextStyle(fontSize: 11, color: secondary),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: _sameDay(day, selected) ? Colors.white70 : secondary,
+                        ),
                       ),
                       Text(
                         '${day.day}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
+                          color: _sameDay(day, selected) ? Colors.white : ink,
                         ),
                       ),
                     ],
@@ -457,7 +461,7 @@ class _TrendChart extends StatelessWidget {
                           if (p.totalSalesPaise != null)
                             Container(
                               height: 80 * (p.totalSalesPaise! / max),
-                              color: ink,
+                              color: accent,
                             ),
                           if (p.totalPurchasesPaise != null)
                             Container(

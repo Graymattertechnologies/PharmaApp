@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:pharmacy_app/core/api/api_client.dart';
+import '../../../core/stock_store.dart';
 
 class SalesReportApiService {
   final ApiClient _apiClient = ApiClient();
@@ -18,10 +19,11 @@ class SalesReportApiService {
   /// List sales reports with optional status and pagination
   Future<List<Map<String, dynamic>>> listReports({
     String? status,
-    String storeId = 'main_store',
+    String? storeId,
     int skip = 0,
     int limit = 100,
   }) async {
+    storeId ??= StockStore.id;
     final params = <String, String>{
       'store_id': storeId,
       'skip': skip.toString(),
@@ -56,9 +58,10 @@ class SalesReportApiService {
     required String reportReference,
     required DateTime reportDate,
     String scenario = 'standard',
-    String storeId = 'main_store',
+    String? storeId,
     String createdBy = 'pharmacist',
   }) async {
+    storeId ??= StockStore.id;
     final uri = Uri.parse('$_baseUrl/sales-reports/scan');
     final payload = {
       'file_name': fileName,

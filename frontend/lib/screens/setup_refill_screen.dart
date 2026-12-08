@@ -171,7 +171,6 @@ class _SetupRefillScreenState extends State<SetupRefillScreen> {
     );
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 48,
         titleSpacing: 0,
         leadingWidth: 104,
         leading: TextButton(

@@ -2,6 +2,21 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../services/inventory_service.dart';
 
+/// ₹ with Indian grouping, e.g. ₹10,790 or ₹1,23,456.
+String _rupees(double amount) {
+  final whole = amount.round().toString();
+  if (whole.length <= 3) return '₹$whole';
+  final last3 = whole.substring(whole.length - 3);
+  var rest = whole.substring(0, whole.length - 3);
+  final parts = <String>[];
+  while (rest.length > 2) {
+    parts.insert(0, rest.substring(rest.length - 2));
+    rest = rest.substring(0, rest.length - 2);
+  }
+  if (rest.isNotEmpty) parts.insert(0, rest);
+  return '₹${parts.join(',')},$last3';
+}
+
 class InventoryKpiCards extends StatelessWidget {
   final InventoryService service;
 
@@ -15,9 +30,9 @@ class InventoryKpiCards extends StatelessWidget {
       child: Row(
         children: [
           _buildKpiCard(
-            title: 'In-Stock Units',
-            value: '${service.totalStockUnits}',
-            subtext: 'across active batches',
+            title: 'Stock Value',
+            value: _rupees(service.stockValueAtMrp),
+            subtext: 'at MRP, all batches',
             icon: Icons.inventory_2_outlined,
             iconBg: AppTheme.tealSurface,
             iconColor: AppTheme.primaryTeal,
@@ -26,7 +41,7 @@ class InventoryKpiCards extends StatelessWidget {
           _buildKpiCard(
             title: 'Active Batches',
             value: '${service.activeBatchesCount}',
-            subtext: 'FEFO managed',
+            subtext: 'batches with stock left',
             icon: Icons.layers_outlined,
             iconBg: AppTheme.blueLight,
             iconColor: AppTheme.blueInfo,

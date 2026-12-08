@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/brand_colors.dart';
+
 import '../api/models.dart';
 import '../app_config.dart';
 import '../app_scope.dart';
@@ -237,9 +239,8 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
     final strings = AppScope.of(context).strings;
     return Scaffold(
       appBar: AppBackHeader(
-        toolbarHeight: 48,
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        backgroundColor: BrandColors.header,
+        foregroundColor: Colors.white,
         title: Text(
           '${strings.refills} · ${strings.telugu}',
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),

@@ -1,12 +1,13 @@
 """Suppliers and purchase orders (module 3 + inbound receiving for module 4)."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.core.errors import ApiError
 from app.db.postgres import get_pg_connection
 from app.modules.audit import service as audit
+from app.modules.stock import core as stock
 from app.modules.inventory.schemas import parse_datetime
 
 
@@ -319,56 +320,29 @@ async def receive_order(
                 quantity = int(line["quantity"] or 0)
                 if quantity <= 0:
                     continue
-                barcode = line.get("barcode") or f"PO-{order['po_number']}"
+                barcode = line.get("barcode") or ""
                 batch = line.get("batch_number") or f"PO-{now:%y%m%d}"
-                existing = await conn.fetchrow(
-                    """SELECT id, quantity FROM inventory_items
-                       WHERE store_id = $1 AND barcode = $2 AND batch_number = $3""",
+                expiry = parse_datetime(line["expiry_date"]) if line.get("expiry_date") else now + timedelta(days=365)
+                # Received stock goes into the shop's single stock list.
+                product_id = await stock.ensure_product(
+                    conn,
                     store_id,
-                    barcode,
-                    batch,
+                    name=line["medicine_name"],
+                    barcode=barcode,
                 )
-                if existing:
-                    await conn.execute(
-                        """UPDATE inventory_items
-                           SET quantity = quantity + $1, updated_at = $2,
-                               selling_price = CASE WHEN $3 > 0 THEN $3 ELSE selling_price END
-                           WHERE id = $4""",
-                        quantity,
-                        now,
-                        float(line["unit_cost"] or 0),
-                        existing["id"],
-                    )
-                    item_id = existing["id"]
-                else:
-                    expiry = parse_datetime(line["expiry_date"]) if line.get("expiry_date") else None
-                    item_id = await conn.fetchval(
-                        """INSERT INTO inventory_items
-                           (store_id, medicine_name, barcode, batch_number, expiry_date,
-                            quantity, selling_price, reorder_level, created_by,
-                            created_at, updated_at)
-                           VALUES ($1, $2, $3, $4, $5, $6, $7, 10, $8, $9, $9)
-                           RETURNING id""",
-                        store_id,
-                        line["medicine_name"],
-                        barcode,
-                        batch,
-                        expiry,
-                        quantity,
-                        float(line["unit_cost"] or 0),
-                        actor_id or None,
-                        now,
-                    )
-                await conn.execute(
-                    """INSERT INTO stock_movements
-                       (store_id, item_id, movement_type, quantity, reason, created_by, created_at)
-                       VALUES ($1, $2, 'IN', $3, $4, $5, $6)""",
+                await stock.receive(
+                    conn,
                     store_id,
-                    item_id,
-                    quantity,
-                    f"Purchase order {order['po_number']}",
-                    actor_id or None,
-                    now,
+                    product_id=product_id,
+                    batch_number=batch,
+                    expiry_date=expiry,
+                    quantity=quantity,
+                    purchase_rate=float(line.get("unit_cost") or 0),
+                    movement_type=stock.PURCHASE_IN,
+                    source={"type": "PURCHASE_ORDER", "orderId": order_id, "poNumber": order["po_number"]},
+                    idempotency_key=f"PO-{order_id}-{line.get('medicine_name')}-{batch}",
+                    actor=actor_id,
+                    notes=f"Purchase order {order['po_number']}",
                 )
                 received += 1
             await conn.execute(

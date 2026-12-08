@@ -24,6 +24,7 @@ from app.modules.customer_order_notifications.schemas import (
     MessageKind,
     MessagePreviewOut,
     OrderStatus,
+    SpecialOrderCollect,
     SpecialOrderCreate,
     SpecialOrderItemOut,
     SpecialOrderItemUpdate,
@@ -51,6 +52,8 @@ CLOSED_STATUSES = ("collected", "cancelled")
 # A message may move the order forward, never backwards.
 _STATUS_RANK = {"ordered": 0, "eta_shared": 1, "ready": 2, "collected": 3, "cancelled": 3}
 _STATUS_AFTER_MESSAGE = {"eta_update": "eta_shared", "ready_to_collect": "ready"}
+# Medicines that are finished with: handed over, or no longer wanted by the customer.
+DONE_ITEM_STATUSES = ("collected", "cancelled")
 
 
 def _now() -> datetime:
@@ -106,7 +109,9 @@ def _blocked_reason(kind: str, order: dict[str, Any], customer: dict[str, Any]) 
     # An ETA update can report a date and/or a delay: allowed once any medicine has an
     # ETA or is marked delayed (so a single delayed medicine can be reported too).
     if kind == "eta_update" and not any(
-        item["eta_days"] is not None or item["status"] == "delayed" for item in order["items"]
+        item["eta_days"] is not None or item["status"] == "delayed"
+        for item in order["items"]
+        if item["status"] not in DONE_ITEM_STATUSES
     ):
         return "NO_ETA_SET"
     if kind == "ready_to_collect" and not any(item["status"] == "verified" for item in order["items"]):
@@ -121,6 +126,20 @@ _BLOCKED_MESSAGES = {
     "NO_ETA_SET": "Set an ETA or mark a medicine as delayed first",
     "NO_VERIFIED_ITEMS": "Mark at least one medicine as verified first",
 }
+
+
+def _status_after_collect(order: dict[str, Any], remaining: list[dict[str, Any]]) -> str:
+    """Order status once some medicines are handed over or cancelled.
+
+    Nothing left: the order closes, as collected if anything was handed over, else as
+    cancelled. Otherwise it stays open: "ready" while another verified medicine waits,
+    else back to the ETA stage for the rest.
+    """
+    if not remaining:
+        return "collected" if any(item["status"] == "collected" for item in order["items"]) else "cancelled"
+    if any(item["status"] == "verified" for item in remaining):
+        return "ready"
+    return "eta_shared" if _STATUS_RANK[order["status"]] >= _STATUS_RANK["eta_shared"] else order["status"]
 
 
 @router.post("", response_model=SpecialOrderOut, status_code=201)
@@ -210,6 +229,55 @@ async def update_special_order(
     return updated
 
 
+@router.post("/{order_id}/collect", response_model=SpecialOrderOut)
+async def collect_special_order_items(
+    order_id: str,
+    payload: SpecialOrderCollect,
+    context: AuthContext = Depends(require_store_access),
+    storage=Depends(get_special_order_storage),
+) -> dict[str, Any]:
+    """Hand verified medicines to the customer. The order closes only when nothing is left.
+
+    Repeating the call for medicines already collected changes nothing, so a retry is safe.
+    """
+    ensure_write(context)
+    order = await _load_order(storage, context.store_id, order_id)
+    if order["status"] in CLOSED_STATUSES:
+        raise ApiError(409, _BLOCKED_MESSAGES["ORDER_CLOSED"], "ORDER_CLOSED")
+    items = {item["id"]: item for item in order["items"]}
+    if payload.item_ids is None:
+        chosen = [item for item in order["items"] if item["status"] == "verified"]
+    else:
+        unknown = [item_id for item_id in payload.item_ids if item_id not in items]
+        if unknown:
+            raise ApiError(404, "Special order item not found", "SPECIAL_ORDER_ITEM_NOT_FOUND")
+        chosen = [items[item_id] for item_id in dict.fromkeys(payload.item_ids)]
+        not_ready = [item for item in chosen if item["status"] not in ("verified", "collected")]
+        if not_ready:
+            raise ApiError(
+                409,
+                "Only verified medicines can be handed over: " + ", ".join(i["medicine_name"] for i in not_ready),
+                "ITEM_NOT_VERIFIED",
+            )
+        chosen = [item for item in chosen if item["status"] == "verified"]
+        if not chosen:
+            return order
+    if not chosen:
+        raise ApiError(409, _BLOCKED_MESSAGES["NO_VERIFIED_ITEMS"], "NO_VERIFIED_ITEMS")
+
+    now = _now()
+    for item in chosen:
+        await storage.update_item(context.store_id, order_id, item["id"], {"status": "collected"}, now)
+    collected_ids = {item["id"] for item in chosen}
+    after = [{**item, "status": "collected"} if item["id"] in collected_ids else item for item in order["items"]]
+    remaining = [item for item in after if item["status"] not in DONE_ITEM_STATUSES]
+    updated = await storage.update_order(
+        context.store_id, order_id, {"status": _status_after_collect({**order, "items": after}, remaining)}, now
+    )
+    assert updated is not None
+    return updated
+
+
 @router.patch("/{order_id}/items/{item_id}", response_model=SpecialOrderItemOut)
 async def update_special_order_item(
     order_id: str,
@@ -222,15 +290,25 @@ async def update_special_order_item(
     order = await _load_order(storage, context.store_id, order_id)
     if order["status"] in CLOSED_STATUSES:
         raise ApiError(409, _BLOCKED_MESSAGES["ORDER_CLOSED"], "ORDER_CLOSED")
+    if any(item["id"] == item_id and item["status"] == "collected" for item in order["items"]):
+        raise ApiError(409, "This medicine was already given to the customer", "ITEM_COLLECTED")
     changes = payload.model_dump(exclude_unset=True)
     if changes.get("status", "") is None:
         changes.pop("status")
     if "eta_days" in changes:
         eta_days = changes["eta_days"]
         changes["expected_date"] = None if eta_days is None else _today() + timedelta(days=eta_days)
-    item = await storage.update_item(context.store_id, order_id, item_id, changes, _now())
+    now = _now()
+    item = await storage.update_item(context.store_id, order_id, item_id, changes, now)
     if item is None:
         raise ApiError(404, "Special order item not found", "SPECIAL_ORDER_ITEM_NOT_FOUND")
+    if changes.get("status") == "cancelled":
+        # Cancelling the last open medicine closes the order.
+        after = [item if i["id"] == item_id else i for i in order["items"]]
+        if all(i["status"] in DONE_ITEM_STATUSES for i in after):
+            await storage.update_order(
+                context.store_id, order_id, {"status": _status_after_collect({**order, "items": after}, [])}, now
+            )
     return item
 
 

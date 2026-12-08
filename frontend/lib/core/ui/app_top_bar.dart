@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/colors.dart';
+import '../theme/brand_colors.dart';
 import '../theme/text_styles.dart';
 import 'language_toggle.dart';
 
@@ -24,7 +24,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(60);
+  Size get preferredSize => const Size.fromHeight(BrandColors.headerHeight);
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +35,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
             ? IconButton(
                 icon: const Icon(
                   Icons.arrow_back,
-                  color: AppColors.ink,
+                  color: BrandColors.onHeader,
                   size: 22,
                 ),
                 tooltip: 'Back',
@@ -44,13 +44,13 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
             : null);
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.outline, width: 1)),
-      ),
+      // Same header as Home: dark green with white text.
+      color: BrandColors.header,
       child: SafeArea(
         bottom: false,
-        child: Padding(
+        // Fixed height, the same as the Home header and every app bar.
+        child: Container(
+          height: BrandColors.headerHeight,
           padding: const EdgeInsets.symmetric(horizontal: 14.0),
           child: Row(
             children: [
@@ -65,7 +65,10 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                   children: [
                     Text(
                       title,
-                      style: AppTypography.title.copyWith(fontSize: 18),
+                      style: AppTypography.title.copyWith(
+                        fontSize: 18,
+                        color: BrandColors.onHeader,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -74,7 +77,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                       Text(
                         subtitle!,
                         style: AppTypography.caption.copyWith(
-                          color: AppColors.inkSoft,
+                          color: Colors.white70,
                           fontWeight: FontWeight.w500,
                         ),
                         maxLines: 1,
@@ -88,7 +91,11 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                 const LanguageToggle(),
                 const SizedBox(width: 6),
               ],
-              if (actions != null) ...actions!,
+              if (actions != null)
+                IconTheme.merge(
+                  data: const IconThemeData(color: BrandColors.onHeader),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: actions!),
+                ),
             ],
           ),
         ),

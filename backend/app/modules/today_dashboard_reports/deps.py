@@ -1,14 +1,17 @@
 """FastAPI dependencies for this module.
 
-AUTH IS A DEVELOPMENT STUB until Member 1 publishes the real sign-in and store-access
-dependency. Replace get_current_user and require_store_access here, in this one file, and
-nothing else in the module needs to change.
+Sign-in uses the app's real bearer token (M1). A shop owner may open only their own
+shop; a super admin may open any shop. Without a bearer token, development builds
+still accept the X-Dev-* headers so the module's own tests and tools keep working.
 """
 
 from dataclasses import dataclass
 from datetime import datetime
 
 from fastapi import Depends, Path, Request
+from fastapi.security import HTTPAuthorizationCredentials
+
+from app.common.deps import get_current_user as get_signed_in_user
 
 from app.core.config import Settings, get_settings
 
@@ -23,10 +26,24 @@ class CurrentUser:
     user_id: str
     role: str  # "owner" or "staff"
     store_ids: frozenset[str]
+    all_stores: bool = False  # super admin
 
 
-def get_current_user(request: Request, settings: Settings = Depends(get_settings)) -> CurrentUser:
-    """DEV STUB. Reads X-Dev-User, X-Dev-Role and X-Dev-Stores headers. Only works when APP_ENV=development."""
+async def get_current_user(request: Request, settings: Settings = Depends(get_settings)) -> CurrentUser:
+    """The signed-in user (bearer token), or the X-Dev-* headers in development."""
+    auth = request.headers.get("authorization") or ""
+    if auth.lower().startswith("bearer "):
+        creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=auth[7:].strip())
+        account = await get_signed_in_user(request, creds)
+        role = str(account.get("role") or "")
+        if role == "SUPER_ADMIN":
+            return CurrentUser(user_id=str(account["sub"]), role="owner", store_ids=frozenset(), all_stores=True)
+        store = str(account.get("storeId") or "")
+        return CurrentUser(
+            user_id=str(account["sub"]),
+            role="owner" if role == "SHOP_OWNER" else "staff",
+            store_ids=frozenset({store} if store else ()),
+        )
     if not settings.is_dev:
         raise ApiError(401, "AUTH_NOT_CONFIGURED", "Sign-in is not available yet for this environment.")
     role = request.headers.get("X-Dev-Role", "owner")
@@ -41,14 +58,15 @@ def get_current_user(request: Request, settings: Settings = Depends(get_settings
 
 
 def require_store_access(
-    store_id: str = Path(..., min_length=1, max_length=32),
+    store_id: str = Path(..., min_length=1, max_length=64),
     user: CurrentUser = Depends(get_current_user),
 ) -> CurrentUser:
     """Server-side check that the signed-in user may use this store. Never trust the URL alone.
 
-    max_length=32 matches the lead's fixed schema: store_id VARCHAR(32) on every table.
+    max_length=64 fits store IDs from the merged M1 store module, which uses
+    UUID strings (36 characters).
     """
-    if store_id not in user.store_ids:
+    if not user.all_stores and store_id not in user.store_ids:
         raise ApiError(403, "STORE_FORBIDDEN", "You do not have access to this store.")
     return user
 

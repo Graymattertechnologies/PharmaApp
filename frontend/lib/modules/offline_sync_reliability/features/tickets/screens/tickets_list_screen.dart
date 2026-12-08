@@ -59,14 +59,15 @@ class _TicketsListScreenState extends ConsumerState<TicketsListScreen> {
         title: Text(TicketStrings.supportTickets),
         actions: [
           TextButton.icon(
+            // Readable on the dark green header.
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).appBarTheme.foregroundColor,
+            ),
             onPressed: () => context.push('/support/new'),
             icon: const Icon(Icons.add_rounded),
             label: Text(TicketStrings.newTicketAction),
           ),
-          PopupMenuButton<String>(
-            onSelected: (_) => context.push('/tour?restart=1'),
-            itemBuilder: (_) => [PopupMenuItem(value: 'tour', child: Text(tr('tour.menu')))],
-          ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Column(

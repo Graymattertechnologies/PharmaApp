@@ -755,7 +755,6 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
     final archived = _customer?.archived ?? false;
     return Scaffold(
       appBar: AppBackHeader(
-        toolbarHeight: 48,
         title: Text(_customer?.name ?? strings.customers, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           NotificationBell(

@@ -332,7 +332,7 @@ async def fefo_dispense(
         repo = InventorySqlRepository(session)
         res = await repo.fefo_dispense(store_id, payload)
     db = getattr(request.app.state, "db", None)
-    for tx in res.transactions_created:
+    for tx in res.transactions:
         await mirror_sql_movement_to_docs(
             db=db,
             store_id=store_id,

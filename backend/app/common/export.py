@@ -11,6 +11,11 @@ PROJECT_TABLES = [
     "sessions",
     "inventory_items",
     "stock_movements",
+    # The single stock list (batch ledger).
+    "stock_products",
+    "batches",
+    "stock_transactions",
+    "inventory_thresholds",
     "customers",
     "customer_payments",
     "bills",

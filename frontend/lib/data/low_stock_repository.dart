@@ -1,12 +1,13 @@
 import '../core/api_client.dart';
 import '../core/app_config.dart';
+import '../core/stock_store.dart';
 import '../models/low_stock.dart';
 
 class LowStockRepository {
   LowStockRepository(this._api);
   final ApiClient _api;
 
-  String get _base => '/stores/${AppConfig.storeId}/inventory/low-stock';
+  String get _base => '/stores/${StockStore.idOr(AppConfig.storeId)}/inventory/low-stock';
 
   Future<LowStockSummary> summary() async =>
       LowStockSummary.fromJson(await _api.get('$_base/summary') as Map<String, dynamic>);

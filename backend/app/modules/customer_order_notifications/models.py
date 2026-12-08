@@ -24,7 +24,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db.models import Base
 
 ORDER_STATUSES = ("ordered", "eta_shared", "ready", "collected", "cancelled")
-ITEM_STATUSES = ("ordered", "arrived", "verified", "delayed")
+ITEM_STATUSES = ("ordered", "arrived", "verified", "delayed", "collected", "cancelled")
 MESSAGE_KINDS = ("order_placed", "eta_update", "ready_to_collect")
 
 
@@ -42,7 +42,7 @@ class SpecialOrder(Base):
         # and app/db/models.py), so this FK always creates. Store scoping is enforced in
         # the API (every query filters by store_id; the customer is looked up per store).
         ForeignKeyConstraint(
-            ["customer_id"], ["customers.id"],
+            ["customer_id"], ["crm_customers.id"],
             name="fk_special_order_customer", ondelete="RESTRICT",
         ),
         CheckConstraint(_in("status", ORDER_STATUSES), name="ck_special_orders_status"),

@@ -8,7 +8,9 @@ from pydantic import BaseModel, Field, field_validator
 MessageKind = Literal["order_placed", "eta_update", "ready_to_collect"]
 Language = Literal["te", "en"]
 OrderStatus = Literal["ordered", "eta_shared", "ready", "collected", "cancelled"]
-ItemStatus = Literal["ordered", "arrived", "verified", "delayed"]
+ItemStatus = Literal["ordered", "arrived", "verified", "delayed", "collected", "cancelled"]
+# Statuses the pharmacist can set on a medicine; "collected" is set only by the collect action.
+EditableItemStatus = Literal["ordered", "arrived", "verified", "delayed", "cancelled"]
 
 
 def _strip_or_none(value: str | None) -> str | None:
@@ -62,7 +64,7 @@ class SpecialOrderUpdate(BaseModel):
 
 
 class SpecialOrderItemUpdate(BaseModel):
-    status: ItemStatus | None = None
+    status: EditableItemStatus | None = None
     eta_days: int | None = Field(default=None, ge=0, le=365)
     delay_note: str | None = Field(default=None, max_length=240)
 
@@ -70,6 +72,12 @@ class SpecialOrderItemUpdate(BaseModel):
     @classmethod
     def _optional_text(cls, value: str | None) -> str | None:
         return _strip_or_none(value)
+
+
+class SpecialOrderCollect(BaseModel):
+    """Medicines handed to the customer. Omit ``item_ids`` to hand over every verified medicine."""
+
+    item_ids: list[str] | None = Field(default=None, min_length=1, max_length=50)
 
 
 class SpecialOrderItemOut(BaseModel):

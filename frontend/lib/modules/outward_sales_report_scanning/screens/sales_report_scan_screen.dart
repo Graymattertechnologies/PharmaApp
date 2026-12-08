@@ -14,6 +14,7 @@ import '../services/mock_sales_ocr_adapter.dart';
 import '../widgets/sales_line_card.dart';
 import 'sales_report_detail_screen.dart';
 import 'package:pharmacy_app/core/api/api_client.dart';
+import '../../../core/stock_store.dart';
 
 /// Interactive Outward Sales Report Scanning & Verification Workflow per Member 7 prompt.
 /// 5-Step Workflow matching the interactive web preview:
@@ -484,7 +485,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
         } catch (e) {
           // If confirmSalesReport threw (e.g. backend report draft validation), fallback to direct inventory deduction
           liveDeduction = await ApiClient().postSalesDeduction(
-            storeId: 'main_store',
+            storeId: StockStore.id,
             payload: {
               'source_type': 'SALES_REPORT',
               'source_id': _activeReport!.id,
@@ -504,7 +505,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
       } else {
         // Fallback: raw inventory deduct (manual/mock drafts without a backend draft ID)
         liveDeduction = await ApiClient().postSalesDeduction(
-          storeId: 'main_store',
+          storeId: StockStore.id,
           payload: {
             'source_type': 'SALES_REPORT',
             'source_id': _activeReport!.id,
@@ -663,15 +664,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                   subtitle: 'Select register screenshot from gallery',
                   onTap: _pickAndScanImage,
                 ),
-                const SizedBox(height: 12),
-
-                // Option 3: Upload Register File
-                _buildUploadOptionCard(
-                  icon: Icons.description_outlined,
-                  title: 'Upload Register File',
-                  subtitle: 'Select PDF or CSV daily report file',
-                  onTap: _processOcrExtraction,
-                ),
+                // "Upload Register File" was a demo that loaded sample data
+                // instead of the chosen file, so it is not offered to owners.
 
               ],
             ),

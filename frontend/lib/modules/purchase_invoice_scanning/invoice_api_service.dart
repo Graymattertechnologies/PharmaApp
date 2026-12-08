@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_upload_models.dart';
+import '../../core/stock_store.dart';
 
 class InvoiceUploadResult {
   final bool success;
@@ -115,9 +116,10 @@ class InvoiceApiService {
 
   InvoiceApiService({
     this.baseUrl = 'http://127.0.0.1:8000',
-    this.storeId = 'default_store',
+    String? storeId,
     http.Client? client,
-  }) : _client = client ?? http.Client();
+  })  : storeId = storeId ?? StockStore.idOr('default_store'),
+        _client = client ?? http.Client();
 
   void close() => _client.close();
 

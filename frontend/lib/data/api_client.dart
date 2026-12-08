@@ -9,6 +9,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../api_session.dart';
+
 class ApiException implements Exception {
   ApiException(this.statusCode, this.message);
 
@@ -404,10 +406,17 @@ class ApiClient {
 
   Uri _uri(String path) => Uri.parse('$baseUrl/api/v1$path');
 
+  /// Sends the signed-in user's token, so the server can check shop access.
+  Map<String, String> _headers({bool json = false}) => {
+        'Accept': 'application/json',
+        if (json) 'Content-Type': 'application/json',
+        if (ApiSession.accessToken != null) 'Authorization': 'Bearer ${ApiSession.accessToken}',
+      };
+
   Future<TodayResponse> fetchToday(String storeId) async {
     final res = await _client.get(
       _uri('/stores/$storeId/dashboard/today'),
-      headers: {'Accept': 'application/json'},
+      headers: _headers(),
     );
     if (res.statusCode != 200) {
       throw ApiException(res.statusCode, 'Failed to load today ($storeId)');
@@ -424,7 +433,7 @@ class ApiClient {
   ) async {
     final res = await _client.post(
       _uri('/stores/$storeId/dashboard/tasks/$taskKey/snooze'),
-      headers: {'Content-Type': 'application/json'},
+      headers: _headers(json: true),
       body: jsonEncode({'until': until}),
     );
     if (res.statusCode != 200) {
@@ -438,7 +447,7 @@ class ApiClient {
   Future<TaskStateResponse> markDone(String storeId, String taskKey) async {
     final res = await _client.post(
       _uri('/stores/$storeId/dashboard/tasks/$taskKey/done'),
-      headers: {'Content-Type': 'application/json'},
+      headers: _headers(json: true),
     );
     if (res.statusCode != 200) {
       throw ApiException(res.statusCode, 'Mark done failed');
@@ -451,7 +460,7 @@ class ApiClient {
   Future<TaskStateResponse> reopen(String storeId, String taskKey) async {
     final res = await _client.post(
       _uri('/stores/$storeId/dashboard/tasks/$taskKey/reopen'),
-      headers: {'Content-Type': 'application/json'},
+      headers: _headers(json: true),
     );
     if (res.statusCode != 200) {
       throw ApiException(res.statusCode, 'Reopen failed');
@@ -467,7 +476,7 @@ class ApiClient {
         '/stores/$storeId/dashboard/reports/daily-summary'
         '${date == null ? '' : '?date=$date'}',
       ),
-      headers: {'Accept': 'application/json'},
+      headers: _headers(),
     );
     if (res.statusCode != 200) {
       throw ApiException(res.statusCode, 'Failed to load the daily summary');
@@ -480,7 +489,7 @@ class ApiClient {
   Future<TrendResponse> fetchTrend(String storeId) async {
     final res = await _client.get(
       _uri('/stores/$storeId/dashboard/reports/trend'),
-      headers: {'Accept': 'application/json'},
+      headers: _headers(),
     );
     if (res.statusCode != 200) {
       throw ApiException(res.statusCode, 'Failed to load the 7-day trend');
@@ -497,7 +506,7 @@ class ApiClient {
   Future<StockNow> fetchStockNow(String storeId) async {
     final res = await _client.get(
       _uri('/stores/$storeId/dashboard/reports/stock-now'),
-      headers: {'Accept': 'application/json'},
+      headers: _headers(),
     );
     if (res.statusCode != 200) {
       throw ApiException(res.statusCode, 'Failed to load stock figures');
@@ -521,7 +530,7 @@ class ApiClient {
             'offset': '$offset',
           },
         );
-    final res = await _client.get(uri, headers: {'Accept': 'application/json'});
+    final res = await _client.get(uri, headers: _headers());
     if (res.statusCode != 200) {
       throw ApiException(
         res.statusCode,

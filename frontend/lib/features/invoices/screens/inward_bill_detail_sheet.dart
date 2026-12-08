@@ -113,7 +113,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
       builder: (ctx, scrollController) {
         return Container(
           decoration: const BoxDecoration(
-            color: Color(0xFFFBF9F5), // off-white sheet background
+            color: Color(0xFFFFFFFF), // off-white sheet background
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
@@ -155,7 +155,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE5E0D8)),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withOpacity(0.03),
@@ -323,7 +323,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                         padding: EdgeInsets.symmetric(vertical: 36),
                         child: Center(
                           child: CircularProgressIndicator(
-                            color: Color(0xFF4A5F45),
+                            color: Color(0xFF0B4F3A),
                           ),
                         ),
                       )
@@ -333,7 +333,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFE5E0D8)),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
                         child: Center(
                           child: Text(
@@ -383,7 +383,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE5E0D8)),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.02),

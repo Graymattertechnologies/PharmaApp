@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/brand_colors.dart';
+
 /// Theme for the customer order notification screens.
 ///
 /// Copied from `lib/modules/offline_sync_reliability/app/theme.dart` (Module 12)
@@ -69,7 +71,11 @@ ThemeData buildCustomerOrderTheme(Brightness brightness) {
   const radius = BorderRadius.all(Radius.circular(10));
   return base.copyWith(
     extensions: [brightness == Brightness.light ? OrderStatusColors.light : OrderStatusColors.dark],
-    appBarTheme: AppBarTheme(
+    scaffoldBackgroundColor: brightness == Brightness.light ? BrandColors.canvas : null,
+    // Light mode uses the app header (dark green, white text) like Home.
+    appBarTheme: brightness == Brightness.light
+        ? BrandColors.appBar.copyWith(centerTitle: true)
+        : AppBarTheme(
       backgroundColor: scheme.surfaceContainer,
       surfaceTintColor: Colors.transparent,
       centerTitle: true,
@@ -100,12 +106,12 @@ class OrderThemed extends StatelessWidget {
 
   final Widget child;
 
-  /// Forces a brightness (used by tests); defaults to the device setting like Module 12.
+  /// Forces a brightness (used by tests); defaults to the app's theme, which is light.
   final Brightness? brightness;
 
   @override
   Widget build(BuildContext context) {
-    final b = brightness ?? MediaQuery.platformBrightnessOf(context);
+    final b = brightness ?? Theme.of(context).brightness;
     return Theme(data: buildCustomerOrderTheme(b), child: child);
   }
 }

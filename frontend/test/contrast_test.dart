@@ -43,8 +43,9 @@ void main() {
       expect(ratio, greaterThan(4.5));
     });
 
-    test('ink on matcha should exceed 4.5:1', () {
-      final ratio = _contrastRatio(AppColors.ink, AppColors.matcha);
+    // Text on a filled teal (matcha) chip or button is white now.
+    test('onMatcha text on matcha should exceed 4.5:1', () {
+      final ratio = _contrastRatio(AppColors.onMatcha, AppColors.matcha);
       expect(ratio, greaterThan(4.5));
     });
 

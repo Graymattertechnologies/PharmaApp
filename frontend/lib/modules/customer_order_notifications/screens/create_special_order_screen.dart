@@ -40,6 +40,9 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
   final _formKey = GlobalKey<FormState>();
   final _poRef = TextEditingController();
   final _note = TextEditingController();
+  final _customerName = TextEditingController();
+  final _newMobile = TextEditingController();
+  bool _newConsent = false;
   final List<_ItemRow> _items = [_ItemRow()];
 
   List<CustomerListItem> _customers = const [];
@@ -72,6 +75,8 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
   void dispose() {
     _poRef.dispose();
     _note.dispose();
+    _customerName.dispose();
+    _newMobile.dispose();
     for (final item in _items) {
       item.dispose();
     }
@@ -92,6 +97,8 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
       if (!mounted) return;
       setState(() {
         _customers = customers.items;
+        final initial = _customers.where((c) => c.id == _customerId);
+        if (initial.isNotEmpty) _customerName.text = initial.first.name;
         _catalogue = catalogue;
         _loading = false;
       });
@@ -109,10 +116,6 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
     final scope = context.orderScope;
     final messenger = ScaffoldMessenger.of(context);
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_customerId == null) {
-      messenger.showSnackBar(SnackBar(content: Text(s.chooseCustomer)));
-      return;
-    }
     final drafts = [
       for (final item in _items)
         SpecialOrderItemDraft(
@@ -125,6 +128,9 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
     _idempotencyKey ??= scope.orders.newIdempotencyKey('special-order');
     setState(() => _saving = true);
     try {
+      // A typed name that is not an existing customer is saved as a new customer first.
+      // Its id is kept, so a retried save does not create the customer twice.
+      _customerId ??= await _createTypedCustomer();
       final order = await scope.orders.createOrder(
         scope.storeId,
         customerId: _customerId!,
@@ -141,6 +147,28 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
       setState(() => _saving = false);
       messenger.showSnackBar(SnackBar(content: Text(error.message)));
     }
+  }
+
+  Future<String> _createTypedCustomer() async {
+    final mobile = _newMobile.text.trim();
+    final customer = await context.appApi.createCustomer(context.orderScope.storeId, {
+      'name': _customerName.text.trim(),
+      if (mobile.isNotEmpty) 'mobile': mobile,
+      'whatsapp_same': true,
+      'whatsapp_consent': mobile.isNotEmpty && _newConsent,
+      'reminder_language': context.orderStrings.isTelugu ? 'te' : 'en',
+    });
+    return customer.id;
+  }
+
+  /// Existing customer whose name matches the typed text exactly (ignoring case).
+  CustomerListItem? _exactMatch(String text) {
+    final needle = text.trim().toLowerCase();
+    if (needle.isEmpty) return null;
+    for (final c in _customers) {
+      if (c.name.trim().toLowerCase() == needle) return c;
+    }
+    return null;
   }
 
   void _changed() {
@@ -226,30 +254,108 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
 
   Widget _customerField(BuildContext context) {
     final s = context.orderStrings;
-    return DropdownButtonFormField<String>(
-      key: const Key('special_order_customer'),
-      initialValue: _customers.any((c) => c.id == _customerId) ? _customerId : null,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: s.chooseCustomer),
-      validator: (value) => value == null ? s.requiredField : null,
-      items: [
-        for (final customer in _customers)
-          DropdownMenuItem(
-            value: customer.id,
-            child: Text(
-              [
-                customer.name,
-                if (customer.mobileMasked != null) customer.mobileMasked!,
-                if (!customer.whatsappConsent) s.noWhatsappConsent,
-              ].join(' · '),
-              overflow: TextOverflow.ellipsis,
+    final isNew = _customerId == null && _customerName.text.trim().isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Autocomplete<CustomerListItem>(
+          key: const Key('special_order_customer'),
+          initialValue: TextEditingValue(text: _customerName.text),
+          displayStringForOption: (c) => c.name,
+          optionsBuilder: (value) {
+            final needle = value.text.trim().toLowerCase();
+            final digits = needle.replaceAll(RegExp(r'\D'), '');
+            if (needle.isEmpty) return const Iterable<CustomerListItem>.empty();
+            return _customers
+                .where(
+                  (c) =>
+                      c.name.toLowerCase().contains(needle) ||
+                      (digits.length >= 2 && (c.mobileMasked ?? '').replaceAll(RegExp(r'\D'), '').contains(digits)),
+                )
+                .take(8);
+          },
+          optionsViewBuilder: (context, onSelected, options) => Align(
+            alignment: Alignment.topLeft,
+            child: Material(
+              elevation: 4,
+              borderRadius: BorderRadius.circular(12),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 280, maxWidth: 420),
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  shrinkWrap: true,
+                  children: [
+                    for (final c in options)
+                      ListTile(
+                        leading: const Icon(Icons.person_outline_rounded),
+                        title: Text(c.name),
+                        subtitle: Text(
+                          [
+                            if (c.mobileMasked != null) c.mobileMasked!,
+                            if (!c.whatsappConsent) s.noWhatsappConsent,
+                          ].join(' · '),
+                        ),
+                        onTap: () => onSelected(c),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
+          onSelected: (c) => setState(() {
+            _customerName.text = c.name;
+            _customerId = c.id;
+            _changed();
+          }),
+          fieldViewBuilder: (context, controller, focusNode, onSubmit) => TextFormField(
+            key: const Key('special_order_customer_name'),
+            controller: controller,
+            focusNode: focusNode,
+            maxLength: 80,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              labelText: s.customerName,
+              hintText: s.searchCustomer,
+              prefixIcon: const Icon(Icons.person_search_rounded),
+              helperText: _customerId != null ? s.existingCustomer : (isNew ? s.newCustomerHint : null),
+            ),
+            validator: (value) => (value == null || value.trim().isEmpty) ? s.requiredField : null,
+            onChanged: (text) => setState(() {
+              _customerName.text = text;
+              // Typing picks an existing customer only on an exact name match.
+              _customerId = _exactMatch(text)?.id;
+            }),
+          ),
+        ),
+        if (isNew) ...[
+          const SizedBox(height: 8),
+          TextFormField(
+            key: const Key('special_order_new_mobile'),
+            controller: _newMobile,
+            keyboardType: TextInputType.phone,
+            maxLength: 15,
+            decoration: InputDecoration(labelText: s.mobileOptional, prefixIcon: const Icon(Icons.phone_outlined)),
+            validator: (value) {
+              final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
+              if (digits.isEmpty) return null;
+              return RegExp(r'^(91)?[6-9]\d{9}$').hasMatch(digits) ? null : s.invalidMobile;
+            },
+            onChanged: (_) => setState(() {}),
+          ),
+          if (_newMobile.text.trim().isNotEmpty)
+            CheckboxListTile(
+              key: const Key('special_order_new_consent'),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _newConsent,
+              title: Text(s.whatsappConsentLabel),
+              onChanged: (v) => setState(() {
+                _newConsent = v ?? false;
+                _changed();
+              }),
+            ),
+        ],
       ],
-      onChanged: (value) => setState(() {
-        _customerId = value;
-        _changed();
-      }),
     );
   }
 

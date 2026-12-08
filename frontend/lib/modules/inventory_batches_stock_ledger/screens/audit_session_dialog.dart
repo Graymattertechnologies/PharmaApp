@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/theme/brand_colors.dart';
 import '../models/audit_model.dart';
 import '../services/inventory_service.dart';
 
@@ -59,10 +61,10 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Colors.indigo.withOpacity(0.12),
+                        color: BrandColors.primary.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.fact_check, color: Colors.indigo, size: 24),
+                      child: const Icon(Icons.fact_check, color: BrandColors.primary, size: 24),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -124,7 +126,7 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                             value: t,
                             child: Row(
                               children: [
-                                Icon(t.icon, size: 18, color: Colors.indigo),
+                                Icon(t.icon, size: 18, color: BrandColors.primary),
                                 const SizedBox(width: 8),
                                 Text(t.label),
                               ],
@@ -217,7 +219,7 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                     const SizedBox(width: 12),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.indigo,
+                        backgroundColor: BrandColors.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       ),

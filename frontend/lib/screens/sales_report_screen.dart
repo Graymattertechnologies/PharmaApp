@@ -271,7 +271,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                       ),
                       Text(
                         card.$1,
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF5A6E69)),
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                       ),
                     ],
                   ),
@@ -374,7 +374,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                         ),
                         Text(
                           '${raw['quantity']} sold',
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF5A6E69)),
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                         ),
                         const SizedBox(width: 12),
                         Text(
@@ -413,7 +413,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF5A6E69))),
+          Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),
@@ -426,7 +426,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFE1E9E6)),
+        side: const BorderSide(color: Color(0xFFE2E8F0)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),

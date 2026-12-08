@@ -567,14 +567,13 @@ void main() {
     await tester.pumpWidget(const PharmacyApp(home: Module5InventoryScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Pharmacy Store'), findsWidgets);
-    expect(find.text('• Module 5'), findsOneWidget);
+    expect(find.text('Stock & batches'), findsOneWidget);
 
     expect(find.text('Balances'), findsOneWidget);
     expect(find.text('Batches (FEFO)'), findsOneWidget);
     expect(find.text('Ledger'), findsOneWidget);
 
-    expect(find.text('In-Stock Units'), findsOneWidget);
+    expect(find.text('Stock Value'), findsOneWidget);
     expect(find.text('Active Batches'), findsOneWidget);
   });
 
@@ -597,8 +596,7 @@ void main() {
     await tester.pumpWidget(const PharmacyApp(home: CatalogueModuleScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Pharmacy Store'), findsOneWidget);
-    expect(find.text('• Module 2'), findsOneWidget);
+    expect(find.text('Medicines'), findsOneWidget);
     expect(find.text('Unit Converter'), findsOneWidget);
   });
 }
