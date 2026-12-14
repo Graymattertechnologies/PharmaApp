@@ -1,0 +1,3 @@
+id,store_id,customer_id,amount,note,created_by,created_at,bill_id,mode,reference,status,idempotency_key,reversed_at,reversal_reason
+2771c387-83e3-454e-82b8-c165e2259c64,96cb8432-fbc8-4824-bc14-e80736319969,d8555725-4cad-42ff-ba35-88dd57af5320,2.1,Paid at billing (INV-20261208-2BEC6E),4e3f6c3d-42bd-4050-98f0-191deee13400,2026-12-08 15:29:04.511049+05:30,2bec6e8f-0e27-420b-b995-5b670ae7518c,CASH,,SUCCESS,,,
+fdd36638-5ad7-40fc-9c39-270a43b75571,96cb8432-fbc8-4824-bc14-e80736319969,d8555725-4cad-42ff-ba35-88dd57af5320,2.1,Paid at billing (INV-20261208-B960A0),4e3f6c3d-42bd-4050-98f0-191deee13400,2026-12-08 15:28:42.535085+05:30,b960a017-17b4-47d5-89e3-3ccd74cb72f7,CASH,,SUCCESS,,,

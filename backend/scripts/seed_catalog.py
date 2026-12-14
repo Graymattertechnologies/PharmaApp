@@ -26,7 +26,7 @@ BATCH = 5_000
 
 async def seed_catalog(force: bool = False) -> dict[str, int]:
     settings = get_settings()
-    dsn = settings.database_dsn
+    dsn = settings.asyncpg_url
     if not dsn:
         raise RuntimeError(
             "Set DATABASE_URL (or POSTGRES_URL) in backend/.env before seeding."

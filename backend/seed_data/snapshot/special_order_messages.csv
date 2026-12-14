@@ -1,0 +1,181 @@
+id,store_id,order_id,customer_id,kind,language,message,channel,status,sent_by,sent_at,idempotency_key
+023c46d081f14dcbb334d6e0a8187eb2,s1,e5f5f01533e4483f96914c47a8ab572b,cbc9b76ae01a4280b3f55447199bdcda,order_placed,en,"Namaste samhitha garu,
+
+Thank you for your order. We have ordered the following medicines for you from our supplier:
+- Dolo 650 × 10 strip
+- Telma 40 × 1 strip
+
+We will let you know when they are expected to arrive at our pharmacy, and message you again as soon as they are ready to collect.
+
+Thank you for your patience.
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 15:51:53.667578+05:30,special-order-message-1794478913648000-409946808
+126b332f156e40569c5bf388ccee08a2,s1,7191091924ec4231b3c410d9adb11754,cbc9b76ae01a4280b3f55447199bdcda,eta_update,en,"Namaste samhitha garu,
+
+Here is an update on the medicines you ordered with us:
+- Dolo 650 × 10 strip: Expected to arrive in 5 days, by 17-11-2026.
+- Telma 40 × 10 strip: Expected to arrive in 10 days, by 22-11-2026.
+
+We will message you again as soon as your medicines are ready to collect. If you have any questions, please call us or reply to this message.
+
+Thank you for your patience.
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 15:09:13.700449+05:30,special-order-message-1794476353684000-429607285
+26171f71b0d0418384b47652a13f2eaf,s1,e5f5f01533e4483f96914c47a8ab572b,cbc9b76ae01a4280b3f55447199bdcda,ready_to_collect,en,"Namaste samhitha garu,
+
+Good news! These medicines have arrived, have been checked by our pharmacist, and are ready for you to collect:
+- Dolo 650 × 10 strip
+
+Sorry, these medicines are delayed:
+- Telma 40 × 1 strip: Sorry, this medicine is delayed. It is now expected in 13 days, by 25-11-2026.
+
+Please visit the pharmacy at your convenience to collect them.
+
+Thank you!
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 15:52:37.281129+05:30,special-order-message-1794478957265000-464893365
+4dce5ce35daf47278a7feee21637b822,s1,4b2378bfb976431186a045dbf9e6c07e,a67a6bfa02c648c09ede3e2ff5bccf77,eta_update,en,"Namaste veda garu,
+
+Here is an update on the medicines you ordered with us:
+- Dolo 650 × 10 strip: Expected to arrive in 5 days, by 18-11-2026.
+
+We will message you again as soon as your medicines are ready to collect. If you have any questions, please call us or reply to this message.
+
+Thank you for your patience.
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-13 10:29:39.217012+05:30,special-order-message-1794545979166000-640220601
+59fe18ad7c8743cbbde60dd6b51d847c,s1,7191091924ec4231b3c410d9adb11754,cbc9b76ae01a4280b3f55447199bdcda,order_placed,en,"Namaste samhitha garu,
+
+Thank you for your order. We have ordered the following medicines for you from our supplier:
+- Dolo 650 × 10 strip
+- Telma 40 × 10 strip
+
+We will let you know when they are expected to arrive at our pharmacy, and message you again as soon as they are ready to collect.
+
+Note: rvdfv
+
+Thank you for your patience.
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 15:08:43.183944+05:30,special-order-message-1794476323169000-1266954809
+6bd83a33b5684796a5ebfbc728cf82f8,s1,927405b94c1c416a95639decbd0df443,658481cfe5484a33a62336c17d44b5f1,eta_update,en,"Namaste arun garu,
+
+Here is an update on the medicines you ordered with us:
+- Dolo 650 × 10 strip: Expected to arrive in 4 days, by 16-11-2026.
+- Metformin 500 × 1 strip: Expected to arrive in 3 days, by 15-11-2026.
+
+We will message you again as soon as your medicines are ready to collect. If you have any questions, please call us or reply to this message.
+
+Thank you for your patience.
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 15:26:52.958909+05:30,special-order-message-1794477412942000-865667428
+898fd060bff74c2cb0a5666ac90d6767,s1,4b2378bfb976431186a045dbf9e6c07e,a67a6bfa02c648c09ede3e2ff5bccf77,ready_to_collect,en,"Namaste veda garu,
+
+Good news! These medicines have arrived, have been checked by our pharmacist, and are ready for you to collect:
+- Dolo 650 × 10 strip
+
+Please visit the pharmacy at your convenience to collect them.
+
+Thank you!
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-13 10:30:04.348768+05:30,special-order-message-1794546004300000-1037274718
+8e9bd4fb8c4245cbae14d6560cebbfaf,s1,7191091924ec4231b3c410d9adb11754,cbc9b76ae01a4280b3f55447199bdcda,ready_to_collect,en,"Namaste samhitha garu,
+
+Good news! These medicines have arrived, have been checked by our pharmacist, and are ready for you to collect:
+- Dolo 650 × 10 strip
+- Telma 40 × 10 strip
+
+Please visit the pharmacy at your convenience to collect them.
+
+Thank you!
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 15:10:11.621011+05:30,special-order-message-1794476411603000-1994175970
+935091492db94c1281e69ff2670341aa,s1,e5f5f01533e4483f96914c47a8ab572b,cbc9b76ae01a4280b3f55447199bdcda,eta_update,en,"Namaste samhitha garu,
+
+Here is an update on the medicines you ordered with us:
+- Dolo 650 × 10 strip: Expected to arrive in 5 days, by 17-11-2026.
+- Telma 40 × 1 strip: Expected to arrive in 3 days, by 15-11-2026.
+
+We will message you again as soon as your medicines are ready to collect. If you have any questions, please call us or reply to this message.
+
+Thank you for your patience.
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 15:52:18.898875+05:30,special-order-message-1794478938883000-1807517073
+9f03673ee7774d54a6eaa8840f29dab8,s1,d0cc120d2db04e47bf1ace46187bd2a1,8d89b4cfd8d8440e850611f6af91c2ad,eta_update,en,"Namaste mahitha garu,
+
+Here is an update on the medicines you ordered with us:
+- Ecosprin 75 × 2 strip: Expected to arrive in 3 days, by 15-11-2026.
+- Dolo 650 × 3 strip: Expected to arrive in 5 days, by 17-11-2026.
+- Telma 40 × 5 strip: Expected to arrive in 6 days, by 18-11-2026.
+
+We will message you again as soon as your medicines are ready to collect. If you have any questions, please call us or reply to this message.
+
+Thank you for your patience.
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 16:32:59.152108+05:30,special-order-message-1794481379130000-1680957069
+b6d5f6cd6a804e7bab55d1268519caa1,s1,4b2378bfb976431186a045dbf9e6c07e,a67a6bfa02c648c09ede3e2ff5bccf77,order_placed,en,"Namaste veda garu,
+
+Thank you for your order. We have ordered the following medicines for you from our supplier:
+- Dolo 650 × 10 strip
+
+We will let you know when they are expected to arrive at our pharmacy, and message you again as soon as they are ready to collect.
+
+Note: dxf
+
+Thank you for your patience.
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-13 10:29:02.463131+05:30,special-order-message-1794545942399000-1870687564
+ba420464659f472ca96cd0ce3e00e352,s1,d0cc120d2db04e47bf1ace46187bd2a1,8d89b4cfd8d8440e850611f6af91c2ad,ready_to_collect,en,"Namaste mahitha garu,
+
+Good news! These medicines have arrived, have been checked by our pharmacist, and are ready for you to collect:
+- Ecosprin 75 × 2 strip
+
+Sorry, these medicines are delayed:
+- Dolo 650 × 3 strip: Sorry, this medicine is delayed. It is now expected in 7 days, by 19-11-2026.
+
+Please visit the pharmacy at your convenience to collect them.
+
+Thank you!
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 16:33:36.2676+05:30,special-order-message-1794481416251000-657894148
+be879286b75a48a6a9410f1d9cfcf70b,s1,d0cc120d2db04e47bf1ace46187bd2a1,8d89b4cfd8d8440e850611f6af91c2ad,order_placed,en,"Namaste mahitha garu,
+
+Thank you for your order. We have ordered the following medicines for you from our supplier:
+- Ecosprin 75 × 2 strip
+- Dolo 650 × 3 strip
+- Telma 40 × 5 strip
+
+We will let you know when they are expected to arrive at our pharmacy, and message you again as soon as they are ready to collect.
+
+Thank you for your patience.
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 16:32:34.444994+05:30,special-order-message-1794481354414000-111641407
+c1cfa609a71b4eccb27c7088eeae07b5,s1,927405b94c1c416a95639decbd0df443,658481cfe5484a33a62336c17d44b5f1,ready_to_collect,en,"Namaste arun garu,
+
+Good news! These medicines have arrived, have been checked by our pharmacist, and are ready for you to collect:
+- Dolo 650 × 10 strip
+
+Sorry, these medicines are delayed:
+- Metformin 500 × 1 strip: Sorry, this medicine is delayed. It is now expected in 13 days, by 25-11-2026.
+
+Please visit the pharmacy at your convenience to collect them.
+
+Thank you!
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 15:27:17.844104+05:30,special-order-message-1794477437823000-744015261
+d66bb0ab4f414e37861dd325a267abf1,s1,e5f5f01533e4483f96914c47a8ab572b,cbc9b76ae01a4280b3f55447199bdcda,ready_to_collect,en,"Namaste samhitha garu,
+
+Good news! These medicines have arrived, have been checked by our pharmacist, and are ready for you to collect:
+- Telma 40 × 1 strip
+
+Please visit the pharmacy at your convenience to collect them.
+
+Thank you!
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 15:53:07.430122+05:30,special-order-message-1794478987416000-273478771
+e434133e6ddb44debdba020d4fa6d065,s1,7191091924ec4231b3c410d9adb11754,cbc9b76ae01a4280b3f55447199bdcda,ready_to_collect,en,"Namaste samhitha garu,
+
+Good news! These medicines have arrived, have been checked by our pharmacist, and are ready for you to collect:
+- Telma 40 × 10 strip
+
+Sorry, these medicines are delayed:
+- Dolo 650 × 10 strip: Sorry, this medicine is delayed (crrve). It is now expected in 6 days, by 18-11-2026.
+
+Please visit the pharmacy at your convenience to collect them.
+
+Thank you!
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 15:09:47.133883+05:30,special-order-message-1794476387118000-581285759
+efdfef2a684c472c8b405ef0b27a7a44,s1,927405b94c1c416a95639decbd0df443,658481cfe5484a33a62336c17d44b5f1,order_placed,en,"Namaste arun garu,
+
+Thank you for your order. We have ordered the following medicines for you from our supplier:
+- Dolo 650 × 10 strip
+- Metformin 500 × 1 strip
+
+We will let you know when they are expected to arrive at our pharmacy, and message you again as soon as they are ready to collect.
+
+Thank you for your patience.
+— Sri Sai Medicals",whatsapp_click_to_chat,sent_manual,dev-user,2026-11-12 15:26:19.639568+05:30,special-order-message-1794477379623000-591788697

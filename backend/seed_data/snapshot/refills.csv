@@ -1,0 +1,2 @@
+id,store_id,customer_id,medicine_id,medicine_name,quantity,unit,repeat_days,first_due_date,next_due_date,remind_offset,status,reminder_send_count,reminder_last_sent_at,reminder_next_send_at,delivery_count,created_at,updated_at
+afc8086513a642ebaba22035cb7d8b1e,s1,cbc9b76ae01a4280b3f55447199bdcda,m-telma,Telma 40,4.0000,strip,30,2026-12-06,2026-12-06,0,active,0,,2026-12-06 10:00:00+05:30,0,2026-12-03 16:15:22.641519+05:30,2026-12-03 16:15:22.641519+05:30

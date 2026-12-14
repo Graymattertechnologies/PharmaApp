@@ -1,0 +1,2 @@
+id,store_id,created_by,created_by_role,created_by_name,category,title,description,status,admin_notes,resolution_note,created_at,updated_at
+1254c10d-041e-4031-aa67-60f4bf99f219,96cb8432-fbc8-4824-bc14-e80736319969,4e3f6c3d-42bd-4050-98f0-191deee13400,SHOP_OWNER,"",BILLING,inward missing,nothing,OPEN,,,2026-11-11 12:20:02.090386+05:30,2026-11-11 12:20:02.090386+05:30

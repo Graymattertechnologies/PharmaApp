@@ -1,0 +1,3 @@
+id,shop_name,owner_user_id,address,phone_e164,email_normalized,licence_details,payment_settings,status,created_by,created_at,updated_at
+2e18a1b2-a7aa-4df1-800a-74f599d9e4a9,Test Pharmacy (M12),83a2fefe-8e05-4156-88bf-7255a7ca777a,{},,,,{},ACTIVE,,2026-11-11 12:43:43.130546+05:30,2026-11-11 12:43:43.130546+05:30
+96cb8432-fbc8-4824-bc14-e80736319969,MediShop Demo Pharmacy,4e3f6c3d-42bd-4050-98f0-191deee13400,"{""city"": ""Bengaluru"", ""line1"": ""12 MG Road"", ""state"": ""Karnataka"", ""postalCode"": ""560001""}",+919876512345,,,{},ACTIVE,8f7e6063-e72d-4387-b735-a77f982c2c0a,2026-11-11 12:03:19.189325+05:30,2026-11-11 12:03:19.189325+05:30

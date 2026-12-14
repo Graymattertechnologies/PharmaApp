@@ -41,6 +41,30 @@ frontend/       Flutter pharmacy management app across all 12 modules
 
    If `backend/.venv` does not exist, create it with `python -m venv .venv`, then install `python -m pip install -r requirements.txt`.
 
+## Load the shared starting data (seed)
+
+Git holds code, not database rows. To start with the same data as the rest of the team (medicine catalogue, demo shop, stock, customers, bills, purchase invoices, special orders), run these once on a **new, empty** database instead of `seed_demo`:
+
+```powershell
+Set-Location backend
+python -m scripts.init_db          # create the tables
+python -m scripts.seed_catalog     # 256k-item medicine catalogue from data/master_catalog.csv
+python -m scripts.seed_snapshot    # shop data from seed_data/snapshot/
+```
+
+- Every seeded user signs in with the `SEED_OWNER_PASSWORD` from your `backend/.env`.
+- Running `seed_snapshot` again is safe: rows that already exist are skipped. Everything loads in one transaction, so a failure writes nothing.
+- After loading, your database is your own. What you change in the app stays on your machine.
+- To start over, drop and recreate the database and run the three commands again.
+
+To share your current data as the new starting point, export it and commit the files:
+
+```powershell
+python -m scripts.export_seed_snapshot   # rewrites seed_data/snapshot/*.csv
+```
+
+The export leaves out the medicine catalogue (it has its own seed), sign-in sessions, idempotency keys, sent-email logs, and password hashes. Use test data only: the files contain whatever was typed into the app, such as customer names and phone numbers.
+
 ## Run the application
 
 Start the API in one PowerShell window:

@@ -1,0 +1,29 @@
+{
+  "tables": {
+    "app_documents": 699,
+    "audit_logs": 240,
+    "batches": 218,
+    "bills": 2,
+    "crm_customers": 4,
+    "customer_payments": 2,
+    "customers": 5,
+    "inventory_items": 6,
+    "inventory_thresholds": 48,
+    "issues": 1,
+    "notifications": 26,
+    "purchase_invoice_items": 9,
+    "purchase_invoices": 2,
+    "refills": 1,
+    "shops": 2,
+    "special_order_items": 11,
+    "special_order_messages": 17,
+    "special_orders": 6,
+    "stock_balances": 218,
+    "stock_import_jobs": 1,
+    "stock_import_rows": 12,
+    "stock_movements": 6,
+    "stock_products": 37,
+    "stock_transactions": 308,
+    "users": 3
+  }
+}
