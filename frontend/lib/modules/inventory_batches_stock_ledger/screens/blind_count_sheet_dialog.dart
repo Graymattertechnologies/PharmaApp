@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/brand_colors.dart';
 import '../models/audit_model.dart';
 import '../services/inventory_service.dart';
+import '../../../l10n/catalog.dart';
 
 class BlindCountSheetDialog extends StatefulWidget {
   final InventoryService service;
@@ -49,13 +50,13 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
 
     if (batchNum.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter batch number'), backgroundColor: Colors.red),
+        SnackBar(content: Text(tx('Please enter batch number')), backgroundColor: Colors.red),
       );
       return;
     }
     if (qty == null || qty < 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter valid count quantity (>= 0)'), backgroundColor: Colors.red),
+        SnackBar(content: Text(tx('Please enter valid count quantity (>= 0)')), backgroundColor: Colors.red),
       );
       return;
     }
@@ -115,14 +116,14 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Blind Physical Count Sheet',
+                          tx('Blind Physical Count Sheet'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
                           ),
                         ),
                         Text(
-                          widget.auditSession.title,
+                          tx(widget.auditSession.title),
                           style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
                         ),
                       ],
@@ -150,7 +151,7 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Blind Audit Active: Expected book quantities are hidden to eliminate counter bias and ensure compliance.',
+                        tx('Blind Audit Active: Expected book quantities are hidden to eliminate counter bias and ensure compliance.'),
                         style: TextStyle(fontSize: 12, color: Colors.blue.shade900),
                       ),
                     ),
@@ -166,8 +167,8 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                     flex: 3,
                     child: DropdownButtonFormField<String>(
                       value: _selectedProductId,
-                      decoration: const InputDecoration(
-                        labelText: 'Product *',
+                      decoration: InputDecoration(
+                        labelText: tx('Product *'),
                         border: OutlineInputBorder(),
                         contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                       ),
@@ -175,7 +176,7 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                         return DropdownMenuItem(
                           value: p['id'] as String,
                           child: Text(
-                            p['name'] as String,
+                            tx(p['name'] as String),
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 13),
                           ),
@@ -192,9 +193,9 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                     child: TextField(
                       controller: _batchController,
                       textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(
-                        labelText: 'Batch / Lot *',
-                        hintText: 'e.g. DL-24A01',
+                      decoration: InputDecoration(
+                        labelText: tx('Batch / Lot *'),
+                        hintText: tx('e.g. DL-24A01'),
                         border: OutlineInputBorder(),
                         contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                       ),
@@ -206,9 +207,9 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                     child: TextField(
                       controller: _qtyController,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Count Qty *',
-                        hintText: 'Units',
+                      decoration: InputDecoration(
+                        labelText: tx('Count Qty *'),
+                        hintText: tx('Units'),
                         border: OutlineInputBorder(),
                         contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                       ),
@@ -224,15 +225,15 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                     flex: 3,
                     child: DropdownButtonFormField<DiscrepancyReasonEnum>(
                       value: _selectedReason,
-                      decoration: const InputDecoration(
-                        labelText: 'Reason (if variance)',
+                      decoration: InputDecoration(
+                        labelText: tx('Reason (if variance)'),
                         border: OutlineInputBorder(),
                         contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                       ),
                       items: DiscrepancyReasonEnum.values.map((r) {
                         return DropdownMenuItem(
                           value: r,
-                          child: Text(r.label, style: const TextStyle(fontSize: 12)),
+                          child: Text(tx(r.label), style: const TextStyle(fontSize: 12)),
                         );
                       }).toList(),
                       onChanged: (val) {
@@ -245,9 +246,9 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                     flex: 3,
                     child: TextField(
                       controller: _notesController,
-                      decoration: const InputDecoration(
-                        labelText: 'Notes',
-                        hintText: 'Damaged packaging, etc.',
+                      decoration: InputDecoration(
+                        labelText: tx('Notes'),
+                        hintText: tx('Damaged packaging, etc.'),
                         border: OutlineInputBorder(),
                         contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                       ),
@@ -261,7 +262,7 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     ),
                     icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add'),
+                    label: Text(tx('Add')),
                     onPressed: _addStagedItem,
                   ),
                 ],
@@ -270,7 +271,7 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
 
               // Staged items list
               Text(
-                'Staged Physical Counts (${_stagedItems.length}):',
+                tx('Staged Physical Counts (${_stagedItems.length}):'),
                 style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 6),
@@ -283,7 +284,7 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                   child: _stagedItems.isEmpty
                       ? Center(
                           child: Text(
-                            'No items counted in this batch yet.\nEnter product, lot number, and quantity above.',
+                            tx('No items counted in this batch yet.\nEnter product, lot number, and quantity above.'),
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 12, color: Colors.grey[500]),
                           ),
@@ -329,7 +330,7 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
+                    child: Text(tx('Cancel')),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton.icon(
@@ -341,7 +342,7 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                     icon: _isSubmitting
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                         : const Icon(Icons.cloud_upload, size: 18),
-                    label: Text(_isSubmitting ? 'Submitting...' : 'Submit Physical Counts (${_stagedItems.length})'),
+                    label: Text(tx(_isSubmitting ? 'Submitting...' : tx('Submit Physical Counts (${_stagedItems.length})'))),
                     onPressed: (_isSubmitting || _stagedItems.isEmpty)
                         ? null
                         : () async {
@@ -358,14 +359,14 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                                 Navigator.of(context).pop(res);
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('Recorded ${_stagedItems.length} counts. Discrepancies: ${res.discrepancyCount}'),
+                                    content: Text(tx('Recorded ${_stagedItems.length} counts. Discrepancies: ${res.discrepancyCount}')),
                                     backgroundColor: Colors.green,
                                   ),
                                 );
                               } else {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Failed to submit counts'),
+                                  SnackBar(
+                                    content: Text(tx('Failed to submit counts')),
                                     backgroundColor: Colors.red,
                                   ),
                                 );

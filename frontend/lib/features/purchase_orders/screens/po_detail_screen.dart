@@ -19,6 +19,7 @@ import 'goods_receipt_flow_screen.dart';
 import 'order_tracking_timeline_screen.dart';
 import 'po_review_screen.dart';
 import '../../suppliers/screens/supplier_detail_screen.dart';
+import '../../../l10n/catalog.dart';
 
 /// S6: PURCHASE ORDER DETAIL AND TRACKING SCREEN - Section 10.4.3
 class PODetailScreen extends StatelessWidget {
@@ -71,19 +72,19 @@ class PODetailScreen extends StatelessWidget {
 
     final message = switch (result.status) {
       PoWhatsAppStatus.opened => autoTriggeredOnSend
-          ? 'Order ${po.purchaseOrderNumber} marked Sent & opened in WhatsApp!'
-          : 'Opening WhatsApp for ${po.supplierName}...',
+          ? tx('Order ${po.purchaseOrderNumber} marked Sent & opened in WhatsApp!')
+          : tx('Opening WhatsApp for ${po.supplierName}...'),
       PoWhatsAppStatus.invalidPhone => autoTriggeredOnSend
-          ? 'Order ${po.purchaseOrderNumber} marked Sent. Add a valid mobile number for ${po.supplierName} to send via WhatsApp.'
-          : 'No valid mobile number on file for ${po.supplierName}. Update supplier details first.',
+          ? tx('Order ${po.purchaseOrderNumber} marked Sent. Add a valid mobile number for ${po.supplierName} to send via WhatsApp.')
+          : tx('No valid mobile number on file for ${po.supplierName}. Update supplier details first.'),
       PoWhatsAppStatus.failed => autoTriggeredOnSend
-          ? 'Order ${po.purchaseOrderNumber} marked Sent. Tap "Share / Resend PO" below to open WhatsApp.'
+          ? tx('Order ${po.purchaseOrderNumber} marked Sent. Tap "Share / Resend PO" below to open WhatsApp.')
           : 'Could not open WhatsApp on this device.',
     };
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
+        content: Text(tx(message)),
         backgroundColor: result.status == PoWhatsAppStatus.opened ||
                 autoTriggeredOnSend
             ? AppColors.matchaDeep
@@ -111,7 +112,7 @@ class PODetailScreen extends StatelessWidget {
       if (showErrorSnackBar && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Could not generate Purchase Order PDF: $error'),
+            content: Text(tx('Could not generate Purchase Order PDF: $error')),
             backgroundColor: AppColors.dangerFg,
             behavior: SnackBarBehavior.floating,
           ),
@@ -143,7 +144,7 @@ class PODetailScreen extends StatelessWidget {
         if (next != null && context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Regenerated ${next.fileName} from saved order.'),
+              content: Text(tx('Regenerated ${next.fileName} from saved order.')),
               backgroundColor: AppColors.matchaDeep,
               behavior: SnackBarBehavior.floating,
             ),
@@ -163,7 +164,7 @@ class PODetailScreen extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Downloaded $savedName'),
+          content: Text(tx('Downloaded $savedName')),
           backgroundColor: AppColors.matchaDeep,
           behavior: SnackBarBehavior.floating,
         ),
@@ -172,7 +173,7 @@ class PODetailScreen extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Failed to download ${pdf.fileName}: $error'),
+          content: Text(tx('Failed to download ${pdf.fileName}: $error')),
           backgroundColor: AppColors.dangerFg,
           behavior: SnackBarBehavior.floating,
         ),
@@ -204,7 +205,7 @@ class PODetailScreen extends StatelessWidget {
     if (pdf == null || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Regenerated ${pdf.fileName} from saved order.'),
+        content: Text(tx('Regenerated ${pdf.fileName} from saved order.')),
         backgroundColor: AppColors.matchaDeep,
         behavior: SnackBarBehavior.floating,
       ),
@@ -255,13 +256,13 @@ class PODetailScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      fileName,
+                      tx(fileName),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.bodyStrong,
                     ),
                     Text(
-                      subtitle,
+                      tx(subtitle),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.caption,
@@ -279,7 +280,7 @@ class PODetailScreen extends StatelessWidget {
               OutlinedButton.icon(
                 key: const Key('po_pdf_preview_btn'),
                 icon: const Icon(Icons.visibility_outlined, size: 16),
-                label: const Text('Preview PDF'),
+                label: Text(tx('Preview PDF')),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.matchaDeep,
                   side: const BorderSide(color: AppColors.matchaDeep),
@@ -289,7 +290,7 @@ class PODetailScreen extends StatelessWidget {
               ElevatedButton.icon(
                 key: const Key('po_pdf_download_btn'),
                 icon: const Icon(Icons.download_rounded, size: 16),
-                label: const Text('Download PDF'),
+                label: Text(tx('Download PDF')),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.matchaDeep,
                   foregroundColor: Colors.white,
@@ -299,7 +300,7 @@ class PODetailScreen extends StatelessWidget {
               TextButton.icon(
                 key: const Key('po_pdf_regenerate_btn'),
                 icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text('Regenerate PDF'),
+                label: Text(tx('Regenerate PDF')),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.inkSoft,
                 ),
@@ -393,7 +394,7 @@ class PODetailScreen extends StatelessWidget {
                           child: OutlinedButton.icon(
                             key: const Key('po_detail_share_whatsapp_btn'),
                             icon: const Icon(Icons.chat_outlined, size: 18),
-                            label: const Text('Share / Resend PO'),
+                            label: Text(tx('Share / Resend PO')),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.matchaDeep,
                               side: const BorderSide(
@@ -426,7 +427,7 @@ class PODetailScreen extends StatelessWidget {
                                   vertical: 8,
                                 ),
                               ),
-                              child: Text(strings.cancelOrder),
+                              child: Text(tx(strings.cancelOrder)),
                               onPressed: () async {
                                 final confirmed = await ConfirmSheet.show(
                                   context,
@@ -452,7 +453,7 @@ class PODetailScreen extends StatelessWidget {
                           if (canSend) ...[
                             Expanded(
                               child: OutlinedButton(
-                                child: Text(strings.reviewOrder),
+                                child: Text(tx(strings.reviewOrder)),
                                 onPressed: () {
                                   final supplier =
                                       _resolveSupplier(service, po) ??
@@ -483,13 +484,13 @@ class PODetailScreen extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: ElevatedButton(
-                                child: Text(strings.sendOrder),
+                                child: Text(tx(strings.sendOrder)),
                                 onPressed: () async {
                                   final confirmed = await ConfirmSheet.show(
                                     context,
                                     title: strings.sendOrder,
                                     message:
-                                        'Mark this purchase order as Sent to ${po.supplierName} and open WhatsApp with the order details? Once sent, items cannot be edited.',
+                                        tx('Mark this purchase order as Sent to ${po.supplierName} and open WhatsApp with the order details? Once sent, items cannot be edited.'),
                                     confirmLabel: strings.sendOrder,
                                   );
                                   if (confirmed == true) {
@@ -526,9 +527,9 @@ class PODetailScreen extends StatelessWidget {
                                         ScaffoldMessenger.of(
                                           context,
                                         ).showSnackBar(
-                                          const SnackBar(
+                                          SnackBar(
                                             content: Text(
-                                              'Order marked Sent, but PDF generation failed. Tap "Regenerate PDF" on this screen.',
+                                              tx('Order marked Sent, but PDF generation failed. Tap "Regenerate PDF" on this screen.'),
                                             ),
                                             backgroundColor: AppColors.dangerFg,
                                             behavior: SnackBarBehavior.floating,
@@ -548,7 +549,7 @@ class PODetailScreen extends StatelessWidget {
                                   Icons.inventory_2_outlined,
                                   size: 18,
                                 ),
-                                label: Text(strings.recordGoodsReceipt),
+                                label: Text(tx(strings.recordGoodsReceipt)),
                                 onPressed: () {
                                   Navigator.of(context).push(
                                     MaterialPageRoute(
@@ -586,7 +587,7 @@ class PODetailScreen extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            po.purchaseOrderNumber,
+                            tx(po.purchaseOrderNumber),
                             style: AppTypography.title.copyWith(fontSize: 18),
                           ),
                           StatusChip(status: _mapPOStatus(po.status)),
@@ -613,7 +614,7 @@ class PODetailScreen extends StatelessWidget {
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                po.supplierName,
+                                tx(po.supplierName),
                                 style: AppTypography.bodyStrong.copyWith(
                                   color: AppColors.matchaDeep,
                                 ),
@@ -629,13 +630,13 @@ class PODetailScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Ordered on: ${po.orderDate.day}/${po.orderDate.month}/${po.orderDate.year}',
+                        tx('Ordered on: ${po.orderDate.day}/${po.orderDate.month}/${po.orderDate.year}'),
                         style: AppTypography.caption,
                       ),
                       if (po.expectedDeliveryDate != null) ...[
                         const SizedBox(height: 2),
                         Text(
-                          'Expected Delivery: ${po.expectedDeliveryDate!.day}/${po.expectedDeliveryDate!.month}/${po.expectedDeliveryDate!.year}',
+                          tx('Expected Delivery: ${po.expectedDeliveryDate!.day}/${po.expectedDeliveryDate!.month}/${po.expectedDeliveryDate!.year}'),
                           style: AppTypography.caption.copyWith(
                             color: AppColors.carob,
                             fontWeight: FontWeight.w600,
@@ -645,7 +646,7 @@ class PODetailScreen extends StatelessWidget {
                       if (po.sentAt != null) ...[
                         const SizedBox(height: 2),
                         Text(
-                          'Sent on: ${po.sentAt!.day}/${po.sentAt!.month}/${po.sentAt!.year}',
+                          tx('Sent on: ${po.sentAt!.day}/${po.sentAt!.month}/${po.sentAt!.year}'),
                           style: AppTypography.caption.copyWith(
                             color: AppColors.matchaDeep,
                           ),
@@ -671,7 +672,7 @@ class PODetailScreen extends StatelessWidget {
                         width: double.infinity,
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.timeline_rounded, size: 16),
-                          label: Text(strings.viewTimeline),
+                          label: Text(tx(strings.viewTimeline)),
                           onPressed: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
@@ -695,7 +696,7 @@ class PODetailScreen extends StatelessWidget {
 
                 // 2. LINE ITEMS TABLE
                 Text(
-                  'Line Items (${po.items.length})',
+                  tx('Line Items (${po.items.length})'),
                   style: AppTypography.section,
                 ),
                 const SizedBox(height: 8),
@@ -720,12 +721,12 @@ class PODetailScreen extends StatelessWidget {
                             top: Radius.circular(9),
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
                             Expanded(
                               flex: 3,
                               child: Text(
-                                'Medicine',
+                                tx('Medicine'),
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
@@ -735,7 +736,7 @@ class PODetailScreen extends StatelessWidget {
                             Expanded(
                               flex: 1,
                               child: Text(
-                                'Ord',
+                                tx('Ord'),
                                 textAlign: TextAlign.right,
                                 style: TextStyle(
                                   fontSize: 11,
@@ -746,7 +747,7 @@ class PODetailScreen extends StatelessWidget {
                             Expanded(
                               flex: 1,
                               child: Text(
-                                'Rec',
+                                tx('Rec'),
                                 textAlign: TextAlign.right,
                                 style: TextStyle(
                                   fontSize: 11,
@@ -757,7 +758,7 @@ class PODetailScreen extends StatelessWidget {
                             Expanded(
                               flex: 1,
                               child: Text(
-                                'Rem',
+                                tx('Rem'),
                                 textAlign: TextAlign.right,
                                 style: TextStyle(
                                   fontSize: 11,
@@ -768,7 +769,7 @@ class PODetailScreen extends StatelessWidget {
                             Expanded(
                               flex: 2,
                               child: Text(
-                                'Total',
+                                tx('Total'),
                                 textAlign: TextAlign.right,
                                 style: TextStyle(
                                   fontSize: 11,
@@ -801,7 +802,7 @@ class PODetailScreen extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      item.productName,
+                                      tx(item.productName),
                                       style: AppTypography.bodyStrong.copyWith(
                                         fontSize: 13,
                                       ),
@@ -865,7 +866,7 @@ class PODetailScreen extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Order Total',
+                              tx('Order Total'),
                               style: AppTypography.bodyStrong,
                             ),
                             MoneyText(
@@ -900,7 +901,7 @@ class PODetailScreen extends StatelessWidget {
                     ),
                     child: Center(
                       child: Text(
-                        'No goods receipts recorded yet',
+                        tx('No goods receipts recorded yet'),
                         style: AppTypography.caption,
                       ),
                     ),
@@ -922,7 +923,7 @@ class PODetailScreen extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                grn.receiptNumber,
+                                tx(grn.receiptNumber),
                                 style: AppTypography.bodyStrong,
                               ),
                               StatusChip(
@@ -939,13 +940,13 @@ class PODetailScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Received: ${grn.receivedAt.day}/${grn.receivedAt.month}/${grn.receivedAt.year} • Accepted ${grn.totalAcceptedQuantity} units',
+                            tx('Received: ${grn.receivedAt.day}/${grn.receivedAt.month}/${grn.receivedAt.year} • Accepted ${grn.totalAcceptedQuantity} units'),
                             style: AppTypography.caption,
                           ),
                           if (grn.notes != null) ...[
                             const SizedBox(height: 2),
                             Text(
-                              'Note: ${grn.notes}',
+                              tx('Note: ${grn.notes}'),
                               style: AppTypography.caption,
                             ),
                           ],

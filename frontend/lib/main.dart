@@ -43,6 +43,8 @@ import 'screens/legal_information_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/low_stock_screen.dart';
 import 'screens/new_bill_screen.dart';
+import 'screens/bills/bills_screen.dart';
+import 'screens/master_catalogue_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/prescriptions_screen.dart';
 import 'screens/reconciliation_screen.dart';
@@ -60,6 +62,8 @@ import 'features/transactions/screens/transactions_hub_screen.dart';
 import 'modules/catalogue_search_units/module.dart';
 import 'modules/suppliers_purchase_orders/providers/supplier_po_provider.dart';
 import 'core/stock_store.dart';
+import 'l10n/strings.dart';
+import 'l10n/catalog.dart';
 
 void main() {
   // A plain network client, created outside the app's zone so the offline
@@ -68,8 +72,10 @@ void main() {
   // Every request in the app goes through the offline layer: saves made
   // without a connection are queued and synced when it returns, and screens
   // show their last loaded data while offline.
-  http.runWithClient(() {
+  http.runWithClient(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    // Open in the language chosen on this device last time.
+    await AppLanguage.restore();
     SupplierPOProvider().initialize();
     // One bottom bar for the whole app; module screens use their back button.
     PharmacyBottomNavigation.visible = false;
@@ -103,7 +109,13 @@ class _PharmacyAppState extends State<PharmacyApp> {
   void initState() {
     super.initState();
     _langController.addListener(_onLocaleChange);
-    _language = widget.initialLanguage;
+    // A test or preview may start in a given language; otherwise the saved one.
+    if (widget.initialLanguage != 'en') {
+      AppLanguage.current = widget.initialLanguage;
+      AppLanguage.notifier.value = widget.initialLanguage;
+    }
+    _language = AppLanguage.current;
+    AppLanguage.notifier.addListener(_onAppLanguage);
     _api =
         widget.apiClient ??
         group3_api.ApiClient(
@@ -120,7 +132,21 @@ class _PharmacyAppState extends State<PharmacyApp> {
   @override
   void dispose() {
     _langController.removeListener(_onLocaleChange);
+    AppLanguage.notifier.removeListener(_onAppLanguage);
     super.dispose();
+  }
+
+  /// The owner picked a language (Settings or a language button): every
+  /// screen, including ones already open, redraws in it.
+  void _onAppLanguage() {
+    if (!mounted) return;
+    setState(() => _language = AppLanguage.current);
+    void rebuild(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(rebuild);
+    }
+
+    (context as Element).visitChildren(rebuild);
   }
 
   void _onLocaleChange() {
@@ -144,10 +170,10 @@ class _PharmacyAppState extends State<PharmacyApp> {
       child: AppScope(
         api: _api,
         strings: AppStrings(_language),
-        onLanguageChanged: (language) => setState(() => _language = language),
+        onLanguageChanged: AppLanguage.set,
         child: MaterialApp(
           scaffoldMessengerKey: OfflineSync.instance.messengerKey,
-          title: 'Pharmacy Store',
+          title: tx('Pharmacy Store'),
           debugShowCheckedModeBanner: false,
           locale: _langController.locale,
           theme: ThemeData(
@@ -199,6 +225,8 @@ class _PharmacyAppState extends State<PharmacyApp> {
                   ModalRoute.of(context)?.settings.arguments == true,
             ),
             '/new-bill': (_) => const NewBillScreen(),
+            '/bills': (_) => const BillsScreen(),
+            '/master-catalogue': (_) => const MasterCatalogueScreen(),
             '/sales-report': (_) => const SalesReportScreen(),
             '/outward-sales': (_) => const OutwardSalesReportScanningScreen(),
             '/m7-shell': (ctx) => MainShellScreen(
@@ -303,10 +331,10 @@ class _DashboardHomeState extends State<DashboardHome> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(shop.isEmpty ? 'Today & reports' : shop, overflow: TextOverflow.ellipsis),
+            Text(tx(shop.isEmpty ? 'Today & reports' : shop), overflow: TextOverflow.ellipsis),
             if (shop.isNotEmpty)
-              const Text(
-                'Today & reports',
+              Text(
+                tx('Today & reports'),
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: Colors.white70),
               ),
           ],
@@ -324,11 +352,11 @@ class _DashboardHomeState extends State<DashboardHome> {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: <Widget>[
                         Text(
-                          switch (t) {
+                          tx(switch (t) {
                             DashboardTab.today => 'Today',
                             DashboardTab.summary => 'Summary',
                             DashboardTab.purchases => 'Purchases',
-                          },
+                          }),
                           style: TextStyle(
                             color: t == _tab ? Colors.white : Colors.white70,
                             fontSize: 14,
@@ -438,26 +466,26 @@ class _PharmacyHomeState extends State<PharmacyHome> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
-            label: 'Home',
+            label: tx('Home'),
           ),
           NavigationDestination(
             icon: Icon(Icons.event_busy_outlined),
-            label: 'Expiry',
+            label: tx('Expiry'),
           ),
           NavigationDestination(
             icon: Icon(Icons.inventory_2_outlined),
-            label: 'Low Stock',
+            label: tx('Low Stock'),
           ),
           NavigationDestination(
             icon: Icon(Icons.fact_check_outlined),
-            label: 'Reconcile',
+            label: tx('Reconcile'),
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
-            label: 'Settings',
+            label: tx('Settings'),
           ),
         ],
       ),
@@ -473,14 +501,14 @@ class BlankHomePage extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Column(
+        title: Column(
           children: [
             Text(
-              'Pharmacy Store',
+              tx('Pharmacy Store'),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             Text(
-              'Mobile View',
+              tx('Mobile View'),
               style: TextStyle(fontSize: 11, color: Colors.white70),
             ),
           ],
@@ -507,8 +535,8 @@ class BlankHomePage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                const Text(
-                  'Pharmacy App',
+                Text(
+                  tx('Pharmacy App'),
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
@@ -516,8 +544,8 @@ class BlankHomePage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Manage expiry, low stock, and inventory reconciliation from the navigation bar.',
+                Text(
+                  tx('Manage expiry, low stock, and inventory reconciliation from the navigation bar.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13,
@@ -540,9 +568,9 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: const Center(
-        child: Text('Settings – not implemented yet'),
+      appBar: AppBar(title: Text(tx('Settings'))),
+      body: Center(
+        child: Text(tx('Settings – not implemented yet')),
       ),
     );
   }

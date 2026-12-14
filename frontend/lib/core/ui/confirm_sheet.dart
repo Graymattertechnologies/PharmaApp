@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 import '../theme/text_styles.dart';
@@ -68,7 +69,7 @@ class ConfirmSheet extends StatelessWidget {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          title,
+                          tx(title),
                           style: AppTypography.title.copyWith(fontSize: 18),
                         ),
                       ),
@@ -76,7 +77,7 @@ class ConfirmSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    message,
+                    tx(message),
                     style: AppTypography.body.copyWith(
                       color: AppColors.inkSoft,
                     ),
@@ -91,7 +92,7 @@ class ConfirmSheet extends StatelessWidget {
                             minimumSize: const Size(0, 44),
                           ),
                           onPressed: () => Navigator.of(ctx).pop(false),
-                          child: Text(cancelLabel),
+                          child: Text(tx(cancelLabel)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -106,7 +107,7 @@ class ConfirmSheet extends StatelessWidget {
                             minimumSize: const Size(0, 44),
                           ),
                           onPressed: () => Navigator.of(ctx).pop(true),
-                          child: Text(confirmLabel),
+                          child: Text(tx(confirmLabel)),
                         ),
                       ),
                     ],
@@ -184,7 +185,7 @@ class ConfirmSheet extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  title,
+                  tx(title),
                   style: AppTypography.title.copyWith(fontSize: 18),
                 ),
               ),
@@ -192,7 +193,7 @@ class ConfirmSheet extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            message,
+            tx(message),
             style: AppTypography.body.copyWith(color: AppColors.inkSoft),
           ),
           const SizedBox(height: 24),
@@ -205,7 +206,7 @@ class ConfirmSheet extends StatelessWidget {
                     minimumSize: const Size(0, 48),
                   ),
                   onPressed: () => Navigator.of(context).pop(false),
-                  child: Text(cancelLabel),
+                  child: Text(tx(cancelLabel)),
                 ),
               ),
               const SizedBox(width: 12),
@@ -220,7 +221,7 @@ class ConfirmSheet extends StatelessWidget {
                     minimumSize: const Size(0, 48),
                   ),
                   onPressed: onConfirm,
-                  child: Text(confirmLabel),
+                  child: Text(tx(confirmLabel)),
                 ),
               ),
             ],

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/brand_colors.dart';
 import '../models/audit_model.dart';
 import '../services/inventory_service.dart';
+import '../../../l10n/catalog.dart';
 
 class DiscrepancyReviewSheet extends StatefulWidget {
   final InventoryService service;
@@ -55,10 +56,10 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
       builder: (ctx) {
         return AlertDialog(
           title: Row(
-            children: const [
+            children: [
               Icon(Icons.gavel, color: Colors.green),
               SizedBox(width: 8),
-              Text('Authorize Stock Reconciliation'),
+              Text(tx('Authorize Stock Reconciliation')),
             ],
           ),
           content: Column(
@@ -66,14 +67,14 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'This will post permanent, immutable adjustment transactions to the stock ledger to align book inventory with physical count.',
+                tx('This will post permanent, immutable adjustment transactions to the stock ledger to align book inventory with physical count.'),
                 style: TextStyle(fontSize: 13, color: Colors.grey[700]),
               ),
               const SizedBox(height: 16),
               TextField(
                 controller: _approverController,
-                decoration: const InputDecoration(
-                  labelText: 'Approving Pharmacist / Manager ID *',
+                decoration: InputDecoration(
+                  labelText: tx('Approving Pharmacist / Manager ID *'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -81,10 +82,10 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
               TextField(
                 controller: _reconNotesController,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Reconciliation Sign-Off Notes',
+                decoration: InputDecoration(
+                  labelText: tx('Reconciliation Sign-Off Notes'),
                   border: OutlineInputBorder(),
-                  hintText: 'e.g. Monthly variance sign-off',
+                  hintText: tx('e.g. Monthly variance sign-off'),
                 ),
               ),
             ],
@@ -92,7 +93,7 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+              child: Text(tx('Cancel')),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
@@ -100,7 +101,7 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
                 if (_approverController.text.trim().isEmpty) return;
                 Navigator.of(ctx).pop(true);
               },
-              child: const Text('Confirm & Post to Ledger'),
+              child: Text(tx('Confirm & Post to Ledger')),
             ),
           ],
         );
@@ -124,15 +125,15 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Audit successfully reconciled! Posted ${res.ledgerTransactionsPosted} adjustment transactions to ledger.',
+                tx('Audit successfully reconciled! Posted ${res.ledgerTransactionsPosted} adjustment transactions to ledger.'),
               ),
               backgroundColor: Colors.green,
             ),
           );
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Failed to reconcile audit session'),
+            SnackBar(
+              content: Text(tx('Failed to reconcile audit session')),
               backgroundColor: Colors.red,
             ),
           );
@@ -173,14 +174,14 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Variance & Discrepancy Review',
+                                tx('Variance & Discrepancy Review'),
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 18,
                                 ),
                               ),
                               Text(
-                                '${widget.auditSession.title} | Status: ${widget.auditSession.status.label}',
+                                tx('${widget.auditSession.title} | Status: ${widget.auditSession.status.label}'),
                                 style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
                               ),
                             ],
@@ -214,7 +215,7 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
 
                     // Table Header
                     Text(
-                      'Discrepancy Breakdown (${_report?.discrepantItems.length ?? 0} variances):',
+                      tx('Discrepancy Breakdown (${_report?.discrepantItems.length ?? 0} variances):'),
                       style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
@@ -234,12 +235,12 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
                                     const Icon(Icons.check_circle_outline, size: 48, color: Colors.green),
                                     const SizedBox(height: 8),
                                     Text(
-                                      'Zero Discrepancies Found!',
+                                      tx('Zero Discrepancies Found!'),
                                       style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, color: Colors.green.shade800),
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      'Physical stock exactly matches the system ledger for all counted lots.',
+                                      tx('Physical stock exactly matches the system ledger for all counted lots.'),
                                       style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                                     ),
                                   ],
@@ -268,7 +269,7 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
                                       children: [
                                         Expanded(
                                           child: Text(
-                                            it.productName ?? it.productId,
+                                            tx(it.productName ?? it.productId),
                                             style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                                           ),
                                         ),
@@ -279,7 +280,7 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
                                             borderRadius: BorderRadius.circular(4),
                                           ),
                                           child: Text(
-                                            'Lot: ${it.batchNumber}',
+                                            tx('Lot: ${it.batchNumber}'),
                                             style: TextStyle(fontSize: 11, color: Colors.grey[800], fontFamily: 'monospace'),
                                           ),
                                         ),
@@ -287,7 +288,7 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
                                     ),
                                     subtitle: Row(
                                       children: [
-                                        Text('System: ${it.systemQuantity ?? 0}  |  Counted: ${it.countedQuantity}'),
+                                        Text(tx('System: ${it.systemQuantity ?? 0}  |  Counted: ${it.countedQuantity}')),
                                         const SizedBox(width: 8),
                                         Text('(${it.discrepancyReason ?? 'NORMAL_DISCREPANCY'})', style: TextStyle(color: Colors.grey[600])),
                                       ],
@@ -321,16 +322,16 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          widget.auditSession.status == AuditStatusEnum.reconciled
+                          tx(widget.auditSession.status == AuditStatusEnum.reconciled
                               ? 'Status: RECONCILED (Ledger updated)'
-                              : 'Ready for Manager Authorization',
+                              : 'Ready for Manager Authorization'),
                           style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                         ),
                         Row(
                           children: [
                             TextButton(
                               onPressed: () => Navigator.of(context).pop(),
-                              child: const Text('Close'),
+                              child: Text(tx('Close')),
                             ),
                             const SizedBox(width: 12),
                             if (widget.auditSession.status != AuditStatusEnum.reconciled &&
@@ -344,7 +345,7 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
                                 icon: _isReconciling
                                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                                     : const Icon(Icons.check_circle, size: 18),
-                                label: Text(_isReconciling ? 'Posting...' : 'Reconcile & Update Ledger'),
+                                label: Text(tx(_isReconciling ? 'Posting...' : 'Reconcile & Update Ledger')),
                                 onPressed: _isReconciling ? null : _showReconcileDialog,
                               ),
                           ],
@@ -370,10 +371,10 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: TextStyle(fontSize: 11, color: Colors.grey[700])),
+            Text(tx(label), style: TextStyle(fontSize: 11, color: Colors.grey[700])),
             const SizedBox(height: 4),
             Text(
-              value,
+              tx(value),
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: color),
             ),
           ],

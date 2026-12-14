@@ -12,6 +12,7 @@ import '../features/tickets/ticket_strings.dart';
 import 'admin_api.dart';
 import 'admin_providers.dart';
 import 'admin_ticket_view.dart';
+import '../../../l10n/catalog.dart';
 
 const _wide = 1100.0;
 const _medium = 760.0;
@@ -32,10 +33,10 @@ class AdminShell extends ConsumerWidget {
         final sidebar = const _Sidebar();
         final queue = _QueuePane(selectedId: selectedId);
         final detail = selectedId == null
-            ? const Center(
+            ? Center(
                 child: StateMessage(
                   icon: Icons.inbox_rounded,
-                  title: 'Select a ticket',
+                  title: tx('Select a ticket'),
                   body: 'Pick a ticket from the queue to see the full conversation.',
                 ),
               )
@@ -102,7 +103,7 @@ class _TopBarState extends ConsumerState<_TopBar> {
       toolbarHeight: 64,
       leading: Navigator.of(context, rootNavigator: true).canPop()
           ? IconButton(
-              tooltip: 'Back',
+              tooltip: tx('Back'),
               icon: const Icon(Icons.arrow_back_rounded),
               onPressed: () =>
                   Navigator.of(context, rootNavigator: true).maybePop(),
@@ -113,7 +114,7 @@ class _TopBarState extends ConsumerState<_TopBar> {
         children: [
           Icon(Icons.support_agent_rounded, color: scheme.primary),
           const SizedBox(width: 10),
-          if (!widget.compact) const Text('Support Console'),
+          if (!widget.compact) Text(tx('Support Console')),
           const SizedBox(width: 24),
           Expanded(
             child: ConstrainedBox(
@@ -121,9 +122,9 @@ class _TopBarState extends ConsumerState<_TopBar> {
               child: TextField(
                 controller: _search,
                 onChanged: _onSearch,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   isDense: true,
-                  hintText: 'Search ticket number, subject or shop',
+                  hintText: tx('Search ticket number, subject or shop'),
                   prefixIcon: Icon(Icons.search_rounded),
                   border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
                 ),
@@ -134,7 +135,7 @@ class _TopBarState extends ConsumerState<_TopBar> {
       ),
       actions: [
         IconButton(
-          tooltip: 'Refresh',
+          tooltip: tx('Refresh'),
           onPressed: () {
             ref.invalidate(queueProvider);
             ref.invalidate(statsProvider);
@@ -144,7 +145,7 @@ class _TopBarState extends ConsumerState<_TopBar> {
         if (!widget.compact)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Chip(avatar: const Icon(Icons.person_rounded, size: 18), label: Text(name)),
+            child: Chip(avatar: const Icon(Icons.person_rounded, size: 18), label: Text(tx(name))),
           ),
       ],
     );
@@ -190,7 +191,7 @@ class _Sidebar extends ConsumerWidget {
             shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
             selected: query.view == v,
             leading: Icon(_icons[v]),
-            title: Text(v.label),
+            title: Text(tx(v.label)),
             trailing: stats == null
                 ? null
                 : Container(
@@ -231,7 +232,7 @@ class _QueuePane extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(query.view.label, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+          child: Text(tx(query.view.label), style: t.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
@@ -239,7 +240,7 @@ class _QueuePane extends ConsumerWidget {
             children: [
               Expanded(
                 child: _Dropdown<TicketPriority?>(
-                  label: 'Priority',
+                  label: tx('Priority'),
                   value: query.priority,
                   items: {null: 'Any', for (final p in TicketPriority.values) p: TicketStrings.priorityLabel(p)},
                   onChanged: (v) => set(query.copyWith(priority: () => v)),
@@ -248,7 +249,7 @@ class _QueuePane extends ConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _Dropdown<TicketCategory?>(
-                  label: 'Category',
+                  label: tx('Category'),
                   value: query.category,
                   items: {null: 'Any', for (final c in TicketCategory.values) c: TicketStrings.categoryName(c)},
                   onChanged: (v) => set(query.copyWith(category: () => v)),
@@ -257,7 +258,7 @@ class _QueuePane extends ConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _Dropdown<QueueSort>(
-                  label: 'Sort',
+                  label: tx('Sort'),
                   value: query.sort,
                   items: {for (final s in QueueSort.values) s: s.label},
                   onChanged: (v) => set(query.copyWith(sort: v)),
@@ -276,18 +277,18 @@ class _QueuePane extends ConsumerWidget {
             ),
             error: (e, _) => StateMessage(
               icon: Icons.cloud_off_rounded,
-              title: 'Couldn\'t load tickets',
+              title: tx('Couldn\'t load tickets'),
               body: '$e',
-              actionLabel: 'Retry',
+              actionLabel: tx('Retry'),
               onAction: () => ref.invalidate(queueProvider(query)),
             ),
             data: (p) => p.rows.isEmpty
                 ? StateMessage(
                     icon: Icons.task_alt_rounded,
-                    title: 'Nothing here',
+                    title: tx('Nothing here'),
                     body: query.q.isNotEmpty || query.priority != null || query.category != null
                         ? 'No tickets match these filters.'
-                        : 'No tickets in "${query.view.label}".',
+                        : tx('No tickets in "${query.view.label}".'),
                   )
                 : Column(
                     children: [
@@ -324,7 +325,7 @@ class _Dropdown<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DropdownMenu<T>(
     initialSelection: value,
-    label: Text(label),
+    label: Text(tx(label)),
     expandedInsets: EdgeInsets.zero,
     inputDecorationTheme: const InputDecorationTheme(
       isDense: true,
@@ -353,12 +354,12 @@ class _Pager extends StatelessWidget {
           Text('$from–$to of ${page.total}', style: Theme.of(context).textTheme.bodySmall),
           const Spacer(),
           IconButton(
-            tooltip: 'Previous page',
+            tooltip: tx('Previous page'),
             onPressed: page.page > 1 ? () => onPage(page.page - 1) : null,
             icon: const Icon(Icons.chevron_left_rounded),
           ),
           IconButton(
-            tooltip: 'Next page',
+            tooltip: tx('Next page'),
             onPressed: page.page < page.pages ? () => onPage(page.page + 1) : null,
             icon: const Icon(Icons.chevron_right_rounded),
           ),
@@ -396,21 +397,21 @@ class _QueueRowTile extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Text(row.ticketNumber, style: t.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                        Text(tx(row.ticketNumber), style: t.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
                         const SizedBox(width: 8),
                         if (row.needsReply)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                             decoration: BoxDecoration(color: c.warningBg, borderRadius: BorderRadius.circular(999)),
-                            child: Text('Needs reply', style: t.labelSmall?.copyWith(color: c.warningFg)),
+                            child: Text(tx('Needs reply'), style: t.labelSmall?.copyWith(color: c.warningFg)),
                           ),
                         const Spacer(),
-                        Text(ago(row.lastActivityAt), style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                        Text(tx(ago(row.lastActivityAt)), style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
                       ],
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      row.subject,
+                      tx(row.subject),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: t.titleSmall?.copyWith(fontWeight: FontWeight.w600),
@@ -429,7 +430,7 @@ class _QueueRowTile extends StatelessWidget {
                         const SizedBox(width: 8),
                         Icon(Icons.person_outline_rounded, size: 14, color: scheme.onSurfaceVariant),
                         const SizedBox(width: 2),
-                        Text(row.assignee?.name ?? 'Unassigned', style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                        Text(tx(row.assignee?.name ?? 'Unassigned'), style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
                       ],
                     ),
                   ],
@@ -500,7 +501,7 @@ class StatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
       child: Text(
-        adminStatusLabel(status),
+        tx(adminStatusLabel(status)),
         style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg, fontWeight: FontWeight.w600),
       ),
     );

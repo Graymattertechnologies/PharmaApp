@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
 import '../widgets/app_shell.dart';
+import '../l10n/catalog.dart';
 
 class ShopScreen extends StatefulWidget {
   const ShopScreen({super.key, required this.userRole, required this.shopId});
@@ -79,7 +80,7 @@ class _ShopScreenState extends State<ShopScreen> {
               child: CircularProgressIndicator(color: Color(0xFF0B4F3A)),
             )
           : _shopDetails == null
-          ? const Center(child: Text('No shop data available'))
+          ? Center(child: Text(tx('No shop data available')))
           : SingleChildScrollView(
               padding: const EdgeInsets.all(24.0),
               child: Column(
@@ -90,8 +91,8 @@ class _ShopScreenState extends State<ShopScreen> {
                   const Divider(height: 32),
                   // Stock summary
                   if (_stockItems.isNotEmpty) ...[
-                    const Text(
-                      'Stock Summary',
+                    Text(
+                      tx('Stock Summary'),
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -102,9 +103,9 @@ class _ShopScreenState extends State<ShopScreen> {
                     ..._stockItems.map((item) => _buildStockItem(item)),
                     const SizedBox(height: 24),
                   ] else ...[
-                    const Center(
+                    Center(
                       child: Text(
-                        'No stock items found. Add inventory to get started.',
+                        tx('No stock items found. Add inventory to get started.'),
                         style: TextStyle(
                           fontSize: 16,
                           color: Color(0xFF64748B),
@@ -153,7 +154,7 @@ class _ShopScreenState extends State<ShopScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        shop['shopName'] ?? 'My Pharmacy',
+                        tx(shop['shopName'] ?? 'My Pharmacy'),
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -163,7 +164,7 @@ class _ShopScreenState extends State<ShopScreen> {
                       if (addressText.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(
-                          addressText,
+                          tx(addressText),
                           style: TextStyle(
                             fontSize: 14,
                             color: Color(0xFF64748B),
@@ -214,7 +215,7 @@ class _ShopScreenState extends State<ShopScreen> {
         color: lowStock ? const Color(0xFFDC2626) : const Color(0xFF0B4F3A),
       ),
       title: Text(
-        name,
+        tx(name),
         style: const TextStyle(
           fontWeight: FontWeight.w500,
           color: Color(0xFF1E293B),

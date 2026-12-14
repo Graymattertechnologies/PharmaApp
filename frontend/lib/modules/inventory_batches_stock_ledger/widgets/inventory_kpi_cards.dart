@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../services/inventory_service.dart';
+import '../../../l10n/catalog.dart';
 
 /// ₹ with Indian grouping, e.g. ₹10,790 or ₹1,23,456.
 String _rupees(double amount) {
@@ -30,7 +31,7 @@ class InventoryKpiCards extends StatelessWidget {
       child: Row(
         children: [
           _buildKpiCard(
-            title: 'Stock Value',
+            title: tx('Stock Value'),
             value: _rupees(service.stockValueAtMrp),
             subtext: 'at MRP, all batches',
             icon: Icons.inventory_2_outlined,
@@ -39,7 +40,7 @@ class InventoryKpiCards extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           _buildKpiCard(
-            title: 'Active Batches',
+            title: tx('Active Batches'),
             value: '${service.activeBatchesCount}',
             subtext: 'batches with stock left',
             icon: Icons.layers_outlined,
@@ -48,7 +49,7 @@ class InventoryKpiCards extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           _buildKpiCard(
-            title: 'Expiring Soon',
+            title: tx('Expiring Soon'),
             value: '${service.expiringSoonCount}',
             subtext: 'within 60 days',
             icon: Icons.notification_important_outlined,
@@ -57,7 +58,7 @@ class InventoryKpiCards extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           _buildKpiCard(
-            title: 'Ledger Postings',
+            title: tx('Ledger Postings'),
             value: '${service.totalTransactionsCount}',
             subtext: 'authoritative movements',
             icon: Icons.receipt_long_outlined,
@@ -105,7 +106,7 @@ class InventoryKpiCards extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            value,
+            tx(value),
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
@@ -114,7 +115,7 @@ class InventoryKpiCards extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            title,
+            tx(title),
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -122,7 +123,7 @@ class InventoryKpiCards extends StatelessWidget {
             ),
           ),
           Text(
-            subtext,
+            tx(subtext),
             style: const TextStyle(
               fontSize: 10,
               color: AppTheme.slateMuted,

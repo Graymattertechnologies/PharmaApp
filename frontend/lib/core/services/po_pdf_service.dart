@@ -11,6 +11,7 @@ import '../../api_session.dart';
 import '../../app_config.dart';
 import '../models/purchase_order.dart' as core_po;
 import '../models/supplier.dart' as core_sup;
+import '../../l10n/catalog.dart';
 
 @immutable
 class PharmacyProfileInfo {
@@ -577,7 +578,7 @@ class PurchaseOrderPdfService extends ChangeNotifier {
           ),
           pw.SizedBox(height: 16),
           pw.Text(
-            'ORDERED MEDICINES & ITEMS',
+            tx('ORDERED MEDICINES & ITEMS'),
             style: pw.TextStyle(
               fontSize: 9,
               fontWeight: pw.FontWeight.bold,
@@ -812,7 +813,7 @@ class PurchaseOrderPdfService extends ChangeNotifier {
             crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
               pw.Text(
-                'PURCHASE ORDER',
+                tx('PURCHASE ORDER'),
                 style: pw.TextStyle(
                   fontSize: 13,
                   fontWeight: pw.FontWeight.bold,
@@ -866,7 +867,7 @@ class PurchaseOrderPdfService extends ChangeNotifier {
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           pw.Text(
-            'SUPPLIER / DISTRIBUTOR',
+            tx('SUPPLIER / DISTRIBUTOR'),
             style: pw.TextStyle(
               fontSize: 8,
               fontWeight: pw.FontWeight.bold,
@@ -970,7 +971,7 @@ class PurchaseOrderPdfService extends ChangeNotifier {
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           pw.Text(
-            'PURCHASE ORDER DETAILS',
+            tx('PURCHASE ORDER DETAILS'),
             style: pw.TextStyle(
               fontSize: 8,
               fontWeight: pw.FontWeight.bold,
@@ -1011,7 +1012,7 @@ class PurchaseOrderPdfService extends ChangeNotifier {
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           pw.Text(
-            'TERMS & INSTRUCTIONS',
+            tx('TERMS & INSTRUCTIONS'),
             style: pw.TextStyle(
               fontSize: 8,
               fontWeight: pw.FontWeight.bold,
@@ -1045,7 +1046,7 @@ class PurchaseOrderPdfService extends ChangeNotifier {
             ),
           if (!hasAny)
             pw.Text(
-              'Please supply medicines with valid batch numbers and standard shelf life as per order quantities above.',
+              tx('Please supply medicines with valid batch numbers and standard shelf life as per order quantities above.'),
               style: const pw.TextStyle(fontSize: 8, color: _slateMuted),
             ),
         ],
@@ -1123,7 +1124,7 @@ class PurchaseOrderPdfService extends ChangeNotifier {
       children: [
         pw.Expanded(
           child: pw.Text(
-            'Note: Inventory stock is updated only upon physical verification and Goods Receipt Note (GRN) entry.',
+            tx('Note: Inventory stock is updated only upon physical verification and Goods Receipt Note (GRN) entry.'),
             style: const pw.TextStyle(fontSize: 7.5, color: _slateMuted),
           ),
         ),
@@ -1137,7 +1138,7 @@ class PurchaseOrderPdfService extends ChangeNotifier {
               pw.Container(height: 0.8, color: _borderGrey),
               pw.SizedBox(height: 4),
               pw.Text(
-                'Authorized Signatory',
+                tx('Authorized Signatory'),
                 style: pw.TextStyle(
                   fontSize: 8.5,
                   fontWeight: pw.FontWeight.bold,

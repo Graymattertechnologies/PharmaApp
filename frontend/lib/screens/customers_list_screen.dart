@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../l10n/catalog.dart';
 
 import 'package:flutter/material.dart';
 
@@ -126,7 +127,7 @@ class _CustomersListScreenState extends State<CustomersListScreen>
     if (result != WhatsAppOpenResult.opened) {
       _pending = null;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppScope.of(context).strings.couldNotOpenWhatsApp)),
+        SnackBar(content: Text(tx(AppScope.of(context).strings.couldNotOpenWhatsApp))),
       );
     }
   }
@@ -147,7 +148,7 @@ class _CustomersListScreenState extends State<CustomersListScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                AppScope.of(context).strings.didYouSendIt,
+                tx(AppScope.of(context).strings.didYouSendIt),
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
@@ -156,14 +157,14 @@ class _CustomersListScreenState extends State<CustomersListScreen>
                   Expanded(
                     child: FilledButton(
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: Text(AppScope.of(context).strings.yesSent),
+                      child: Text(tx(AppScope.of(context).strings.yesSent)),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(ctx, false),
-                      child: Text(AppScope.of(context).strings.notYet),
+                      child: Text(tx(AppScope.of(context).strings.notYet)),
                     ),
                   ),
                 ],
@@ -199,25 +200,25 @@ class _CustomersListScreenState extends State<CustomersListScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                AppScope.of(context).strings.customerOptedOut(customer.name),
+                tx(AppScope.of(context).strings.customerOptedOut(customer.name)),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 6),
-              Text(AppScope.of(context).strings.optedOutExplanation),
+              Text(tx(AppScope.of(context).strings.optedOutExplanation)),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: FilledButton(
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: Text(AppScope.of(context).strings.agreesAgain),
+                      child: Text(tx(AppScope.of(context).strings.agreesAgain)),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(ctx, false),
-                      child: Text(AppScope.of(context).strings.close),
+                      child: Text(tx(AppScope.of(context).strings.close)),
                     ),
                   ),
                 ],
@@ -295,9 +296,9 @@ class _CustomersListScreenState extends State<CustomersListScreen>
                 ? _all.isEmpty
                     ? Center(
                         child: Text(
-                          _query.trim().isEmpty
+                          tx(_query.trim().isEmpty
                               ? AppScope.of(context).strings.emptyCustomers
-                              : AppScope.of(context).strings.noCustomersMatchSearch,
+                              : AppScope.of(context).strings.noCustomersMatchSearch),
                         ),
                       )
                     : _allList(colors)
@@ -341,7 +342,7 @@ class _CustomersListScreenState extends State<CustomersListScreen>
     final selected = _tab == value;
     final c = Theme.of(context).colorScheme;
     return ChoiceChip(
-      label: Text(text),
+      label: Text(tx(text)),
       selected: selected,
       showCheckmark: false,
       selectedColor: c.onSurface,
@@ -393,9 +394,9 @@ class _CustomersListScreenState extends State<CustomersListScreen>
               children: [
                 Expanded(
                   child: Text(
-                    customer.honorific
+                    tx(customer.honorific
                         ? '${customer.name} ${AppScope.of(context).strings.garu}'
-                        : customer.name,
+                        : customer.name),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -404,12 +405,12 @@ class _CustomersListScreenState extends State<CustomersListScreen>
             ),
             const SizedBox(height: 4),
             Text(
-              [
+              tx([
                 customer.medicines.isEmpty
                     ? AppScope.of(context).strings.noRefillsYet
                     : customer.medicines.join(' · '),
                 if (customer.mobileMasked != null) customer.mobileMasked!,
-              ].join(' · '),
+              ].join(' · ')),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
@@ -419,7 +420,7 @@ class _CustomersListScreenState extends State<CustomersListScreen>
     },
   );
   Widget _dueList(ColorScheme colors) => _due.isEmpty
-      ? Center(child: Text(AppScope.of(context).strings.noRefillsDue))
+      ? Center(child: Text(tx(AppScope.of(context).strings.noRefillsDue)))
       : ListView.separated(
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
           itemCount: _due.length,
@@ -457,7 +458,7 @@ class _CustomersListScreenState extends State<CustomersListScreen>
                     children: [
                       Expanded(
                         child: Text(
-                          c.honorific ? '${c.name} ${strings.garu}' : c.name,
+                          tx(c.honorific ? '${c.name} ${strings.garu}' : c.name),
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -472,13 +473,13 @@ class _CustomersListScreenState extends State<CustomersListScreen>
                     '${r.medicineName} \u00B7 ${r.quantity == r.quantity.roundToDouble() ? r.quantity.toInt() : r.quantity} ${r.unit}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  Text(status, style: Theme.of(context).textTheme.bodySmall),
+                  Text(tx(status), style: Theme.of(context).textTheme.bodySmall),
                   if (!c.whatsappConsent)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: TextButton(
                         onPressed: () => _optedOut(c),
-                        child: Text(AppScope.of(context).strings.optedOutReason + ' · ' + AppScope.of(context).strings.agreesAgain),
+                        child: Text(tx(AppScope.of(context).strings.optedOutReason + ' · ' + AppScope.of(context).strings.agreesAgain)),
                       ),
                     ),
                   const SizedBox(height: 6),
@@ -489,7 +490,7 @@ class _CustomersListScreenState extends State<CustomersListScreen>
                           height: 44,
                           child: FilledButton(
                             onPressed: () => _send(r),
-                            child: Text(label),
+                            child: Text(tx(label)),
                           ),
                         ),
                       ),
@@ -503,7 +504,7 @@ class _CustomersListScreenState extends State<CustomersListScreen>
                                   .markDelivered(AppConfig.storeId, r.id);
                               await _load();
                             },
-                            child: Text(AppScope.of(context).strings.delivered),
+                            child: Text(tx(AppScope.of(context).strings.delivered)),
                           ),
                         ),
                       ),
@@ -530,7 +531,7 @@ class _CustomersListScreenState extends State<CustomersListScreen>
       color: colors.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(12),
     ),
-    child: Text(text, style: const TextStyle(fontSize: 11)),
+    child: Text(tx(text), style: const TextStyle(fontSize: 11)),
   );
   Future<void> _add() async {
     await Navigator.of(context)

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/catalog.dart';
 
 import 'package:pharmacy_app/core/theme/colors.dart';
 import 'package:pharmacy_app/core/theme/text_styles.dart';
@@ -23,7 +24,7 @@ class SalesReportDetailScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppTopBar(
-        title: 'Report Detail: ${report.reportReference}',
+        title: tx('Report Detail: ${report.reportReference}'),
         showLanguageToggle: false,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
@@ -59,7 +60,7 @@ class SalesReportDetailScreen extends StatelessWidget {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          report.reportReference,
+                          tx(report.reportReference),
                           style: AppTypography.bodyStrong.copyWith(
                             color: AppColors.carob,
                             letterSpacing: 0.5,
@@ -78,21 +79,21 @@ class SalesReportDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Imported: ${_formatDate(report.importTimestamp)}',
+                    tx('Imported: ${_formatDate(report.importTimestamp)}'),
                     style: AppTypography.caption,
                   ),
                   Text(
-                    'Report Source File: ${report.selectedFileName} (${report.selectedFileSize})',
+                    tx('Report Source File: ${report.selectedFileName} (${report.selectedFileSize})'),
                     style: AppTypography.caption,
                   ),
                   Text(
-                    'Authorized Pharmacist: ${report.authorizer}',
+                    tx('Authorized Pharmacist: ${report.authorizer}'),
                     style: AppTypography.caption,
                   ),
                   if (report.transactionReference != null) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Ledger Transaction Ref: ${report.transactionReference}',
+                      tx('Ledger Transaction Ref: ${report.transactionReference}'),
                       style: AppTypography.caption.copyWith(
                         fontWeight: FontWeight.w800,
                         color: AppColors.matchaDeep,
@@ -134,11 +135,11 @@ class SalesReportDetailScreen extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Report Line Items (${report.lines.length}):',
+                  tx('Report Line Items (${report.lines.length}):'),
                   style: AppTypography.section,
                 ),
                 Text(
-                  '${report.totalLooseUnitsDeducted} total units',
+                  tx('${report.totalLooseUnitsDeducted} total units'),
                   style: AppTypography.caption.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -175,7 +176,7 @@ class SalesReportDetailScreen extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
-                                  line.matchedProductId,
+                                  tx(line.matchedProductId),
                                   style: AppTypography.caption.copyWith(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 10,
@@ -185,9 +186,9 @@ class SalesReportDetailScreen extends StatelessWidget {
                               ),
                             const SizedBox(width: 6),
                             Text(
-                              line.matchedProductName.isEmpty
+                              tx(line.matchedProductName.isEmpty
                                   ? 'Unmatched'
-                                  : line.matchedProductName,
+                                  : line.matchedProductName),
                               style: AppTypography.bodyStrong.copyWith(
                                 fontSize: 13,
                               ),
@@ -205,7 +206,7 @@ class SalesReportDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Raw OCR: "${line.originalOcrText}"',
+                      tx('Raw OCR: "${line.originalOcrText}"'),
                       style: const TextStyle(
                         fontSize: 11,
                         fontStyle: FontStyle.italic,
@@ -217,13 +218,13 @@ class SalesReportDetailScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Reported: ${line.quantity} ${line.unit} • ${line.batchAllocationRule}',
+                          tx('Reported: ${line.quantity} ${line.unit} • ${line.batchAllocationRule}'),
                           style: AppTypography.caption.copyWith(
                             color: AppColors.ink,
                           ),
                         ),
                         Text(
-                          'Confidence: ${(line.confidenceScore * 100).toInt()}%',
+                          tx('Confidence: ${(line.confidenceScore * 100).toInt()}%'),
                           style: AppTypography.caption.copyWith(
                             fontWeight: FontWeight.w600,
                           ),

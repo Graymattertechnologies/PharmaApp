@@ -1,4 +1,5 @@
 import 'dart:math';
+import '../l10n/catalog.dart';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -169,9 +170,9 @@ class _UdhaarReminderFlowScreenState extends State<UdhaarReminderFlowScreen> {
     setState(() => _openingIds.remove(customer.customerId));
     if (result != WhatsAppOpenResult.opened) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(result == WhatsAppOpenResult.invalidPhone
+        content: Text(tx(result == WhatsAppOpenResult.invalidPhone
             ? strings.invalidPhoneReason
-            : strings.couldNotOpenWhatsAppPopup),
+            : strings.couldNotOpenWhatsAppPopup)),
       ));
       return;
     }
@@ -249,7 +250,7 @@ class _UdhaarReminderFlowScreenState extends State<UdhaarReminderFlowScreen> {
     } catch (_) {
       if (mounted) {
         setState(() => _saving = false);
-        messenger.showSnackBar(SnackBar(content: Text(strings.retry)));
+        messenger.showSnackBar(SnackBar(content: Text(tx(strings.retry))));
       }
     }
   }
@@ -258,17 +259,17 @@ class _UdhaarReminderFlowScreenState extends State<UdhaarReminderFlowScreen> {
     if (_skipped.isEmpty) return const SizedBox.shrink();
     return Card(
       child: ExpansionTile(
-        title: Text(strings.skippedCustomers),
+        title: Text(tx(strings.skippedCustomers)),
         children: [
           for (final row in _skipped)
             ListTile(
               dense: true,
-              title: Text(row.customerName),
-              subtitle: Text(udhaarReminderSkipText(
+              title: Text(tx(row.customerName)),
+              subtitle: Text(tx(udhaarReminderSkipText(
                 strings,
                 row.reason,
                 daysAgo: row.daysAgo,
-              )),
+              ))),
             ),
         ],
       ),
@@ -278,17 +279,17 @@ class _UdhaarReminderFlowScreenState extends State<UdhaarReminderFlowScreen> {
   Widget _reviewPage(AppStrings strings) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(strings.didYouSendIt, style: Theme.of(context).textTheme.headlineSmall),
+      Text(tx(strings.didYouSendIt), style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 6),
-      Text(strings.t('అన్‌చెక్ చేస్తే ఆ కస్టమర్‌ను మినహాయిస్తారు', 'Untick anyone you did not send to.')),
+      Text(tx(strings.t('అన్‌చెక్ చేస్తే ఆ కస్టమర్‌ను మినహాయిస్తారు', 'Untick anyone you did not send to.'))),
       const SizedBox(height: 8),
       Expanded(
         child: ListView(children: [
           ..._opened.map((customer) => CheckboxListTile(
             value: _checked[customer.customerId] ?? false,
             onChanged: _saving ? null : (value) => setState(() => _checked[customer.customerId] = value ?? false),
-            title: Text(customer.customerName),
-            subtitle: Text(_money(customer.outstandingBalance)),
+            title: Text(tx(customer.customerName)),
+            subtitle: Text(tx(_money(customer.outstandingBalance))),
             controlAffinity: ListTileControlAffinity.leading,
           )),
           _skippedPanel(strings),
@@ -297,12 +298,12 @@ class _UdhaarReminderFlowScreenState extends State<UdhaarReminderFlowScreen> {
       Row(children: [
         Expanded(child: FilledButton(
           onPressed: _saving ? null : _confirm,
-          child: Text(_saving ? strings.saving : strings.confirmUdhaarReminders),
+          child: Text(tx(_saving ? strings.saving : strings.confirmUdhaarReminders)),
         )),
         const SizedBox(width: 8),
         Expanded(child: OutlinedButton(
           onPressed: _saving ? null : () => Navigator.pop(context),
-          child: Text(strings.back),
+          child: Text(tx(strings.back)),
         )),
       ]),
     ],
@@ -315,7 +316,7 @@ class _UdhaarReminderFlowScreenState extends State<UdhaarReminderFlowScreen> {
     final strings = AppScope.of(context).strings;
     final customer = _current;
     return Scaffold(
-      appBar: AppBackHeader(title: Text(strings.remindOnWhatsApp)),
+      appBar: AppBackHeader(title: Text(tx(strings.remindOnWhatsApp))),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -323,9 +324,9 @@ class _UdhaarReminderFlowScreenState extends State<UdhaarReminderFlowScreen> {
               ? const Center(child: CircularProgressIndicator())
               : _error != null
                   ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(strings.retry),
+                      Text(tx(strings.retry)),
                       const SizedBox(height: 8),
-                      FilledButton(onPressed: _loadCurrent, child: Text(strings.retry)),
+                      FilledButton(onPressed: _loadCurrent, child: Text(tx(strings.retry))),
                     ]))
                   : _review
                       ? _reviewPage(strings)
@@ -334,7 +335,7 @@ class _UdhaarReminderFlowScreenState extends State<UdhaarReminderFlowScreen> {
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Text(strings.progressOf(_index + 1, widget.customers.length), style: Theme.of(context).textTheme.titleMedium),
+                                Text(tx(strings.progressOf(_index + 1, widget.customers.length)), style: Theme.of(context).textTheme.titleMedium),
                                 const SizedBox(height: 8),
                                 LinearProgressIndicator(value: (_index + 1) / widget.customers.length),
                                 const SizedBox(height: 14),
@@ -343,29 +344,29 @@ class _UdhaarReminderFlowScreenState extends State<UdhaarReminderFlowScreen> {
                                   Card(child: Padding(
                                     padding: const EdgeInsets.all(16),
                                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                      Text(customer.customerName, style: Theme.of(context).textTheme.titleLarge),
+                                      Text(tx(customer.customerName), style: Theme.of(context).textTheme.titleLarge),
                                       const SizedBox(height: 8),
                                       Text('${strings.outstanding}: ${_money(customer.outstandingBalance)}'),
                                       Text('${strings.since} ${formatUdhaarReminderDate(customer.pendingSince)}'),
                                     ]),
                                   )),
                                   const SizedBox(height: 12),
-                                  Text(strings.messageReadyToSend, style: Theme.of(context).textTheme.titleMedium),
+                                  Text(tx(strings.messageReadyToSend), style: Theme.of(context).textTheme.titleMedium),
                                   const SizedBox(height: 6),
-                                  Card(child: Padding(padding: const EdgeInsets.all(16), child: SelectableText(_message(customer)))),
+                                  Card(child: Padding(padding: const EdgeInsets.all(16), child: SelectableText(tx(_message(customer))))),
                                 ])),
                                 SizedBox(
                                   height: 48,
                                   child: FilledButton.icon(
                                     onPressed: _openingIds.contains(customer.customerId) ? null : () => _openWhatsApp(customer),
                                     icon: const Icon(Icons.chat_bubble_outline),
-                                    label: Text(strings.openWhatsApp),
+                                    label: Text(tx(strings.openWhatsApp)),
                                   ),
                                 ),
                                 const SizedBox(height: 8),
                                 OutlinedButton(
                                   onPressed: _skipCurrent,
-                                  child: Text(strings.skipThisCustomer),
+                                  child: Text(tx(strings.skipThisCustomer)),
                                 ),
                               ],
                             ),

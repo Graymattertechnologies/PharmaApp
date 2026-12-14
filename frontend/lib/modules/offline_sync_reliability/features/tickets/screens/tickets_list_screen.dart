@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../../../l10n/catalog.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,7 +57,7 @@ class _TicketsListScreenState extends ConsumerState<TicketsListScreen> {
             }
           },
         ),
-        title: Text(TicketStrings.supportTickets),
+        title: Text(tx(TicketStrings.supportTickets)),
         actions: [
           TextButton.icon(
             // Readable on the dark green header.
@@ -65,7 +66,7 @@ class _TicketsListScreenState extends ConsumerState<TicketsListScreen> {
             ),
             onPressed: () => context.push('/support/new'),
             icon: const Icon(Icons.add_rounded),
-            label: Text(TicketStrings.newTicketAction),
+            label: Text(tx(TicketStrings.newTicketAction)),
           ),
           const SizedBox(width: 8),
         ],
@@ -152,11 +153,11 @@ class _TicketsListScreenState extends ConsumerState<TicketsListScreen> {
                                 : () => ref.read(ticketListProvider(query).notifier).loadMore().catchError((_) {
                                     if (context.mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text(TicketStrings.loadError)),
+                                        SnackBar(content: Text(tx(TicketStrings.loadError))),
                                       );
                                     }
                                   }),
-                            child: Text(state.loadingMore ? TicketStrings.loading : TicketStrings.loadMore),
+                            child: Text(tx(state.loadingMore ? TicketStrings.loading : TicketStrings.loadMore)),
                           ),
                         );
                       }
@@ -241,15 +242,15 @@ class _FilterChip<T> extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text(label, style: Theme.of(ctx).textTheme.titleMedium),
+              child: Text(tx(label), style: Theme.of(ctx).textTheme.titleMedium),
             ),
             RadioGroup<T?>(
               groupValue: value,
               onChanged: (v) => Navigator.pop(ctx, (v,)),
               child: Column(
                 children: [
-                  RadioListTile<T?>(value: null, title: Text(TicketStrings.any)),
-                  for (final o in options) RadioListTile<T?>(value: o, title: Text(optionLabel(o))),
+                  RadioListTile<T?>(value: null, title: Text(tx(TicketStrings.any))),
+                  for (final o in options) RadioListTile<T?>(value: o, title: Text(tx(optionLabel(o)))),
                 ],
               ),
             ),
@@ -262,7 +263,7 @@ class _FilterChip<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FilterChip(
-        label: Text(value == null ? label : TicketStrings.filterValue(label, optionLabel(value as T))),
+        label: Text(tx(value == null ? label : TicketStrings.filterValue(label, optionLabel(value as T)))),
         selected: value != null,
         showCheckmark: false,
         avatar: const Icon(Icons.arrow_drop_down_rounded, size: 18),
@@ -303,15 +304,15 @@ class TicketCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(color: c.warningBg, borderRadius: BorderRadius.circular(999)),
-                      child: Text(TicketStrings.replyNeeded, style: t.labelSmall?.copyWith(color: c.warningFg)),
+                      child: Text(tx(TicketStrings.replyNeeded), style: t.labelSmall?.copyWith(color: c.warningFg)),
                     ),
                 ],
               ),
               const SizedBox(height: 4),
-              Text(ticket.subject, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyLarge),
+              Text(tx(ticket.subject), maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyLarge),
               const SizedBox(height: 4),
               Text(
-                TicketStrings.listMeta(ticket, now),
+                tx(TicketStrings.listMeta(ticket, now)),
                 style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],

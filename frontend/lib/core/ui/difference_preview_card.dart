@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/colors.dart';
 import '../theme/text_styles.dart';
+import '../../l10n/catalog.dart';
 
 /// Interactive difference preview card displaying:
 /// Recorded Qty, Physically Counted Qty, Proposed Variance, Resulting Qty, and Reason.
@@ -51,7 +52,7 @@ class DifferencePreviewCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  medicineName,
+                  tx(medicineName),
                   style: AppTypography.bodyStrong.copyWith(fontSize: 14),
                 ),
               ),
@@ -62,7 +63,7 @@ class DifferencePreviewCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  'Batch: $batchNumber',
+                  tx('Batch: $batchNumber'),
                   style: AppTypography.caption,
                 ),
               ),
@@ -107,7 +108,7 @@ class DifferencePreviewCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Resulting Balance:', style: AppTypography.caption),
+              Text(tx('Resulting Balance:'), style: AppTypography.caption),
               Text(
                 '$countedQuantity $unitLabel',
                 style: AppTypography.tabularNumbers.copyWith(
@@ -124,10 +125,10 @@ class DifferencePreviewCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Adjustment Reason:', style: AppTypography.caption),
+                Text(tx('Adjustment Reason:'), style: AppTypography.caption),
                 Expanded(
                   child: Text(
-                    reason!,
+                    tx(reason!),
                     textAlign: TextAlign.right,
                     style: AppTypography.caption.copyWith(
                       color: AppColors.inkSoft,
@@ -144,9 +145,9 @@ class DifferencePreviewCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Authorized By:', style: AppTypography.caption),
+                Text(tx('Authorized By:'), style: AppTypography.caption),
                 Text(
-                  authorizedBy!,
+                  tx(authorizedBy!),
                   style: AppTypography.caption.copyWith(
                     color: AppColors.matchaDeep,
                     fontWeight: FontWeight.bold,
@@ -164,12 +165,12 @@ class DifferencePreviewCard extends StatelessWidget {
     return Column(
       children: [
         Text(
-          label,
+          tx(label),
           style: const TextStyle(fontSize: 10, color: AppColors.inkSoft),
         ),
         const SizedBox(height: 2),
         Text(
-          value,
+          tx(value),
           style: AppTypography.tabularNumbersLarge.copyWith(
             fontSize: 17,
             fontWeight: FontWeight.w800,
@@ -177,7 +178,7 @@ class DifferencePreviewCard extends StatelessWidget {
           ),
         ),
         Text(
-          unit,
+          tx(unit),
           style: const TextStyle(fontSize: 9.5, color: AppColors.inkSoft),
         ),
       ],

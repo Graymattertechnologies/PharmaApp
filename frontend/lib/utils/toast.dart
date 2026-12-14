@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 
 import 'app_sounds.dart';
 
@@ -130,7 +131,7 @@ class _ToastMessageState extends State<_ToastMessage>
                   const SizedBox(width: 10),
                   Flexible(
                     child: Text(
-                      widget.message,
+                      tx(widget.message),
                       style: const TextStyle(
                         fontSize: 13,
                         color: Color(0xFF1E293B),

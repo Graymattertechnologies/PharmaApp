@@ -5,6 +5,7 @@ import '../app_scope.dart';
 import '../core/models/purchase_order.dart';
 import '../core/services/mock_data_service.dart';
 import '../modules/customer_order_notifications/data/special_orders_api.dart';
+import '../l10n/catalog.dart';
 
 /// Home "Needs attention": one card per thing the owner should act on today.
 /// Low stock and expiry counts come from the parent (already loaded for the
@@ -46,16 +47,16 @@ class _NeedsAttentionSectionState extends State<NeedsAttentionSection> {
       api
           .listDueRefills(AppConfig.storeId)
           .then((r) => _set(() => _refillsDue = r.length))
-          .catchError((Object e) => debugPrint('Refills due: $e'));
+          .catchError((Object e) => debugPrint(tx('Refills due: $e')));
       SpecialOrdersApi.fromApiClient(api)
           .listOrders(AppConfig.storeId, status: 'ready')
           .then((o) => _set(() => _ordersReady = o.length))
-          .catchError((Object e) => debugPrint('Special orders: $e'));
+          .catchError((Object e) => debugPrint(tx('Special orders: $e')));
     }
     final service = MockDataService();
     await service
         .syncPurchaseOrdersFromBackend()
-        .catchError((Object e) => debugPrint('Purchase orders: $e'));
+        .catchError((Object e) => debugPrint(tx('Purchase orders: $e')));
     final awaiting = service.purchaseOrders
         .where(
           (po) =>
@@ -81,7 +82,7 @@ class _NeedsAttentionSectionState extends State<NeedsAttentionSection> {
       _Attention(
         key: const Key('attention_low_stock'),
         icon: Icons.trending_down_rounded,
-        label: 'Low stock items',
+        label: tx('Low stock items'),
         count: widget.lowStock,
         color: const Color(0xFFDC2626),
         onTap: () => _open('/low-stock'),
@@ -89,7 +90,7 @@ class _NeedsAttentionSectionState extends State<NeedsAttentionSection> {
       _Attention(
         key: const Key('attention_expiring'),
         icon: Icons.event_busy_rounded,
-        label: 'Expiring in 30 days',
+        label: tx('Expiring in 30 days'),
         count: widget.expiring,
         color: const Color(0xFFD97706),
         onTap: () => _open('/expiry'),
@@ -97,7 +98,7 @@ class _NeedsAttentionSectionState extends State<NeedsAttentionSection> {
       _Attention(
         key: const Key('attention_refills'),
         icon: Icons.medication_liquid_outlined,
-        label: 'Refills due today',
+        label: tx('Refills due today'),
         count: _refillsDue,
         color: const Color(0xFF15803D),
         onTap: () => _open('/whatsapp-notifications'),
@@ -105,7 +106,7 @@ class _NeedsAttentionSectionState extends State<NeedsAttentionSection> {
       _Attention(
         key: const Key('attention_orders_ready'),
         icon: Icons.shopping_basket_outlined,
-        label: 'Special orders ready',
+        label: tx('Special orders ready'),
         count: _ordersReady,
         color: const Color(0xFF1D4ED8),
         onTap: () => _open('/customer-orders'),
@@ -113,7 +114,7 @@ class _NeedsAttentionSectionState extends State<NeedsAttentionSection> {
       _Attention(
         key: const Key('attention_pos'),
         icon: Icons.local_shipping_outlined,
-        label: 'Orders awaiting delivery',
+        label: tx('Orders awaiting delivery'),
         count: _posAwaiting,
         color: const Color(0xFF6D28D9),
         onTap: () => _open('/purchases'),
@@ -123,7 +124,7 @@ class _NeedsAttentionSectionState extends State<NeedsAttentionSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Needs attention',
+          tx('Needs attention'),
           style: Theme.of(context)
               .textTheme
               .titleMedium
@@ -194,7 +195,7 @@ class _Attention extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(
               child: Text(
-                label,
+                tx(label),
                 style: TextStyle(
                   fontWeight: busy ? FontWeight.w600 : FontWeight.w400,
                   color: busy ? null : Colors.black54,
@@ -209,7 +210,7 @@ class _Attention extends StatelessWidget {
               )
             else
               Text(
-                busy ? '$count' : 'All clear',
+                tx(busy ? '$count' : 'All clear'),
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: busy ? 16 : 12,

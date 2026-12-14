@@ -141,12 +141,21 @@ void main() {
     await t.enterText(find.byKey(const Key('customer-phone')), '9876543210');
     await t.pump();
       await t.scrollUntilVisible(
-        find.text('English'),
+        find.byKey(const Key('reminder-language')),
         250,
         scrollable: find.byType(Scrollable).first,
       );
-    await t.tap(find.text('English'));
+    // The reminder language is a dropdown of every Settings language.
+    await t.tap(find.byKey(const Key('reminder-language')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Hindi (हिन्दी)').last);
     await settle(t);
+    expect(find.text('Hindi (हिन्दी)'), findsOneWidget);
+    await t.scrollUntilVisible(
+      find.text('Number is available'),
+      -250,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Number is available'), findsOneWidget);
     expect(t.widget<FilledButton>(save).onPressed, isNotNull);
     expect(find.byKey(const Key('medicine-dropdown')), findsNothing);

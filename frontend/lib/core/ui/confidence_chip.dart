@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 
@@ -45,7 +46,7 @@ class ConfidenceChip extends StatelessWidget {
           Icon(icon, size: 10, color: fg),
           const SizedBox(width: 3),
           Text(
-            label,
+            tx(label),
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w600,

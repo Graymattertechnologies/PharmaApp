@@ -843,6 +843,29 @@ class SupplierPOService:
 
         receipt_out = GoodsReceiptOut(**created_receipt)
 
+        # Add what was received to the supplier's ledger (what the shop owes).
+        if inward_items:
+            from app.modules.supplier_ledger.posting import post_bill_to_ledger
+
+            rates = {str(it.get("product_id")): int(it.get("unit_rate_paise") or 0) for it in po.get("items", [])}
+            amount = sum(
+                max(0, it.received_now - it.damaged_or_short) * rates.get(str(it.product_id), 0)
+                for it in payload.items
+            ) / 100
+            await post_bill_to_ledger(
+                None,
+                self.db,
+                store_id=store_id,
+                supplier_id=str(po.get("supplier_id") or "") or None,
+                supplier_name=str(po.get("supplier_name") or ""),
+                bill_id=receipt_number,
+                bill_number=payload.invoice_number or receipt_number,
+                bill_date=payload.invoice_date,
+                amount=amount,
+                notes=f"Goods received {receipt_number} against {po['po_number']}",
+                actor=payload.created_by or "pharmacist",
+            )
+
         if idempotency_key:
             await self.repo.save_idempotency_record(store_id, idempotency_key, receipt_out.model_dump(mode="json"))
 

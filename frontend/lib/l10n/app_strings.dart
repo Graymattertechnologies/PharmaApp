@@ -1,3 +1,4 @@
+import 'catalog.dart';
 class AppStrings {
   AppStrings(this.language);
 
@@ -5,7 +6,11 @@ class AppStrings {
 
   bool get isTelugu => language == 'te';
 
-  String t(String te, String en) => isTelugu ? te : en;
+  String t(String te, String en) => switch (language) {
+    'te' => te,
+    'en' => en,
+    _ => tx(en, language),
+  };
 
   String get customers => t('కస్టమర్లు', 'Customers');
   String get refills => t('రీఫిల్స్', 'Refills');

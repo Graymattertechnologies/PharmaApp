@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_upload_models.dart';
 import 'package:pharmacy_app/theme/pharmacy_theme.dart';
+import '../../l10n/catalog.dart';
 
 /// Modal dialog for inspecting and previewing invoice file before confirming upload.
 class InvoicePreviewDialog extends StatefulWidget {
@@ -83,9 +84,9 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                       size: 22,
                     ),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Document Preview (పత్రం ప్రివ్యూ)',
+                        tx('Document Preview (పత్రం ప్రివ్యూ)'),
                         style: TextStyle(
                           color: CareStockColors.ink,
                           fontSize: 15,
@@ -161,7 +162,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
-                                          item.formattedSize,
+                                          tx(item.formattedSize),
                                           style: const TextStyle(
                                             color: Colors.white,
                                             fontSize: 10.5,
@@ -184,7 +185,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                       children: [
                         Expanded(
                           child: Text(
-                            item.fileName,
+                            tx(item.fileName),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -204,8 +205,8 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                               Icons.change_circle_outlined,
                               size: 16,
                             ),
-                            label: const Text(
-                              'Change (మార్చండి)',
+                            label: Text(
+                              tx('Change (మార్చండి)'),
                               style: TextStyle(fontSize: 11),
                             ),
                             style: TextButton.styleFrom(
@@ -225,7 +226,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                       key: const Key('preview_supplier_input'),
                       controller: _supplierController,
                       decoration: InputDecoration(
-                        labelText: 'Supplier / Distributor (డిస్ట్రిబ్యూటర్ పేరు - ఐచ్ఛికం)',
+                        labelText: tx('Supplier / Distributor (డిస్ట్రిబ్యూటర్ పేరు - ఐచ్ఛికం)'),
                         labelStyle: const TextStyle(fontSize: 12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -238,7 +239,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                       key: const Key('preview_invoice_num_input'),
                       controller: _invoiceNumController,
                       decoration: InputDecoration(
-                        labelText: 'Invoice Number (బిల్లు నంబర్ - ఐచ్ఛికం)',
+                        labelText: tx('Invoice Number (బిల్లు నంబర్ - ఐచ్ఛికం)'),
                         labelStyle: const TextStyle(fontSize: 12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -295,7 +296,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        child: const Text('Cancel (రద్దు)'),
+                        child: Text(tx('Cancel (రద్దు)')),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -321,8 +322,8 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                           color: CareStockColors.ink,
                           size: 18,
                         ),
-                        label: const Text(
-                          'Upload (అప్‌లోడ్)',
+                        label: Text(
+                          tx('Upload (అప్‌లోడ్)'),
                           style: TextStyle(
                             color: CareStockColors.ink,
                             fontWeight: FontWeight.bold,
@@ -364,7 +365,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
           ),
           const SizedBox(height: 8),
           Text(
-            item.fileName,
+            tx(item.fileName),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -380,8 +381,8 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
           ),
           if (item.sourceType == InvoiceSourceType.pdfDocument) ...[
             const SizedBox(height: 3),
-            const Text(
-              'PDF page rendering is unavailable in this app.',
+            Text(
+              tx('PDF page rendering is unavailable in this app.'),
               style: TextStyle(fontSize: 10, color: CareStockColors.muted),
               textAlign: TextAlign.center,
             ),

@@ -11,6 +11,7 @@ import '../models/expiry.dart' show formatQty;
 import '../models/reconciliation.dart';
 import '../widgets/message_state.dart';
 import 'reconciliation_screen.dart' show ReconStatusStyle;
+import '../l10n/catalog.dart';
 
 /// One stock count: enter counted quantities, submit, and (managers) approve.
 class CountSessionScreen extends StatefulWidget {
@@ -183,7 +184,7 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
       return true;
     } on ApiException catch (e) {
       if (mounted && !silent) setState(() => _actionError = e.message);
-      if (mounted && silent) setState(() => _actionError = 'Could not save counts. ${e.message}');
+      if (mounted && silent) setState(() => _actionError = tx('Could not save counts. ${e.message}'));
       return false;
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -195,11 +196,11 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
+        title: Text(tx(title)),
+        content: Text(tx(body)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Back'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tx(action))),
         ],
       ),
     );
@@ -245,6 +246,50 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
     });
   }
 
+  /// Owners and managers: submit and apply the count in one step, so the
+  /// counted quantities become the stock straight away.
+  Future<void> _updateStock() async {
+    if (_invalid.isNotEmpty) {
+      setState(() => _actionError = 'Fix the quantities marked in red first.');
+      return;
+    }
+    if (_pending.isNotEmpty) {
+      var saved = false;
+      await _run(() async {
+        saved = await _flush();
+        if (saved) await _load();
+      });
+      if (!saved) return;
+    }
+    final r = _recon!;
+    final counted = r.linesCounted;
+    if (counted == 0) {
+      setState(() => _actionError = 'Enter at least one counted quantity first.');
+      return;
+    }
+    final skipped = r.linesTotal - counted;
+    if (!await _confirm(
+      'Update stock to your count?',
+      '${r.linesWithVariance} of the $counted counted batches will be corrected to the '
+      'quantity you counted and recorded in the stock ledger'
+      '${skipped > 0 ? '. The $skipped batches you did not count stay unchanged' : ''}. '
+      'This cannot be undone.',
+      'Update stock',
+    )) {
+      return;
+    }
+    await _run(() async {
+      await _repo.submit(widget.sessionId);
+      await _repo.approve(widget.sessionId);
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tx('Stock updated to your count.'))),
+        );
+      }
+    });
+  }
+
   Future<void> _approve() async {
     if (!await _confirm(
       'Approve and post adjustments?',
@@ -281,7 +326,7 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
     final r = _recon;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Stock count'),
+        title: Text(tx('Stock count')),
         actions: [
           if (_saving)
             const Padding(
@@ -297,7 +342,7 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
           if (r != null && r.status.isOpen)
             PopupMenuButton<String>(
               onSelected: (_) => _busy ? null : _cancel(),
-              itemBuilder: (_) => const [PopupMenuItem(value: 'cancel', child: Text('Cancel count'))],
+              itemBuilder: (_) => [PopupMenuItem(value: 'cancel', child: Text(tx('Cancel count')))],
             ),
         ],
       ),
@@ -313,9 +358,9 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
     if (_error != null && _recon == null) {
       return MessageState(
         icon: Icons.cloud_off,
-        title: 'Could not load this count',
+        title: tx('Could not load this count'),
         message: _error!,
-        actionLabel: 'Retry',
+        actionLabel: tx('Retry'),
         onAction: _load,
       );
     }
@@ -380,7 +425,7 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
             children: [
               Expanded(
                 child: Text(
-                  DateFormat('dd MMM yyyy, hh:mm a').format(r.createdAt),
+                  tx(DateFormat('dd MMM yyyy, hh:mm a').format(r.createdAt)),
                   style: theme.textTheme.titleMedium,
                 ),
               ),
@@ -391,7 +436,7 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: c.withValues(alpha: 0.5)),
                 ),
-                child: Text(r.status.label,
+                child: Text(tx(r.status.label),
                     style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 12)),
               ),
             ],
@@ -400,7 +445,7 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
           LinearProgressIndicator(value: progress, minHeight: 6),
           const SizedBox(height: 4),
           Text(
-            '${r.linesCounted} of ${r.linesTotal} counted · ${r.linesWithVariance} with differences',
+            tx('${r.linesCounted} of ${r.linesTotal} counted · ${r.linesWithVariance} with differences'),
             style: theme.textTheme.bodySmall,
           ),
           if (_actionError != null)
@@ -412,14 +457,14 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
                 color: theme.colorScheme.errorContainer,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text(_actionError!,
+              child: Text(tx(_actionError!),
                   style: TextStyle(color: theme.colorScheme.onErrorContainer)),
             ),
           const SizedBox(height: 8),
           TextField(
             onChanged: _onSearch,
             decoration: InputDecoration(
-              hintText: 'Search medicine or batch number',
+              hintText: tx('Search medicine or batch number'),
               prefixIcon: const Icon(Icons.search),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               isDense: true,
@@ -435,7 +480,7 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
                 ('variance', 'Differences'),
               ])
                 ChoiceChip(
-                  label: Text(v.$2),
+                  label: Text(tx(v.$2)),
                   selected: _view == v.$1,
                   onSelected: (_) => _setView(v.$1),
                 ),
@@ -460,14 +505,17 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
                   : () => _run(() async {
                         await _flush();
                       }),
-              child: Text(_pending.isEmpty ? 'Saved' : 'Save progress'),
+              child: Text(tx(_pending.isEmpty ? 'Saved' : 'Save progress')),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: FilledButton(
-              onPressed: _busy ? null : _submit,
-              child: _busy ? const _Spinner() : const Text('Submit'),
+              key: const Key('count_primary_action'),
+              onPressed: _busy ? null : (AppConfig.canApprove ? _updateStock : _submit),
+              child: _busy
+                  ? const _Spinner()
+                  : Text(tx(AppConfig.canApprove ? 'Update stock' : 'Submit for approval')),
             ),
           ),
         ],
@@ -475,11 +523,11 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
     } else if (AppConfig.canApprove) {
       child = FilledButton(
         onPressed: _busy ? null : _approve,
-        child: _busy ? const _Spinner() : const Text('Approve & post adjustments'),
+        child: _busy ? const _Spinner() : Text(tx('Approve & post adjustments')),
       );
     } else {
-      child = const Text(
-        'Submitted. An owner or manager needs to approve before stock changes.',
+      child = Text(
+        tx('Submitted. An owner or manager needs to approve before stock changes.'),
         textAlign: TextAlign.center,
       );
     }
@@ -522,10 +570,10 @@ class _LineTile extends StatelessWidget {
         vText = 'Matches';
       } else if (variance < 0) {
         vColor = const Color(0xFFC62828);
-        vText = 'Short ${formatQty(-variance)} ${line.baseUnit}';
+        vText = tx('Short ${formatQty(-variance)} ${line.baseUnit}');
       } else {
         vColor = const Color(0xFFEF6C00);
-        vText = 'Extra ${formatQty(variance)} ${line.baseUnit}';
+        vText = tx('Extra ${formatQty(variance)} ${line.baseUnit}');
       }
     }
 
@@ -545,19 +593,19 @@ class _LineTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(line.productName,
+                  Text(tx(line.productName),
                       style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 2),
-                  Text('Batch ${line.batchNumber} · $expiry', style: theme.textTheme.bodySmall),
+                  Text(tx('Batch ${line.batchNumber} · $expiry'), style: theme.textTheme.bodySmall),
                   const SizedBox(height: 4),
-                  Text('System: ${formatQty(line.systemBase)} ${line.baseUnit}',
+                  Text(tx('System: ${formatQty(line.systemBase)} ${line.baseUnit}'),
                       style: theme.textTheme.bodyMedium),
                   const SizedBox(height: 2),
-                  Text(vText,
+                  Text(tx(vText),
                       style: theme.textTheme.bodyMedium
                           ?.copyWith(color: vColor, fontWeight: FontWeight.w600)),
                   if (line.transactionId != null)
-                    Text('Posted · ${line.transactionId}', style: theme.textTheme.bodySmall),
+                    Text(tx('Posted · ${line.transactionId}'), style: theme.textTheme.bodySmall),
                 ],
               ),
             ),
@@ -571,7 +619,7 @@ class _LineTile extends StatelessWidget {
                 textAlign: TextAlign.end,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
-                  labelText: 'Counted',
+                  labelText: tx('Counted'),
                   isDense: true,
                   border: const OutlineInputBorder(),
                   errorText: invalid ? 'Invalid' : null,

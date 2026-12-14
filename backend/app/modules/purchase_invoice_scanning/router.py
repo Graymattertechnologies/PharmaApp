@@ -5,6 +5,7 @@ Database: PostgreSQL (via psycopg v3 + psycopg_pool).
 
 from datetime import date, datetime, timezone
 import logging
+from pathlib import Path
 from typing import Any, Optional
 import uuid
 
@@ -133,17 +134,21 @@ async def upload_purchase_invoice(
     content_type = detect_and_validate_format(file_bytes, safe_filename)
     file_hash = compute_sha256(file_bytes)
 
-    # Duplicate file check (check both active temporary upload sessions AND PostgreSQL)
-    for t_inv in _temp_invoices.values():
+    # Duplicate file check. A bill that was confirmed and saved can never be
+    # uploaded twice. An unsaved review draft of the same file (the user left
+    # the review screen, or scanning went wrong) is simply replaced, so the
+    # shopkeeper can always try the same photo again.
+    for stale_id, t_inv in list(_temp_invoices.items()):
         if t_inv.get("store_id") == store_id and t_inv.get("idempotency_key") == file_hash:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "code": "DUPLICATE_INVOICE_FILE",
-                    "message": "An identical invoice document has already been uploaded",
-                    "invoice_id": t_inv.get("id"),
-                },
-            )
+            _temp_invoices.pop(stale_id, None)
+            stale_file = Path(str(t_inv.get("file_path") or ""))
+            try:
+                if stale_file.is_file():
+                    stale_file.unlink()
+                    if stale_file.parent.is_dir() and not any(stale_file.parent.iterdir()):
+                        stale_file.parent.rmdir()
+            except OSError:
+                logger.warning("Could not remove replaced draft upload %s", stale_file)
     existing_file = await find_invoice_by_file_hash(pool, store_id, file_hash)
     if existing_file:
         raise HTTPException(
@@ -409,6 +414,7 @@ def _build_invoice_response(invoice: dict[str, Any]) -> PurchaseInvoiceResponse:
                 unit_cost_price=rate_val,
                 mrp=mrp_val,
                 tax_rate=float(item.get("tax_percent") or 0.0),
+                discount_percent=item.get("discount_percent") or None,
                 tax_amount=float(item.get("tax_percent") or 0.0) / 100.0 * float(item.get("line_total") or 0.0),
                 line_total=float(item.get("line_total") or 0.0),
                 is_matched=bool(item.get("product_id")),
@@ -454,16 +460,16 @@ async def process_purchase_invoice_ocr(
     invoice_id: str,
     request: Request,
 ) -> PurchaseInvoiceResponse:
-    """Run Tesseract OCR text extraction and OpenAI structured JSON conversion.
+    """Read the invoice with local OCR (RapidOCR, else Tesseract), then NVIDIA/OpenAI if needed.
 
     Safety:
         Persists extracted draft fields with payment_status='UNPAID'.
         Does NOT modify inventory or stock ledgers.
     """
     from app.core.config import get_settings
-    from app.modules.purchase_invoice_scanning.ocr import _custom_extractor, find_tesseract_binary
+    from app.modules.purchase_invoice_scanning.ocr import _custom_extractor, local_ocr_available
     settings = get_settings()
-    has_tess = find_tesseract_binary() is not None or _custom_extractor is not None
+    has_tess = local_ocr_available() or _custom_extractor is not None
     has_nv = bool((settings.nvidia_api_key or "").strip())
     has_oai = bool((settings.openai_api_key or "").strip())
     if not (has_tess or has_nv or has_oai):
@@ -471,7 +477,7 @@ async def process_purchase_invoice_ocr(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={
                 "code": "OCR_NOT_CONFIGURED",
-                "message": "No OCR or AI extraction provider is configured (Tesseract, NVIDIA, or OpenAI). Please install Tesseract or configure API credentials, or use Manual Invoice Entry.",
+                "message": "No OCR or AI extraction provider is configured (RapidOCR/Tesseract, NVIDIA, or OpenAI). Please install RapidOCR or Tesseract, or configure API credentials, or use Manual Invoice Entry.",
             },
         )
 
@@ -562,6 +568,7 @@ async def process_purchase_invoice_ocr(
             "mrp": mrp,
             "purchase_rate": rate,
             "tax_percent": tax,
+            "discount_percent": it.get("discount_percent") or None,
             "line_total": line_total,
         })
 
@@ -1111,8 +1118,35 @@ async def post_confirmed_invoice_to_inventory(
         idempotency_key=idem_key,
     )
     res = await inv_svc.receive_stock(target_doc_store, inward_req)
+
+    # The shop now owes the supplier for this bill: add it to their ledger.
+    from app.modules.supplier_ledger.posting import post_bill_to_ledger
+
+    raw_date = invoice.get("invoice_date")
+    if isinstance(raw_date, datetime):
+        bill_date = raw_date.date()
+    elif isinstance(raw_date, date):
+        bill_date = raw_date
+    else:
+        try:
+            bill_date = date.fromisoformat(str(raw_date)[:10]) if raw_date else None
+        except ValueError:
+            bill_date = None
+    ledger = await post_bill_to_ledger(
+        pool,
+        db,
+        store_id=store_id,
+        supplier_name=str(supplier_name or ""),
+        bill_id=invoice_id,
+        bill_number=str(invoice.get("invoice_number") or invoice_id),
+        bill_date=bill_date,
+        amount=float(invoice.get("grand_total") or 0),
+        notes=f"Supplier bill {invoice.get('invoice_number') or invoice_id}",
+        actor="pharmacist_operator",
+    )
     return {
         "success": True,
+        "supplier_ledger_posted": ledger.get("posted", False),
         "invoice_id": invoice_id,
         "store_id": store_id,
         "transaction_id": res.transaction_id,

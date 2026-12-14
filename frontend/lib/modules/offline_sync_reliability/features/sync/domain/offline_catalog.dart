@@ -1,4 +1,5 @@
 import '../../../l10n/translations.dart';
+import '../../../../../l10n/catalog.dart';
 
 /// Which actions may be queued offline, and how their conflicts may be resolved.
 ///
@@ -44,17 +45,17 @@ class OfflineCatalog {
 
   final Map<String, OfflineOperationSpec> _specs;
 
-  static final OfflineCatalog standard = OfflineCatalog.of(const [
+  static final OfflineCatalog standard = OfflineCatalog.of([
     OfflineOperationSpec(
       module: 'inventory',
       operationType: 'stock_movement',
-      title: 'Stock movement',
+      title: tx('Stock movement'),
       moduleLabel: 'Inventory',
     ),
     OfflineOperationSpec(
       module: 'shop',
       operationType: 'profile_update',
-      title: 'Shop profile edit',
+      title: tx('Shop profile edit'),
       moduleLabel: 'Shop profile',
       allowKeepDeviceVersion: true,
       fieldLabels: {'name': 'Shop name', 'phone': 'Shop phone', 'address': 'Address', 'email': 'Email'},

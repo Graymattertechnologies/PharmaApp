@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:pharmacy_app/core/services/mock_data_service.dart';
 import 'package:pharmacy_app/core/theme/colors.dart';
 import '../models/sales_report.dart';
+import '../../../l10n/catalog.dart';
 
 /// Minimalistic, aesthetic card for reviewing and editing extracted sales lines.
 class SalesLineCard extends StatefulWidget {
@@ -64,10 +65,11 @@ class _SalesLineCardState extends State<SalesLineCard> {
     final bool needsAttention = line.needsResolution || isUnmatched || isUnitUnclear;
 
     final mockData = MockDataService();
-    final combinedStock = mockData.getCombinedStockForGeneric(
-      line.genericName,
-      fallbackProductId: line.matchedProductId,
-    );
+    final combinedStock = line.knownShopStock ??
+        mockData.getCombinedStockForGeneric(
+          line.genericName,
+          fallbackProductId: line.matchedProductId,
+        );
     final matchedMeds = mockData.getMedicinesForGeneric(
       line.genericName,
       fallbackProductId: line.matchedProductId,
@@ -182,7 +184,7 @@ class _SalesLineCardState extends State<SalesLineCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        genericTitle,
+                        tx(genericTitle),
                         style: const TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
@@ -222,7 +224,7 @@ class _SalesLineCardState extends State<SalesLineCard> {
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
-                                'Available: $combinedStock tabs',
+                                tx('Available: $combinedStock tabs'),
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 10,
@@ -245,8 +247,8 @@ class _SalesLineCardState extends State<SalesLineCard> {
                           ),
                         ],
                       ] else ...[
-                        const Text(
-                          'Unmatched medicine • Please map with catalogue',
+                        Text(
+                          tx('Unmatched medicine • Please map with catalogue'),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
@@ -281,7 +283,7 @@ class _SalesLineCardState extends State<SalesLineCard> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              isUnmatched ? 'Match' : 'Change',
+                              tx(isUnmatched ? 'Match' : 'Change'),
                               style: const TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
@@ -295,10 +297,10 @@ class _SalesLineCardState extends State<SalesLineCard> {
                     const SizedBox(height: 3),
                     InkWell(
                       onTap: widget.onEditNameManually,
-                      child: const Padding(
+                      child: Padding(
                         padding: EdgeInsets.symmetric(vertical: 2.0, horizontal: 2.0),
                         child: Text(
-                          'Edit name',
+                          tx('Edit name'),
                           style: TextStyle(
                             color: AppColors.matchaDeep,
                             fontSize: 11,
@@ -330,9 +332,9 @@ class _SalesLineCardState extends State<SalesLineCard> {
                       size: 15,
                     ),
                     const SizedBox(width: 6),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Confirm unit:',
+                        tx('Confirm unit:'),
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 11.5,
@@ -358,8 +360,8 @@ class _SalesLineCardState extends State<SalesLineCard> {
                 final qtyAndUnitRow = Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
-                      'Qty',
+                    Text(
+                      tx('Qty'),
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
@@ -411,12 +413,12 @@ class _SalesLineCardState extends State<SalesLineCard> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _buildUnitOption(
-                            label: 'Strip',
+                            label: tx('Strip'),
                             isSelected: isStrip,
                             onTap: () => widget.onUnitChanged('strip'),
                           ),
                           _buildUnitOption(
-                            label: 'Tablet',
+                            label: tx('Tablet'),
                             isSelected: isTablet,
                             onTap: () => widget.onUnitChanged('tablet'),
                           ),
@@ -439,9 +441,9 @@ class _SalesLineCardState extends State<SalesLineCard> {
                       ),
                     ),
                     Text(
-                      isStrip
-                          ? '(${line.quantity} strips × ${line.unitsPerPack} tabs)'
-                          : (isTablet ? '(${line.quantity} loose tablets)' : 'Unit unconfirmed'),
+                      tx(isStrip
+                          ? tx('(${line.quantity} strips × ${line.unitsPerPack} tabs)')
+                          : (isTablet ? tx('(${line.quantity} loose tablets)') : 'Unit unconfirmed')),
                       style: const TextStyle(
                         fontSize: 10,
                         color: Color(0xFF64748B),
@@ -510,7 +512,7 @@ class _SalesLineCardState extends State<SalesLineCard> {
           ),
           const SizedBox(width: 3.5),
           Text(
-            label,
+            tx(label),
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w600,
@@ -533,7 +535,7 @@ class _SalesLineCardState extends State<SalesLineCard> {
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
-          label,
+          tx(label),
           style: const TextStyle(
             fontSize: 10.5,
             fontWeight: FontWeight.w700,
@@ -559,7 +561,7 @@ class _SalesLineCardState extends State<SalesLineCard> {
           borderRadius: BorderRadius.circular(5),
         ),
         child: Text(
-          label,
+          tx(label),
           style: TextStyle(
             fontSize: 11,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../l10n/catalog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -36,13 +37,13 @@ class _OperationDetailsScreenState extends ConsumerState<OperationDetailsScreen>
 
   void _snack(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(SnackBar(content: Text(tx(text))));
 
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(operationProvider(widget.operationId));
     return Scaffold(
-      appBar: AppBar(title: Text(SyncStrings.operationDetails)),
+      appBar: AppBar(title: Text(tx(SyncStrings.operationDetails))),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => StateMessage(
@@ -95,7 +96,7 @@ class _OperationDetailsScreenState extends ConsumerState<OperationDetailsScreen>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(op.title(catalog), style: t.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+        Text(tx(op.title(catalog)), style: t.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 12),
         StatusBanner(text: op.bannerText(config), tone: op.tone),
         const SizedBox(height: 12),
@@ -105,16 +106,16 @@ class _OperationDetailsScreenState extends ConsumerState<OperationDetailsScreen>
             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: scheme.outlineVariant))),
             child: Row(
               children: [
-                Expanded(child: Text(label, style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))),
-                Expanded(child: Text(value, style: t.bodyMedium)),
+                Expanded(child: Text(tx(label), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))),
+                Expanded(child: Text(tx(value), style: t.bodyMedium)),
               ],
             ),
           ),
         const SizedBox(height: 20),
-        Text(failed ? SyncStrings.whatYouCanDo : SyncStrings.nextAction,
+        Text(tx(failed ? SyncStrings.whatYouCanDo : SyncStrings.nextAction),
             style: t.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
-        Text(op.nextActionText(config, catalog), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+        Text(tx(op.nextActionText(config, catalog)), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
         const SizedBox(height: 20),
         ..._actions(context, op, online),
       ],
@@ -125,40 +126,40 @@ class _OperationDetailsScreenState extends ConsumerState<OperationDetailsScreen>
     Widget gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 12), child: w);
     final viewCanonical = OutlinedButton(
       onPressed: op.serverResourceId == null ? null : () => _showCanonical(context, op),
-      child: Text(SyncStrings.viewCanonical),
+      child: Text(tx(SyncStrings.viewCanonical)),
     );
     final copyId = OutlinedButton(
       onPressed: () async {
         await Clipboard.setData(ClipboardData(text: op.clientOperationId));
         _snack(SyncStrings.copied);
       },
-      child: Text(SyncStrings.copyOperationId),
+      child: Text(tx(SyncStrings.copyOperationId)),
     );
     final support = OutlinedButton(
       onPressed: () => context.push(Uri(path: '/support/new', queryParameters: {
         'operationId': op.clientOperationId,
         'module': op.module,
       }).toString()),
-      child: Text(SyncStrings.contactSupport),
+      child: Text(tx(SyncStrings.contactSupport)),
     );
 
     return switch (op.state) {
       OpState.retryWait => [
           gap(FilledButton(
             onPressed: online && !_retrying ? _retry : null,
-            child: Text(_retrying ? SyncStrings.retrying : SyncStrings.retryNow),
+            child: Text(tx(_retrying ? SyncStrings.retrying : SyncStrings.retryNow)),
           )),
-          if (canCancel(op)) gap(OutlinedButton(onPressed: () => confirmCancel(context, ref, op), child: Text(SyncStrings.cancel))),
+          if (canCancel(op)) gap(OutlinedButton(onPressed: () => confirmCancel(context, ref, op), child: Text(tx(SyncStrings.cancel)))),
           gap(viewCanonical),
         ],
       OpState.queued => [
-          gap(OutlinedButton(onPressed: () => confirmCancel(context, ref, op), child: Text(SyncStrings.cancel))),
+          gap(OutlinedButton(onPressed: () => confirmCancel(context, ref, op), child: Text(tx(SyncStrings.cancel)))),
           gap(copyId),
         ],
       OpState.failedPermanent => [
           gap(FilledButton(
             onPressed: () => _snack(SyncStrings.correctDataHint(ref.read(offlineCatalogProvider).moduleLabel(op.module))),
-            child: Text(SyncStrings.correctData),
+            child: Text(tx(SyncStrings.correctData)),
           )),
           gap(support),
           gap(copyId),
@@ -166,7 +167,7 @@ class _OperationDetailsScreenState extends ConsumerState<OperationDetailsScreen>
       OpState.conflict => [
           gap(FilledButton(
             onPressed: () => context.push('/sync/conflicts/${op.clientOperationId}'),
-            child: Text(SyncStrings.review),
+            child: Text(tx(SyncStrings.review)),
           )),
           gap(copyId),
         ],
@@ -186,14 +187,14 @@ class _OperationDetailsScreenState extends ConsumerState<OperationDetailsScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(SyncStrings.canonicalTitle, style: Theme.of(ctx).textTheme.titleMedium),
+            Text(tx(SyncStrings.canonicalTitle), style: Theme.of(ctx).textTheme.titleMedium),
             const SizedBox(height: 12),
-            Text(SyncStrings.canonicalModule(catalog.moduleLabel(op.module))),
-            Text(SyncStrings.canonicalServerId(op.serverResourceId ?? '')),
-            if (op.serverVersion != null) Text(SyncStrings.canonicalVersion(op.serverVersion!)),
+            Text(tx(SyncStrings.canonicalModule(catalog.moduleLabel(op.module)))),
+            Text(tx(SyncStrings.canonicalServerId(op.serverResourceId ?? ''))),
+            if (op.serverVersion != null) Text(tx(SyncStrings.canonicalVersion(op.serverVersion!))),
             const SizedBox(height: 12),
             Text(
-              SyncStrings.canonicalNote(catalog.moduleLabel(op.module)),
+              tx(SyncStrings.canonicalNote(catalog.moduleLabel(op.module))),
               style: Theme.of(ctx).textTheme.bodySmall,
             ),
           ],

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../../l10n/catalog.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -49,7 +50,7 @@ class CatalogueService extends ChangeNotifier {
         if (text is String && text.isNotEmpty) return text;
       }
     } catch (_) {}
-    return 'Could not save (error ${res.statusCode}). Try again.';
+    return tx('Could not save (error ${res.statusCode}). Try again.');
   }
 
   Map<String, dynamic> _payload(Medicine med, {int? lowStockThreshold}) => {
@@ -219,7 +220,7 @@ class CatalogueService extends ChangeNotifier {
     }
     if (hasDuplicateActive(name: name, strength: strength, form: form)) {
       throw Exception(
-        'An active medicine with name "$name", strength "$strength", and form "$form" already exists.',
+        tx('An active medicine with name "$name", strength "$strength", and form "$form" already exists.'),
       );
     }
 

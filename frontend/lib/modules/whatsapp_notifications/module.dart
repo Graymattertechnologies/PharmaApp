@@ -4,6 +4,7 @@ import '../../app_scope.dart';
 import '../../screens/notifications_screen.dart';
 import '../../screens/refills_due_screen.dart';
 import '../../screens/reminder_settings_screen.dart';
+import '../../l10n/catalog.dart';
 
 export '../../reminders/bulk_queue.dart';
 export '../../reminders/bulk_reminder_planner.dart';
@@ -45,18 +46,18 @@ class _WhatsappNotificationsScreenState
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.medication_liquid_outlined),
-            label: 'Refills Due',
+            label: tx('Refills Due'),
           ),
           NavigationDestination(
             icon: Icon(Icons.notifications_outlined),
-            label: 'Alerts',
+            label: tx('Alerts'),
           ),
           NavigationDestination(
             icon: Icon(Icons.tune_outlined),
-            label: 'Settings',
+            label: tx('Settings'),
           ),
         ],
       ),

@@ -5,6 +5,7 @@ import '../models/enums.dart';
 import '../models/fefo_allocation_model.dart';
 import '../models/unit_conversion_model.dart';
 import '../services/inventory_service.dart';
+import '../../../l10n/catalog.dart';
 
 class PostMovementDialog extends StatefulWidget {
   final InventoryService service;
@@ -141,7 +142,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
     } catch (e) {
       setState(() {
         _isSimulatingFefo = false;
-        _errorMessage = 'FEFO simulation failed: $e';
+        _errorMessage = tx('FEFO simulation failed: $e');
       });
     }
   }
@@ -216,7 +217,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Posted ${_selectedMovementType.label} to stock ledger successfully.',
+            tx('Posted ${_selectedMovementType.label} to stock ledger successfully.'),
           ),
           backgroundColor: AppTheme.primaryTeal,
           behavior: SnackBarBehavior.floating,
@@ -256,11 +257,11 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Post Stock Movement',
+                      tx('Post Stock Movement'),
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -268,7 +269,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                       ),
                     ),
                     Text(
-                      'Multi-Unit Conversions & FEFO Auto-Allocation',
+                      tx('Multi-Unit Conversions & FEFO Auto-Allocation'),
                       style: TextStyle(fontSize: 11, color: AppTheme.slateMuted),
                     ),
                   ],
@@ -294,7 +295,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        _errorMessage!,
+                        tx(_errorMessage!),
                         style: const TextStyle(
                           color: AppTheme.roseDanger,
                           fontSize: 12,
@@ -309,8 +310,8 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
             ],
 
             // Movement Type Selector
-            const Text(
-              'Movement Type',
+            Text(
+              tx('Movement Type'),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
             ),
             const SizedBox(height: 6),
@@ -354,8 +355,8 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
             const SizedBox(height: 12),
 
             // Medicine Selector
-            const Text(
-              'Medicine',
+            Text(
+              tx('Medicine'),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
             ),
             const SizedBox(height: 6),
@@ -394,8 +395,8 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
             const SizedBox(height: 12),
 
             // Batch Selector (or FEFO Inferred)
-            const Text(
-              'Target Batch Lot',
+            Text(
+              tx('Target Batch Lot'),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
             ),
             const SizedBox(height: 6),
@@ -411,14 +412,14 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                   value: _selectedBatchId,
                   isExpanded: true,
                   items: [
-                    const DropdownMenuItem<String?>(
+                    DropdownMenuItem<String?>(
                       value: null,
                       child: Row(
                         children: [
                           Icon(Icons.auto_awesome, size: 14, color: AppTheme.amberWarning),
                           SizedBox(width: 6),
                           Text(
-                            'Automatic / FEFO Allocation Engine',
+                            tx('Automatic / FEFO Allocation Engine'),
                             style: TextStyle(fontSize: 13, color: AppTheme.amberWarning, fontWeight: FontWeight.w600),
                           ),
                         ],
@@ -428,7 +429,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                       return DropdownMenuItem<String?>(
                         value: b.id,
                         child: Text(
-                          'Lot ${b.batchNumber} (Stock: ${b.currentQuantity.toStringAsFixed(0)} ${b.baseUnit})',
+                          tx('Lot ${b.batchNumber} (Stock: ${b.currentQuantity.toStringAsFixed(0)} ${b.baseUnit})'),
                           style: const TextStyle(fontSize: 13, color: AppTheme.slateDark),
                         ),
                       );
@@ -454,8 +455,8 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Quantity',
+                      Text(
+                        tx('Quantity'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
                       ),
                       const SizedBox(height: 6),
@@ -480,8 +481,8 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Packaging Unit',
+                      Text(
+                        tx('Packaging Unit'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
                       ),
                       const SizedBox(height: 6),
@@ -499,7 +500,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                             items: _availablePackagingUnits.map((u) {
                               return DropdownMenuItem<String>(
                                 value: u,
-                                child: Text(u, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                child: Text(tx(u), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                               );
                             }).toList(),
                             onChanged: (val) {
@@ -540,9 +541,9 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      isConverted
-                          ? 'Converted: ${_quantityController.text} $_selectedUnit = ${conversion.convertedQuantity.toStringAsFixed(1)} $baseUnit (${conversion.notes})'
-                          : 'Canonical Base Units: ${conversion.convertedQuantity.toStringAsFixed(1)} $baseUnit (1:1 direct ratio)',
+                      tx(isConverted
+                          ? tx('Converted: ${_quantityController.text} $_selectedUnit = ${conversion.convertedQuantity.toStringAsFixed(1)} $baseUnit (${conversion.notes})')
+                          : tx('Canonical Base Units: ${conversion.convertedQuantity.toStringAsFixed(1)} $baseUnit (1:1 direct ratio)')),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -568,7 +569,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                     ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.analytics_outlined, size: 16, color: AppTheme.primaryTeal),
                 label: Text(
-                  _isSimulatingFefo ? 'Simulating Allocation...' : 'Preview FEFO Allocation Plan',
+                  tx(_isSimulatingFefo ? 'Simulating Allocation...' : 'Preview FEFO Allocation Plan'),
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.primaryTeal),
                 ),
               ),
@@ -592,7 +593,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'FEFO Allocation Plan (${_fefoPreview!.allocations.length} lots)',
+                            tx('FEFO Allocation Plan (${_fefoPreview!.allocations.length} lots)'),
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.slateDark),
                           ),
                           Container(
@@ -602,7 +603,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              _fefoPreview!.isFullyFulfillable ? 'Fully Fulfillable' : 'Shortage: ${_fefoPreview!.shortage} $baseUnit',
+                              tx(_fefoPreview!.isFullyFulfillable ? 'Fully Fulfillable' : tx('Shortage: ${_fefoPreview!.shortage} $baseUnit')),
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
@@ -614,7 +615,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Unexpired stock available: ${_fefoPreview!.totalAvailableUnexpired} $baseUnit | Required: ${_fefoPreview!.baseQuantityRequired} $baseUnit',
+                        tx('Unexpired stock available: ${_fefoPreview!.totalAvailableUnexpired} $baseUnit | Required: ${_fefoPreview!.baseQuantityRequired} $baseUnit'),
                         style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
                       ),
                       const Divider(height: 16, color: AppTheme.slateBorder),
@@ -637,7 +638,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '(Rem: ${a.remainingBatchQuantity.toStringAsFixed(0)})',
+                                tx('(Rem: ${a.remainingBatchQuantity.toStringAsFixed(0)})'),
                                 style: const TextStyle(fontSize: 10, color: AppTheme.slateMuted),
                               ),
                             ],
@@ -658,8 +659,8 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Source Document',
+                      Text(
+                        tx('Source Document'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
                       ),
                       const SizedBox(height: 6),
@@ -678,7 +679,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                               return DropdownMenuItem<SourceDocumentType>(
                                 value: d,
                                 child: Text(
-                                  d.label,
+                                  tx(d.label),
                                   style: const TextStyle(fontSize: 12, color: AppTheme.slateDark),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -702,8 +703,8 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Document #',
+                      Text(
+                        tx('Document #'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
                       ),
                       const SizedBox(height: 6),
@@ -721,15 +722,15 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
             const SizedBox(height: 12),
 
             // Reason / Audit Notes
-            const Text(
-              'Audit Reason / Notes',
+            Text(
+              tx('Audit Reason / Notes'),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
             ),
             const SizedBox(height: 6),
             TextField(
               controller: _notesController,
-              decoration: const InputDecoration(
-                hintText: 'e.g. Counter sales dispense / audit variance',
+              decoration: InputDecoration(
+                hintText: tx('e.g. Counter sales dispense / audit variance'),
               ),
             ),
             const SizedBox(height: 12),
@@ -741,17 +742,17 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Idempotency Key (Deduplication)',
+                    Text(
+                      tx('Idempotency Key (Deduplication)'),
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
                     ),
                     InkWell(
                       onTap: _regenerateIdemKey,
-                      child: const Row(
+                      child: Row(
                         children: [
                           Icon(Icons.refresh, size: 12, color: AppTheme.primaryTeal),
                           SizedBox(width: 2),
-                          Text('Refresh Key', style: TextStyle(fontSize: 11, color: AppTheme.primaryTeal)),
+                          Text(tx('Refresh Key'), style: TextStyle(fontSize: 11, color: AppTheme.primaryTeal)),
                         ],
                       ),
                     ),
@@ -772,7 +773,7 @@ class _PostMovementDialogState extends State<PostMovementDialog> {
             ElevatedButton.icon(
               onPressed: _submit,
               icon: const Icon(Icons.send_rounded, size: 18),
-              label: const Text('Post to Authoritative Stock Ledger'),
+              label: Text(tx('Post to Authoritative Stock Ledger')),
             ),
           ],
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/catalog.dart';
 
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
@@ -43,12 +44,12 @@ class POLineItemCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.productName,
+                      tx(item.productName),
                       style: AppTypography.bodyStrong.copyWith(fontSize: 15),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'ID: ${item.productId} • Unit: ${item.unit}',
+                      tx('ID: ${item.productId} • Unit: ${item.unit}'),
                       style: AppTypography.caption.copyWith(color: AppColors.inkSoft),
                     ),
                   ],
@@ -77,7 +78,7 @@ class POLineItemCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Qty: ${item.orderedQuantity} ${item.unit} @ ₹${item.unitRateRupees.toStringAsFixed(2)}',
+                tx('Qty: ${item.orderedQuantity} ${item.unit} @ ₹${item.unitRateRupees.toStringAsFixed(2)}'),
                 style: AppTypography.caption.copyWith(color: AppColors.ink),
               ),
               Text(
@@ -108,7 +109,7 @@ class POLineItemCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  '${item.receivedQuantity}/${item.orderedQuantity} rcvd',
+                  tx('${item.receivedQuantity}/${item.orderedQuantity} rcvd'),
                   style: AppTypography.caption.copyWith(
                     fontWeight: FontWeight.w600,
                     color: progress >= 1.0 ? AppColors.matchaDeep : AppColors.inkSoft,
@@ -126,7 +127,7 @@ class POLineItemCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                'Batch: ${item.batchId}',
+                tx('Batch: ${item.batchId}'),
                 style: const TextStyle(fontSize: 11, color: AppColors.matchaDeep, fontWeight: FontWeight.w600),
               ),
             ),

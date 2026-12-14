@@ -13,11 +13,13 @@ import '../../../core/ui/entity_card.dart';
 import '../../../core/ui/money_text.dart';
 import '../../../core/ui/search_field.dart';
 import '../../../core/ui/filter_chips_row.dart';
+import '../../supplier_ledger/screens/central_supplier_ledger_screen.dart';
 import 'supplier_form_screen.dart';
 import '../../purchase_orders/screens/create_po_screen.dart';
 import '../../purchase_orders/screens/po_detail_screen.dart';
 import '../../purchase_orders/screens/order_tracking_timeline_screen.dart';
 import '../../purchase_orders/screens/po_list_screen.dart';
+import '../../../l10n/catalog.dart';
 
 /// Screen 2 & Screen 10 — Supplier Detail & Supplier Purchase History
 /// Displays supplier information, contacts, address, metrics, and complete
@@ -105,6 +107,21 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
             ),
             actions: [
               IconButton(
+                key: const Key('supplier_detail_ledger'),
+                tooltip: tx('Ledger & payments'),
+                icon: const Icon(Icons.account_balance_wallet_outlined),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SupplierLedgerScreen(
+                        supplierId: supplier.id,
+                        supplierName: supplier.name,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              IconButton(
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () {
                   Navigator.of(context).push(
@@ -133,7 +150,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                   ),
                   child: ElevatedButton.icon(
                     icon: const Icon(Icons.add),
-                    label: Text(strings.newPurchaseOrder),
+                    label: Text(tx(strings.newPurchaseOrder)),
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
@@ -174,7 +191,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              supplier.supplierCode,
+                              tx(supplier.supplierCode),
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
@@ -194,7 +211,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        supplier.name,
+                        tx(supplier.name),
                         style: AppTypography.title.copyWith(fontSize: 20),
                       ),
                       const SizedBox(height: 6),
@@ -207,7 +224,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            supplier.contactPerson ?? 'No contact person',
+                            tx(supplier.contactPerson ?? 'No contact person'),
                             style: AppTypography.body,
                           ),
                         ],
@@ -221,7 +238,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                             color: AppColors.inkSoft,
                           ),
                           const SizedBox(width: 6),
-                          Text(supplier.phone, style: AppTypography.body),
+                          Text(tx(supplier.phone), style: AppTypography.body),
                           const Spacer(),
                           TextButton.icon(
                             style: TextButton.styleFrom(
@@ -232,11 +249,11 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                               minimumSize: Size.zero,
                             ),
                             icon: const Icon(Icons.call, size: 16),
-                            label: Text(strings.callSupplier),
+                            label: Text(tx(strings.callSupplier)),
                             onPressed: () {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Dialing ${supplier.phone}…'),
+                                  content: Text(tx('Dialing ${supplier.phone}…')),
                                   duration: const Duration(seconds: 1),
                                 ),
                               );
@@ -326,7 +343,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                 if (allSupplierPOs.isNotEmpty) ...[
                   // In-supplier search bar
                   SearchField(
-                    hintText: 'Search within supplier orders…',
+                    hintText: tx('Search within supplier orders…'),
                     onChanged: (q) => setState(() => _poSearchQuery = q),
                   ),
                   const SizedBox(height: 10),
@@ -372,12 +389,12 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'No purchase orders yet for this supplier',
+                            tx('No purchase orders yet for this supplier'),
                             style: AppTypography.bodyStrong,
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Create a draft PO to begin procuring medicines.',
+                            tx('Create a draft PO to begin procuring medicines.'),
                             style: AppTypography.caption,
                           ),
                         ],
@@ -403,7 +420,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'No matching orders found',
+                            tx('No matching orders found'),
                             style: AppTypography.bodyStrong,
                           ),
                           const SizedBox(height: 6),
@@ -414,7 +431,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                                 _poFilter = POFilter.all;
                               });
                             },
-                            child: Text(strings.clearFilters),
+                            child: Text(tx(strings.clearFilters)),
                           ),
                         ],
                       ),
@@ -433,12 +450,12 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                         leadingIcon: Icons.receipt_outlined,
                         leftAccentColor: isPending ? AppColors.chai : null,
                         subtitle1:
-                            '${po.orderDate.day}/${po.orderDate.month}/${po.orderDate.year} • ${po.items.length} items',
+                            tx('${po.orderDate.day}/${po.orderDate.month}/${po.orderDate.year} • ${po.items.length} items'),
                         subtitle2: isPending
-                            ? 'Awaiting delivery • Remaining: ${po.totalRemainingQuantity} / ${po.totalOrderedQuantity} units'
+                            ? tx('Awaiting delivery • Remaining: ${po.totalRemainingQuantity} / ${po.totalOrderedQuantity} units')
                             : (po.status == POStatus.received
-                                  ? 'Fully received (${po.totalReceivedQuantity} units)'
-                                  : 'Total: ${po.totalOrderedQuantity} units'),
+                                  ? tx('Fully received (${po.totalReceivedQuantity} units)')
+                                  : tx('Total: ${po.totalOrderedQuantity} units')),
                         trailing: Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -494,8 +511,8 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 110, child: Text(label, style: AppTypography.label)),
-        Expanded(child: Text(value, style: AppTypography.bodyStrong)),
+        SizedBox(width: 110, child: Text(tx(label), style: AppTypography.label)),
+        Expanded(child: Text(tx(value), style: AppTypography.bodyStrong)),
       ],
     );
   }

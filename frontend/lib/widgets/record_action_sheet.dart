@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../features/camera/screens/camera_capture_screen.dart';
 import '../modules/purchase_invoice_scanning/module.dart';
+import '../l10n/catalog.dart';
 
 /// The centre ＋ button: one place to record anything that changes stock or
 /// money. Replaces the old floating "New Bill" bar and the Scan tab.
@@ -40,13 +41,13 @@ class RecordActionSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Record something',
+            Text(
+              tx('Record something'),
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
-            const Text(
-              'What happened at the counter?',
+            Text(
+              tx('What happened at the counter?'),
               style: TextStyle(color: Colors.black54),
             ),
             const SizedBox(height: 16),
@@ -61,38 +62,30 @@ class RecordActionSheet extends StatelessWidget {
                 _ActionTile(
                   key: const Key('record_new_bill'),
                   icon: Icons.receipt_rounded,
-                  title: 'New bill',
-                  subtitle: 'Sell to a customer',
+                  title: tx('New bill'),
+                  subtitle: tx('Sell to a customer'),
                   color: const Color(0xFF0B4F3A),
                   onTap: () => goNamed('/new-bill'),
                 ),
                 _ActionTile(
                   key: const Key('record_scan_supplier_bill'),
                   icon: Icons.document_scanner_outlined,
-                  title: 'Scan supplier bill',
-                  subtitle: 'Stock in',
+                  title: tx('Scan supplier bill'),
+                  subtitle: tx('Stock in'),
                   color: const Color(0xFF1D4ED8),
                   onTap: () => go(() => const PurchaseInvoiceScanningScreen()),
                 ),
                 _ActionTile(
                   key: const Key('record_scan_sales_register'),
                   icon: Icons.point_of_sale_rounded,
-                  title: 'Scan sales register',
-                  subtitle: 'Stock out',
+                  title: tx('Scan sales register'),
+                  subtitle: tx('Stock out'),
                   color: const Color(0xFFB45309),
                   onTap: () => go(
                     () => const CameraCaptureScreen(
                       scanType: DocumentScanType.salesReport,
                     ),
                   ),
-                ),
-                _ActionTile(
-                  key: const Key('record_adjust_stock'),
-                  icon: Icons.edit_note_rounded,
-                  title: 'Add or adjust stock',
-                  subtitle: 'Enter it by hand',
-                  color: const Color(0xFF6D28D9),
-                  onTap: () => goNamed('/scan'),
                 ),
               ],
             ),
@@ -145,7 +138,7 @@ class _ActionTile extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                title,
+                tx(title),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -154,7 +147,7 @@ class _ActionTile extends StatelessWidget {
                 ),
               ),
               Text(
-                subtitle,
+                tx(subtitle),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12, color: Colors.black54),

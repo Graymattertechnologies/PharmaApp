@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/stock_balance_model.dart';
 import '../services/inventory_service.dart';
+import '../../../l10n/catalog.dart';
 
 class ReorderThresholdDialog extends StatefulWidget {
   final InventoryService service;
@@ -118,7 +119,7 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
       Navigator.of(context).pop(true);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Thresholds for ${widget.item.productName} updated successfully.'),
+          content: Text(tx('Thresholds for ${widget.item.productName} updated successfully.')),
           backgroundColor: AppTheme.primaryTealDark,
           behavior: SnackBarBehavior.floating,
         ),
@@ -157,12 +158,12 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Row(
+                        Row(
                           children: [
                             Icon(Icons.tune, color: AppTheme.primaryTealDark, size: 20),
                             SizedBox(width: 8),
                             Text(
-                              'Configure Reorder Thresholds',
+                              tx('Configure Reorder Thresholds'),
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
@@ -191,7 +192,7 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            widget.item.productName,
+                            tx(widget.item.productName),
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -203,11 +204,11 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'Available Unexpired Stock: ${widget.item.unexpiredQuantity.toStringAsFixed(0)} ${widget.item.baseUnit}',
+                                tx('Available Unexpired Stock: ${widget.item.unexpiredQuantity.toStringAsFixed(0)} ${widget.item.baseUnit}'),
                                 style: const TextStyle(fontSize: 11, color: AppTheme.slateBody, fontWeight: FontWeight.w600),
                               ),
                               Text(
-                                'Total: ${widget.item.totalQuantity.toStringAsFixed(0)} ${widget.item.baseUnit}',
+                                tx('Total: ${widget.item.totalQuantity.toStringAsFixed(0)} ${widget.item.baseUnit}'),
                                 style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
                               ),
                             ],
@@ -234,7 +235,7 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                _errorMessage!,
+                                tx(_errorMessage!),
                                 style: const TextStyle(fontSize: 11, color: AppTheme.roseDanger, fontWeight: FontWeight.w600),
                               ),
                             ),
@@ -250,7 +251,7 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Reorder Point (${widget.item.baseUnit})',
+                                tx('Reorder Point (${widget.item.baseUnit})'),
                                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark),
                               ),
                               const SizedBox(height: 4),
@@ -274,7 +275,7 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Safety Stock Level (${widget.item.baseUnit})',
+                                tx('Safety Stock Level (${widget.item.baseUnit})'),
                                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark),
                               ),
                               const SizedBox(height: 4),
@@ -305,7 +306,7 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Reorder Quantity (${widget.item.baseUnit})',
+                                tx('Reorder Quantity (${widget.item.baseUnit})'),
                                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark),
                               ),
                               const SizedBox(height: 4),
@@ -328,8 +329,8 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Supplier Lead Time (Days)',
+                              Text(
+                                tx('Supplier Lead Time (Days)'),
                                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark),
                               ),
                               const SizedBox(height: 4),
@@ -353,7 +354,7 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
                     const SizedBox(height: 12),
 
                     // Max Stock Level
-                    const Text('Max Stock Level (Optional Ceiling)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
+                    Text(tx('Max Stock Level (Optional Ceiling)'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
                     const SizedBox(height: 4),
                     TextFormField(
                       controller: _maxStockController,
@@ -364,7 +365,7 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
                     const SizedBox(height: 12),
 
                     // Notes
-                    const Text('Procurement Notes (Optional)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
+                    Text(tx('Procurement Notes (Optional)'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
                     const SizedBox(height: 4),
                     TextFormField(
                       controller: _notesController,
@@ -385,7 +386,7 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
                               side: const BorderSide(color: AppTheme.slateBorder),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             ),
-                            child: const Text('Cancel', style: TextStyle(fontSize: 12, color: AppTheme.slateDark, fontWeight: FontWeight.w600)),
+                            child: Text(tx('Cancel'), style: TextStyle(fontSize: 12, color: AppTheme.slateDark, fontWeight: FontWeight.w600)),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -401,7 +402,7 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
                             ),
                             child: _isSubmitting
                                 ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                : const Text('Save Thresholds', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                : Text(tx('Save Thresholds'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                           ),
                         ),
                       ],

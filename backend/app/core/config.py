@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     # Module 4 OCR, NVIDIA & OpenAI Integration
     ocr_provider_order: str = "tesseract,nvidia,openai"
     tesseract_cmd: str = ""
+    # Barcode lookup (PR #15): free product databases are asked only when a
+    # scanned code is not in the master catalogue; results are cached.
+    barcode_external_lookup: bool = True
+    barcode_lookup_timeout_seconds: float = 5.0
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
     openai_base_url: str = "https://api.openai.com/v1"

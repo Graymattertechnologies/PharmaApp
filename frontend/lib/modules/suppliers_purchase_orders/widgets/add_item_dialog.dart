@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../models/purchase_order.dart';
+import '../../../l10n/catalog.dart';
 
 class AddItemDialog extends StatefulWidget {
   final POLineItem? initialItem;
@@ -113,7 +114,7 @@ class _AddItemDialogState extends State<AddItemDialog> {
 
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text(isEditing ? 'Edit Line Item' : 'Add Medicine Item', style: AppTypography.screenTitle.copyWith(fontSize: 18)),
+      title: Text(tx(isEditing ? 'Edit Line Item' : 'Add Medicine Item'), style: AppTypography.screenTitle.copyWith(fontSize: 18)),
       content: SingleChildScrollView(
         child: SizedBox(
           width: 420,
@@ -124,7 +125,7 @@ class _AddItemDialogState extends State<AddItemDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!isEditing) ...[
-                  Text('Quick Select:', style: AppTypography.caption.copyWith(fontWeight: FontWeight.w700)),
+                  Text(tx('Quick Select:'), style: AppTypography.caption.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -132,7 +133,7 @@ class _AddItemDialogState extends State<AddItemDialog> {
                     children: _quickMedicines.map((m) {
                       final isSelected = _idCtrl.text == m['id'];
                       return ChoiceChip(
-                        label: Text(m['name'], style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : AppColors.ink)),
+                        label: Text(tx(m['name']), style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : AppColors.ink)),
                         selected: isSelected,
                         selectedColor: AppColors.matchaDeep,
                         backgroundColor: AppColors.canvas,
@@ -144,9 +145,9 @@ class _AddItemDialogState extends State<AddItemDialog> {
                 ],
                 TextFormField(
                   controller: _nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Medicine Name *',
-                    hintText: 'e.g. Dolo 650mg',
+                  decoration: InputDecoration(
+                    labelText: tx('Medicine Name *'),
+                    hintText: tx('e.g. Dolo 650mg'),
                     border: OutlineInputBorder(),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter medicine name' : null,
@@ -154,9 +155,9 @@ class _AddItemDialogState extends State<AddItemDialog> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _idCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Product ID *',
-                    hintText: 'e.g. MED-000101',
+                  decoration: InputDecoration(
+                    labelText: tx('Product ID *'),
+                    hintText: tx('e.g. MED-000101'),
                     border: OutlineInputBorder(),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Product ID is required' : null,
@@ -169,8 +170,8 @@ class _AddItemDialogState extends State<AddItemDialog> {
                       child: TextFormField(
                         controller: _qtyCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Quantity *',
+                        decoration: InputDecoration(
+                          labelText: tx('Quantity *'),
                           border: OutlineInputBorder(),
                         ),
                         onChanged: (_) => setState(() {}),
@@ -186,11 +187,11 @@ class _AddItemDialogState extends State<AddItemDialog> {
                       flex: 2,
                       child: DropdownButtonFormField<String>(
                         initialValue: _unit,
-                        decoration: const InputDecoration(
-                          labelText: 'Unit',
+                        decoration: InputDecoration(
+                          labelText: tx('Unit'),
                           border: OutlineInputBorder(),
                         ),
-                        items: _units.map((u) => DropdownMenuItem(value: u, child: Text(u))).toList(),
+                        items: _units.map((u) => DropdownMenuItem(value: u, child: Text(tx(u)))).toList(),
                         onChanged: (val) {
                           if (val != null) setState(() => _unit = val);
                         },
@@ -202,8 +203,8 @@ class _AddItemDialogState extends State<AddItemDialog> {
                 TextFormField(
                   controller: _rateCtrl,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Expected Rate (₹) *',
+                  decoration: InputDecoration(
+                    labelText: tx('Expected Rate (₹) *'),
                     hintText: '32.50',
                     prefixText: '₹ ',
                     border: OutlineInputBorder(),
@@ -226,7 +227,7 @@ class _AddItemDialogState extends State<AddItemDialog> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Estimated Line Total:', style: AppTypography.bodyStrong),
+                      Text(tx('Estimated Line Total:'), style: AppTypography.bodyStrong),
                       Text(
                         '₹${_calculatedTotal.toStringAsFixed(2)}',
                         style: AppTypography.bodyStrong.copyWith(color: AppColors.matchaDeep, fontSize: 16),
@@ -242,7 +243,7 @@ class _AddItemDialogState extends State<AddItemDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel', style: TextStyle(color: AppColors.inkSoft)),
+          child: Text(tx('Cancel'), style: TextStyle(color: AppColors.inkSoft)),
         ),
         ElevatedButton(
           onPressed: _submit,
@@ -251,7 +252,7 @@ class _AddItemDialogState extends State<AddItemDialog> {
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
-          child: Text(isEditing ? 'Save Changes' : 'Add Item'),
+          child: Text(tx(isEditing ? 'Save Changes' : 'Add Item')),
         ),
       ],
     );

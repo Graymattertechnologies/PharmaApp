@@ -8,6 +8,7 @@ import '../models/supplier.dart';
 import '../providers/supplier_po_provider.dart';
 import 'supplier_detail_screen.dart';
 import 'supplier_form_screen.dart';
+import '../../../l10n/catalog.dart';
 
 class SupplierListScreen extends StatefulWidget {
   const SupplierListScreen({super.key});
@@ -69,14 +70,14 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
             child: Column(
               children: [
                 SearchField(
-                  hintText: 'Search suppliers by name, code, phone...',
+                  hintText: tx('Search suppliers by name, code, phone...'),
                   onChanged: (val) => setState(() => _searchQuery = val),
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
                     FilterChip(
-                      label: const Text('Active Only'),
+                      label: Text(tx('Active Only')),
                       selected: _activeOnly,
                       selectedColor: AppColors.matchaDeep,
                       backgroundColor: AppColors.canvas,
@@ -94,7 +95,7 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
                     ),
                     const Spacer(),
                     Text(
-                      '${suppliers.length} distributors',
+                      tx('${suppliers.length} distributors'),
                       style: AppTypography.caption.copyWith(color: AppColors.inkSoft),
                     ),
                   ],
@@ -111,11 +112,11 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
                     child: suppliers.isEmpty
                         ? EmptyState(
                             icon: Icons.store_rounded,
-                            title: 'No suppliers found',
+                            title: tx('No suppliers found'),
                             message: _searchQuery.isNotEmpty
-                                ? 'No supplier matches "$_searchQuery".'
+                                ? tx('No supplier matches "$_searchQuery".')
                                 : 'Register your first medicine distributor.',
-                            actionLabel: 'Add Supplier',
+                            actionLabel: tx('Add Supplier'),
                             onAction: () => _navigateToAdd(),
                           )
                         : ListView.separated(
@@ -135,7 +136,7 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
         backgroundColor: AppColors.matchaDeep,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.person_add_alt_1_rounded),
-        label: const Text('Add Supplier'),
+        label: Text(tx('Add Supplier')),
         onPressed: () => _navigateToAdd(),
       ),
     );
@@ -184,7 +185,7 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              sup.name,
+                              tx(sup.name),
                               style: AppTypography.bodyStrong.copyWith(fontSize: 15),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -198,7 +199,7 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              sup.active ? 'Active' : 'Inactive',
+                              tx(sup.active ? 'Active' : 'Inactive'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -216,7 +217,7 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
                       if (sup.contactPerson != null && sup.contactPerson!.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
-                          'Contact: ${sup.contactPerson}',
+                          tx('Contact: ${sup.contactPerson}'),
                           style: AppTypography.caption.copyWith(color: AppColors.ink),
                         ),
                       ],
@@ -235,7 +236,7 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
                     IconButton(
                       key: Key('delete_supplier_${sup.id}'),
                       icon: const Icon(Icons.delete_outline_rounded, color: AppColors.crimson, size: 20),
-                      tooltip: 'Delete Supplier',
+                      tooltip: tx('Delete Supplier'),
                       splashRadius: 20,
                       padding: const EdgeInsets.all(4),
                       constraints: const BoxConstraints(),
@@ -257,14 +258,14 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Supplier?'),
+        title: Text(tx('Delete Supplier?')),
         content: Text(
-          'Are you sure you want to delete "${sup.name}"? This action will remove the supplier from active records.',
+          tx('Are you sure you want to delete "${sup.name}"? This action will remove the supplier from active records.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tx('Cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -272,7 +273,7 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
+            child: Text(tx('Delete')),
           ),
         ],
       ),
@@ -284,7 +285,7 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
         if (success) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Supplier "${sup.name}" deleted successfully'),
+              content: Text(tx('Supplier "${sup.name}" deleted successfully')),
               backgroundColor: AppColors.inkSoft,
             ),
           );
@@ -292,7 +293,7 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(_provider.errorMessage ?? 'Failed to delete supplier'),
+              content: Text(tx(_provider.errorMessage ?? 'Failed to delete supplier')),
               backgroundColor: AppColors.crimson,
             ),
           );

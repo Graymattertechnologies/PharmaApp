@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 import '../theme/text_styles.dart';
@@ -73,7 +74,7 @@ class EntityCard extends StatelessWidget {
                                     size: 20,
                                   )
                                 : Text(
-                                    leadingText!,
+                                    tx(leadingText!),
                                     style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
@@ -89,7 +90,7 @@ class EntityCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                title,
+                                tx(title),
                                 style: AppTypography.bodyStrong,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -97,7 +98,7 @@ class EntityCard extends StatelessWidget {
                               if (subtitle1 != null) ...[
                                 const SizedBox(height: 2),
                                 Text(
-                                  subtitle1!,
+                                  tx(subtitle1!),
                                   style: AppTypography.caption,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -106,7 +107,7 @@ class EntityCard extends StatelessWidget {
                               if (subtitle2 != null) ...[
                                 const SizedBox(height: 2),
                                 Text(
-                                  subtitle2!,
+                                  tx(subtitle2!),
                                   style: AppTypography.caption.copyWith(
                                     color: AppColors.inkSoft,
                                   ),

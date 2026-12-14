@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
 import '../utils/responsive.dart';
+import '../l10n/catalog.dart';
 
 class ShopDetailsScreen extends StatefulWidget {
   const ShopDetailsScreen({super.key, required this.storeId});
@@ -98,7 +99,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Edit shop'),
+        title: Text(tx('Edit shop')),
         content: SizedBox(
           width: dialogWidth(dialogContext, 440),
           child: Form(
@@ -127,7 +128,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tx('Cancel')),
           ),
           FilledButton(
             onPressed: () {
@@ -135,7 +136,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                 Navigator.of(dialogContext).pop(true);
               }
             },
-            child: const Text('Save changes'),
+            child: Text(tx('Save changes')),
           ),
         ],
       ),
@@ -165,19 +166,19 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
             .timeout(const Duration(seconds: 10));
         if (response.statusCode != 200) {
           throw Exception(
-            'Could not save shop changes (${response.statusCode})',
+            tx('Could not save shop changes (${response.statusCode})'),
           );
         }
         await _loadDetails();
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('Shop details updated')));
+          ).showSnackBar(SnackBar(content: Text(tx('Shop details updated'))));
         }
       } catch (error) {
         if (mounted) {
           ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('Update failed: $error')));
+              .showSnackBar(SnackBar(content: Text(tx('Update failed: $error'))));
         }
       }
     }
@@ -231,11 +232,11 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           icon: const Icon(Icons.key_rounded, color: Color(0xFF0B4F3A)),
-          title: const Text('Owner login reissued'),
+          title: Text(tx('Owner login reissued')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('A temporary password was issued for $destination.'),
+              Text(tx('A temporary password was issued for $destination.')),
               if (password != null) ...[
                 const SizedBox(height: 12),
                 Container(
@@ -246,7 +247,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: SelectableText(
-                    password,
+                    tx(password),
                     style: const TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 16,
@@ -255,8 +256,8 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'The owner must change it after signing in. It is only shown in development mode.',
+                Text(
+                  tx('The owner must change it after signing in. It is only shown in development mode.'),
                   style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                 ),
               ],
@@ -269,18 +270,18 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                   await Clipboard.setData(ClipboardData(text: password));
                   if (dialogContext.mounted) {
                     ScaffoldMessenger.of(dialogContext).showSnackBar(
-                      const SnackBar(
-                        content: Text('Temporary password copied'),
+                      SnackBar(
+                        content: Text(tx('Temporary password copied')),
                       ),
                     );
                   }
                 },
                 icon: const Icon(Icons.copy_rounded, size: 18),
-                label: const Text('Copy'),
+                label: Text(tx('Copy')),
               ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Close'),
+              child: Text(tx('Close')),
             ),
           ],
         ),
@@ -289,7 +290,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Reissue failed: $error')));
+            .showSnackBar(SnackBar(content: Text(tx('Reissue failed: $error'))));
       }
     }
   }
@@ -301,21 +302,21 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          nextStatus == 'ACTIVE' ? 'Activate shop?' : 'Suspend shop?',
+          tx(nextStatus == 'ACTIVE' ? 'Activate shop?' : 'Suspend shop?'),
         ),
         content: Text(
-          nextStatus == 'ACTIVE'
+          tx(nextStatus == 'ACTIVE'
               ? 'The owner will be able to use this shop again.'
-              : 'The shop record will remain saved, but the account will be suspended.',
+              : 'The shop record will remain saved, but the account will be suspended.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tx('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(nextStatus == 'ACTIVE' ? 'Activate' : 'Suspend'),
+            child: Text(tx(nextStatus == 'ACTIVE' ? 'Activate' : 'Suspend')),
           ),
         ],
       ),
@@ -332,20 +333,20 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
           .timeout(const Duration(seconds: 10));
       if (response.statusCode != 200) {
         throw Exception(
-          'Could not change shop status (${response.statusCode})',
+          tx('Could not change shop status (${response.statusCode})'),
         );
       }
       await _loadDetails();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Shop ${nextStatus.toLowerCase()}')),
+          SnackBar(content: Text(tx('Shop ${nextStatus.toLowerCase()}'))),
         );
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Status update failed: $error')));
+        ).showSnackBar(SnackBar(content: Text(tx('Status update failed: $error'))));
       }
     }
   }
@@ -358,7 +359,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            label,
+            tx(label),
             style: const TextStyle(
               color: Color(0xFF64748B),
               fontSize: 12,
@@ -368,7 +369,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
           ),
           const SizedBox(height: 2),
           SelectableText(
-            value,
+            tx(value),
             style: const TextStyle(fontSize: 15, color: Color(0xFF1E293B)),
           ),
         ],
@@ -398,7 +399,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                 Icon(icon, size: 18, color: const Color(0xFF0B4F3A)),
                 const SizedBox(width: 6),
                 Text(
-                  title,
+                  tx(title),
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -459,7 +460,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
-      appBar: AppBar(title: const Text('Shop details')),
+      appBar: AppBar(title: Text(tx('Shop details'))),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -467,12 +468,12 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(_error!, textAlign: TextAlign.center),
+                  Text(tx(_error!), textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _loadDetails,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Retry'),
+                    label: Text(tx('Retry')),
                   ),
                 ],
               ),
@@ -494,7 +495,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              shop?['shopName']?.toString() ?? 'Medical shop',
+                              tx(shop?['shopName']?.toString() ?? 'Medical shop'),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 20,
@@ -512,7 +513,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                status,
+                                tx(status),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 12,
@@ -536,7 +537,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                       FilledButton.icon(
                         onPressed: _editShop,
                         icon: const Icon(Icons.edit_outlined),
-                        label: const Text('Edit shop'),
+                        label: Text(tx('Edit shop')),
                       ),
                       OutlinedButton.icon(
                         onPressed: _toggleShopStatus,
@@ -546,13 +547,13 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                               : Icons.play_circle_outline,
                         ),
                         label: Text(
-                          shop?['status'] == 'ACTIVE' ? 'Suspend' : 'Activate',
+                          tx(shop?['status'] == 'ACTIVE' ? 'Suspend' : 'Activate'),
                         ),
                       ),
                       OutlinedButton.icon(
                         onPressed: _reissueAccess,
                         icon: const Icon(Icons.key_rounded),
-                        label: const Text('Reissue owner login'),
+                        label: Text(tx('Reissue owner login')),
                       ),
                     ],
                   ),
@@ -560,7 +561,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                   const SizedBox(height: 4),
                 // ---- Owner section -------------------------------------
                 _sectionCard(
-                  title: 'Owner & access',
+                  title: tx('Owner & access'),
                   icon: Icons.person_outline,
                   children: [
                     _detail('Owner', owner?['fullName']?.toString()),
@@ -581,7 +582,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                 ),
                 // ---- Contact & address section --------------------------
                 _sectionCard(
-                  title: 'Contact & address',
+                  title: tx('Contact & address'),
                   icon: Icons.location_on_outlined,
                   children: [
                     _detail('Shop phone', shop?['phoneE164']?.toString()),
@@ -606,7 +607,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                 ),
                 // ---- Licence & meta section -------------------------------
                 _sectionCard(
-                  title: 'Licence & registration',
+                  title: tx('Licence & registration'),
                   icon: Icons.verified_outlined,
                   children: [
                     _detail('Drug licence', licence['number']?.toString()),

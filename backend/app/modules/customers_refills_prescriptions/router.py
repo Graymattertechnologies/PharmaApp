@@ -239,7 +239,7 @@ async def send_reminder_now(
 @router.post("/refills/{refill_id}/reminders/manual-sent", response_model=ActionAck)
 async def record_manual_reminder(
     refill_id: str,
-    language: str = Query(default="te", pattern="^(te|en)$"),
+    language: str = Query(default="te", pattern="^(en|hi|ta|te|ml|kn)$"),
     reminder_time: str = Query(default="10:00", pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$"),
     context: AuthContext = Depends(require_store_access),
     repo: Repository = Depends(get_repository),

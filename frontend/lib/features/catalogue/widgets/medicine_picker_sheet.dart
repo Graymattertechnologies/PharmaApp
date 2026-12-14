@@ -6,6 +6,7 @@ import '../../../core/models/medicine.dart';
 import '../../../core/services/mock_data_service.dart';
 import '../../../core/ui/search_field.dart';
 import '../../../core/ui/filter_chips_row.dart';
+import '../../../l10n/catalog.dart';
 
 /// Screen 5 — Catalogue Search and Selection Sheet
 /// Reusable disambiguated medicine picker for Member 3 (Purchase Orders)
@@ -99,7 +100,7 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Select Catalogue Medicine',
+                tx('Select Catalogue Medicine'),
                 style: AppTypography.title.copyWith(fontSize: 18),
               ),
               IconButton(
@@ -116,7 +117,7 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
 
           // Search Field
           SearchField(
-            hintText: 'Search brand, generic, strength, or Product ID…',
+            hintText: tx('Search brand, generic, strength, or Product ID…'),
             onChanged: (q) => setState(() => _query = q),
           ),
           const SizedBox(height: 10),
@@ -132,7 +133,7 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
 
           // Disambiguation results count
           Text(
-            '${filtered.length} matching products found:',
+            tx('${filtered.length} matching products found:'),
             style: AppTypography.caption.copyWith(color: AppColors.inkSoft),
           ),
           const SizedBox(height: 8),
@@ -151,12 +152,12 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'No medicines match your search',
+                          tx('No medicines match your search'),
                           style: AppTypography.bodyStrong,
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Verify spelling or choose a different category.',
+                          tx('Verify spelling or choose a different category.'),
                           style: AppTypography.caption,
                         ),
                       ],
@@ -217,7 +218,7 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
                                             ),
                                           ),
                                           child: Text(
-                                            med.productId,
+                                            tx(med.productId),
                                             style: const TextStyle(
                                               fontSize: 10,
                                               fontWeight: FontWeight.bold,
@@ -229,7 +230,7 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      'Generic: ${med.genericName} • ${med.manufacturer}',
+                                      tx('Generic: ${med.genericName} • ${med.manufacturer}'),
                                       style: AppTypography.caption.copyWith(
                                         color: AppColors.ink,
                                       ),
@@ -260,7 +261,7 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
                                         ),
                                         const SizedBox(width: 8),
                                         Text(
-                                          'Stock: ${med.currentStock} ${med.saleUnit}s',
+                                          tx('Stock: ${med.currentStock} ${med.saleUnit}s'),
                                           style: AppTypography.caption.copyWith(
                                             color: med.isLowStock
                                                 ? AppColors.dangerFg

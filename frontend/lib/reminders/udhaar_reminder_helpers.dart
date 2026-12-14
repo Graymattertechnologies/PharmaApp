@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../api/models.dart';
 import '../l10n/app_strings.dart';
 import 'reminder_helpers.dart';
+import 'reminder_texts.dart';
 
 // ignore_for_file: constant_identifier_names
 // Keep production behavior at 15 days; pass
@@ -111,6 +112,8 @@ String buildUdhaarPaymentReminderMessage({
 }) {
   final amountText = formatUdhaarReminderAmount(amount);
   final date = formatUdhaarReminderDate(pendingSince);
+  final other = ReminderTexts.udhaar(language, customerName, amountText, date, shopName);
+  if (other != null) return other;
   if (language == 'te') {
     return 'నమస్కారం $customerName గారు, మీ ₹$amountText బాకీ $date నుండి ఉంది. వీలైనప్పుడు చెల్లించగలరు. — $shopName';
   }

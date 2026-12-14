@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/brand_colors.dart';
+import '../l10n/catalog.dart';
 
 class AppBackHeader extends StatelessWidget implements PreferredSizeWidget {
   const AppBackHeader({
@@ -27,13 +28,13 @@ class AppBackHeader extends StatelessWidget implements PreferredSizeWidget {
     backgroundColor: backgroundColor,
     foregroundColor: foregroundColor,
     leading: Semantics(
-      label: 'Back',
+      label: tx('Back'),
       button: true,
       child: IconButton(
-        tooltip: 'Back',
+        tooltip: tx('Back'),
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         onPressed: () => Navigator.of(context).maybePop(),
-        icon: const Icon(Icons.arrow_back, semanticLabel: 'Back'),
+        icon: Icon(Icons.arrow_back, semanticLabel: tx('Back')),
       ),
     ),
     title: title,

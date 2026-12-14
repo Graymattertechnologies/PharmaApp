@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_upload_models.dart';
 import 'package:pharmacy_app/theme/pharmacy_theme.dart';
+import '../../l10n/catalog.dart';
 
 /// Full-screen interactive camera capture modal for invoice scanning.
 /// Handles camera initialization, live preview, photo capture, preview, retake, and use photo.
@@ -89,14 +90,14 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
           _cameraError = 'Camera permission denied. Please allow camera access in device settings.\n(కెమెరా అనుమతి నిరాకరించబడింది)';
         } else {
           _cameraError =
-              'Camera initialization failed: ${e.description ?? e.code}\n(కెమెరా ప్రారంభించడం విఫలమైంది)';
+              tx('Camera initialization failed: ${e.description ?? e.code}\n(కెమెరా ప్రారంభించడం విఫలమైంది)');
         }
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _isInitializing = false;
-        _cameraError = 'Camera not available: $e';
+        _cameraError = tx('Camera not available: $e');
       });
     }
   }
@@ -128,7 +129,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
         setState(() => _isCapturing = false);
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed to capture photo: $e')));
+        ).showSnackBar(SnackBar(content: Text(tx('Failed to capture photo: $e'))));
       }
     } else {
       // Fallback for tests or environments without physical camera
@@ -208,9 +209,9 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                   Column(
                     children: [
                       Text(
-                        _capturedBytes != null
+                        tx(_capturedBytes != null
                             ? 'Review Photo (ఫోటో సమీక్షించండి)'
-                            : 'Scan Bill (ఇన్వాయిస్ స్కాన్)',
+                            : 'Scan Bill (ఇన్వాయిస్ స్కాన్)'),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
@@ -218,9 +219,9 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                         ),
                       ),
                       Text(
-                        _capturedBytes != null
+                        tx(_capturedBytes != null
                             ? 'Confirm invoice readability'
-                            : 'Align bill within viewfinder',
+                            : 'Align bill within viewfinder'),
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 11,
@@ -320,7 +321,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                       )
                     // Camera initializing
                     else if (_isInitializing)
-                      const Center(
+                      Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -331,7 +332,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                             ),
                             SizedBox(height: 14),
                             Text(
-                              'Initializing camera...\n(కెమెరా ప్రారంభమవుతోంది...)',
+                              tx('Initializing camera...\n(కెమెరా ప్రారంభమవుతోంది...)'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: Colors.white70,
@@ -370,7 +371,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                                     ),
                                     const SizedBox(height: 10),
                                     Text(
-                                      _cameraError!,
+                                      tx(_cameraError!),
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         color: Colors.white70,
@@ -379,8 +380,8 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                                       ),
                                     ),
                                     const SizedBox(height: 12),
-                                    const Text(
-                                      'Tap the shutter button below to capture bill.',
+                                    Text(
+                                      tx('Tap the shutter button below to capture bill.'),
                                       style: TextStyle(
                                         color: CareStockColors.matcha,
                                         fontSize: 11,
@@ -398,14 +399,14 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                     if (_isCapturing)
                       Container(
                         color: Colors.black45,
-                        child: const Center(
+                        child: Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               CircularProgressIndicator(color: Colors.white),
                               SizedBox(height: 12),
                               Text(
-                                'Capturing invoice photo...\n(ఫోటో తీయబడుతోంది...)',
+                                tx('Capturing invoice photo...\n(ఫోటో తీయబడుతోంది...)'),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: Colors.white,
@@ -440,8 +441,8 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                               Icons.refresh_rounded,
                               color: Colors.white,
                             ),
-                            label: const Text(
-                              'Retake (మరలా తీయండి)',
+                            label: Text(
+                              tx('Retake (మరలా తీయండి)'),
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 13,
@@ -465,8 +466,8 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                               Icons.check_rounded,
                               color: Colors.white,
                             ),
-                            label: const Text(
-                              'Use Photo (ఉపయోగించండి)',
+                            label: Text(
+                              tx('Use Photo (ఉపయోగించండి)'),
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,

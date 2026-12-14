@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../l10n/catalog.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -107,13 +108,13 @@ class ApiClient {
       );
     } on http.ClientException catch (error) {
       throw ApiException(
-        'Could not reach the backend at $baseUrl. Check that it is running and that browser access is allowed. (${error.message})',
+        tx('Could not reach the backend at $baseUrl. Check that it is running and that browser access is allowed. (${error.message})'),
         code: 'BACKEND_UNAVAILABLE',
       );
     } catch (error) {
       if (error is ApiException) rethrow;
       throw ApiException(
-        'The request could not be completed: $error',
+        tx('The request could not be completed: $error'),
         code: 'REQUEST_FAILED',
       );
     }
@@ -286,7 +287,7 @@ class ApiClient {
       );
     } on http.ClientException catch (error) {
       throw ApiException(
-        'Could not reach the backend at $baseUrl. (${error.message})',
+        tx('Could not reach the backend at $baseUrl. (${error.message})'),
         code: 'BACKEND_UNAVAILABLE',
       );
     }
@@ -308,7 +309,7 @@ class ApiClient {
     } on TimeoutException {
       throw ApiException('Prescription removal timed out. Try again.', code: 'TIMEOUT');
     } on http.ClientException catch (error) {
-      throw ApiException('Could not reach the backend at $baseUrl. (${error.message})', code: 'BACKEND_UNAVAILABLE');
+      throw ApiException(tx('Could not reach the backend at $baseUrl. (${error.message})'), code: 'BACKEND_UNAVAILABLE');
     }
   }
 
@@ -331,7 +332,7 @@ class ApiClient {
       throw ApiException('Prescription download timed out.', code: 'TIMEOUT');
     } on http.ClientException catch (error) {
       throw ApiException(
-        'Could not reach the backend at $baseUrl. (${error.message})',
+        tx('Could not reach the backend at $baseUrl. (${error.message})'),
         code: 'BACKEND_UNAVAILABLE',
       );
     }

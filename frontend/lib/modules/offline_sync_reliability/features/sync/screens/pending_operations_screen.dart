@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../l10n/catalog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -37,7 +38,7 @@ class _PendingOperationsScreenState extends ConsumerState<PendingOperationsScree
   Widget build(BuildContext context) {
     final ops = ref.watch(openOpsProvider(_filter));
     return Scaffold(
-      appBar: AppBar(title: Text(SyncStrings.pendingOperations)),
+      appBar: AppBar(title: Text(tx(SyncStrings.pendingOperations))),
       body: Column(
         children: [
           SizedBox(
@@ -50,7 +51,7 @@ class _PendingOperationsScreenState extends ConsumerState<PendingOperationsScree
               itemBuilder: (_, i) {
                 final f = _filters[i];
                 return ChoiceChip(
-                  label: Text(f == null ? SyncStrings.all : SyncStrings.stateLabel(f)),
+                  label: Text(tx(f == null ? SyncStrings.all : SyncStrings.stateLabel(f))),
                   selected: _filter == f,
                   onSelected: (_) => setState(() => _filter = f),
                 );
@@ -122,17 +123,17 @@ class OperationCard extends ConsumerWidget {
       if (op.state == OpState.retryWait)
         OutlinedButton(
           onPressed: online ? () => ref.read(syncRepositoryProvider).retryNow(op.clientOperationId) : null,
-          child: Text(SyncStrings.retry),
+          child: Text(tx(SyncStrings.retry)),
         ),
       if (canCancel(op))
         OutlinedButton(
           onPressed: () => confirmCancel(context, ref, op),
-          child: Text(SyncStrings.cancel),
+          child: Text(tx(SyncStrings.cancel)),
         ),
       if (op.state == OpState.conflict)
         OutlinedButton(
           onPressed: () => context.push('/sync/conflicts/${op.clientOperationId}'),
-          child: Text(SyncStrings.review),
+          child: Text(tx(SyncStrings.review)),
         ),
     ];
 
@@ -145,9 +146,9 @@ class OperationCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(op.title(catalog), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+              Text(tx(op.title(catalog)), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
-              Text(op.summary(config), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              Text(tx(op.summary(config)), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
               if (actions.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Wrap(spacing: 8, runSpacing: 8, children: actions),
@@ -165,14 +166,14 @@ Future<void> confirmCancel(BuildContext context, WidgetRef ref, OutboxOp op) asy
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(SyncStrings.cancelTitle),
-      content: Text(SyncStrings.cancelBody),
+      title: Text(tx(SyncStrings.cancelTitle)),
+      content: Text(tx(SyncStrings.cancelBody)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(SyncStrings.keepIt)),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx(SyncStrings.keepIt))),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
           onPressed: () => Navigator.pop(ctx, true),
-          child: Text(SyncStrings.cancelOperation),
+          child: Text(tx(SyncStrings.cancelOperation)),
         ),
       ],
     ),
@@ -191,5 +192,5 @@ Future<void> confirmCancel(BuildContext context, WidgetRef ref, OutboxOp op) asy
   };
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..showSnackBar(SnackBar(content: Text(tx(message))));
 }

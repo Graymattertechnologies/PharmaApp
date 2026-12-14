@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/catalog.dart';
 import 'package:pharmacy_app/api/api_client.dart';
 import 'package:pharmacy_app/api/models.dart';
 
@@ -83,12 +84,12 @@ class _SpecialOrdersListScreenState extends State<SpecialOrdersListScreen> {
   Widget build(BuildContext context) {
     final s = context.orderStrings;
     return Scaffold(
-      appBar: AppBar(title: Text(s.moduleTitle)),
+      appBar: AppBar(title: Text(tx(s.moduleTitle))),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('special_orders_new_button'),
         onPressed: _openCreate,
         icon: const Icon(Icons.add_rounded),
-        label: Text(s.newOrder),
+        label: Text(tx(s.newOrder)),
       ),
       body: RefreshIndicator(
         onRefresh: _load,
@@ -113,7 +114,7 @@ class _SpecialOrdersListScreenState extends State<SpecialOrdersListScreen> {
         children: [
           for (final status in options) ...[
             ChoiceChip(
-              label: Text(status == null ? s.all : s.orderStatusLabel(status)),
+              label: Text(tx(status == null ? s.all : s.orderStatusLabel(status))),
               selected: _status == status,
               onSelected: (_) {
                 setState(() => _status = status);
@@ -188,7 +189,7 @@ class _OrderCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      customer?.name ?? order.customerId,
+                      tx(customer?.name ?? order.customerId),
                       style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -196,14 +197,14 @@ class _OrderCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              Text(names, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium),
+              Text(tx(names), maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium),
               const SizedBox(height: 6),
               Text(
-                [
+                tx([
                   s.itemCount(order.items.length),
                   if (order.poRef != null) s.poLabel(order.poRef!),
                   if (order.lastMessageKind != null) s.kindLabel(order.lastMessageKind!),
-                ].join(' · '),
+                ].join(' · ')),
                 style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../l10n/catalog.dart';
 
 import '../../../app/theme.dart';
 
@@ -30,12 +31,12 @@ class StateMessage extends StatelessWidget {
         children: [
           Icon(icon, size: 48, color: scheme.onSurfaceVariant),
           const SizedBox(height: 16),
-          Text(title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600), textAlign: TextAlign.center),
+          Text(tx(title), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600), textAlign: TextAlign.center),
           const SizedBox(height: 8),
-          Text(body, style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant), textAlign: TextAlign.center),
+          Text(tx(body), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant), textAlign: TextAlign.center),
           if (actionLabel != null) ...[
             const SizedBox(height: 24),
-            OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
+            OutlinedButton(onPressed: onAction, child: Text(tx(actionLabel!))),
           ],
         ],
       ),
@@ -89,7 +90,7 @@ class StatusBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (icon != null) ...[Icon(icon, size: 18, color: fg), const SizedBox(width: 8)],
-          Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: fg))),
+          Expanded(child: Text(tx(text), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: fg))),
         ],
       ),
     );
@@ -107,7 +108,7 @@ class LinkRow extends StatelessWidget {
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.arrow_forward_rounded),
         minLeadingWidth: 20,
-        title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+        title: Text(tx(label), style: const TextStyle(fontWeight: FontWeight.w600)),
         onTap: onTap,
       );
 }

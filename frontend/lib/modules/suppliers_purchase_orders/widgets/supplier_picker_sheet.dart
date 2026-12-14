@@ -4,6 +4,7 @@ import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../models/supplier.dart';
 import '../providers/supplier_po_provider.dart';
+import '../../../l10n/catalog.dart';
 
 class SupplierPickerSheet extends StatefulWidget {
   final Function(Supplier) onSupplierSelected;
@@ -70,7 +71,7 @@ class _SupplierPickerSheetState extends State<SupplierPickerSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Select Supplier', style: AppTypography.screenTitle.copyWith(fontSize: 18)),
+              Text(tx('Select Supplier'), style: AppTypography.screenTitle.copyWith(fontSize: 18)),
               IconButton(
                 icon: const Icon(Icons.close_rounded),
                 onPressed: () => Navigator.of(context).pop(),
@@ -82,7 +83,7 @@ class _SupplierPickerSheetState extends State<SupplierPickerSheet> {
             controller: _searchCtrl,
             onChanged: (val) => setState(() => _query = val),
             decoration: InputDecoration(
-              hintText: 'Search supplier by name or code...',
+              hintText: tx('Search supplier by name or code...'),
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
               filled: true,
               fillColor: AppColors.canvas,
@@ -102,7 +103,7 @@ class _SupplierPickerSheetState extends State<SupplierPickerSheet> {
             child: suppliers.isEmpty
                 ? Center(
                     child: Text(
-                      'No active suppliers found',
+                      tx('No active suppliers found'),
                       style: AppTypography.body.copyWith(color: AppColors.inkSoft),
                     ),
                   )
@@ -122,7 +123,7 @@ class _SupplierPickerSheetState extends State<SupplierPickerSheet> {
                           ),
                           child: const Icon(Icons.store_rounded, color: AppColors.matchaDeep, size: 22),
                         ),
-                        title: Text(sup.name, style: AppTypography.bodyStrong),
+                        title: Text(tx(sup.name), style: AppTypography.bodyStrong),
                         subtitle: Text(
                           '${sup.code} • ${sup.phone}${sup.contactPerson != null ? ' (${sup.contactPerson})' : ''}',
                           style: AppTypography.caption.copyWith(color: AppColors.inkSoft),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../services/catalogue_service.dart';
+import '../../../l10n/catalog.dart';
 
 /// Interactive Pack and Unit Converter Widget (Module 2).
 /// Demonstrates bidirectional conversion between pack units (e.g. strip)
@@ -113,8 +114,8 @@ class _PackUnitConverterCardState extends State<PackUnitConverterCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Pack & Unit Conversion Math',
+                    Text(
+                      tx('Pack & Unit Conversion Math'),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
@@ -138,7 +139,7 @@ class _PackUnitConverterCardState extends State<PackUnitConverterCard> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  '×$factor Ratio',
+                  tx('×$factor Ratio'),
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -169,7 +170,7 @@ class _PackUnitConverterCardState extends State<PackUnitConverterCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Packs → ${widget.saleUnit.toUpperCase()}S',
+                        tx('Packs → ${widget.saleUnit.toUpperCase()}S'),
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -199,7 +200,7 @@ class _PackUnitConverterCardState extends State<PackUnitConverterCard> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Inward Stock Result:', style: TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
+                            Text(tx('Inward Stock Result:'), style: TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
                             Text(
                               '$_calculatedBaseUnits ${widget.saleUnit}s',
                               style: const TextStyle(
@@ -261,9 +262,9 @@ class _PackUnitConverterCardState extends State<PackUnitConverterCard> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Pack Breakdown:', style: TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
+                            Text(tx('Pack Breakdown:'), style: TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
                             Text(
-                              _calculatedPacksSummary,
+                              tx(_calculatedPacksSummary),
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
@@ -300,11 +301,11 @@ class _PackUnitConverterCardState extends State<PackUnitConverterCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Pack Price → Single ${widget.saleUnit.toUpperCase()} Price',
+                          tx('Pack Price → Single ${widget.saleUnit.toUpperCase()} Price'),
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.slateDark),
                         ),
                         Text(
-                          'Formula: Price ÷ $factor',
+                          tx('Formula: Price ÷ $factor'),
                           style: const TextStyle(fontSize: 10, color: AppTheme.slateMuted),
                         ),
                       ],
@@ -331,7 +332,7 @@ class _PackUnitConverterCardState extends State<PackUnitConverterCard> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      _calculatedLoosePrice != null ? '₹${_calculatedLoosePrice!.toStringAsFixed(2)} / ${widget.saleUnit}' : '—',
+                      tx(_calculatedLoosePrice != null ? '₹${_calculatedLoosePrice!.toStringAsFixed(2)} / ${widget.saleUnit}' : '—'),
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,

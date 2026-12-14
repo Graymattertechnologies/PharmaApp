@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 import 'package:intl/intl.dart';
 
 import '../api/models.dart';
@@ -112,14 +113,14 @@ class _SetupRefillScreenState extends State<SetupRefillScreen> {
         'remind_offset': _remindOffset,
       });
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(strings.saveRefill)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx(strings.saveRefill))));
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
       final message = strings.couldNotSaveRefill;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: Text(tx(message)),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -183,14 +184,14 @@ class _SetupRefillScreenState extends State<SetupRefillScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.chevron_left, size: 20),
-              Flexible(child: Text(strings.addRefill, maxLines: 1)),
+              Flexible(child: Text(tx(strings.addRefill), maxLines: 1)),
             ],
           ),
         ),
         title: Text(
-          widget.honorific
+          tx(widget.honorific
               ? '${widget.customerName} ${strings.garu}'
-              : widget.customerName,
+              : widget.customerName),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 12),
@@ -200,15 +201,15 @@ class _SetupRefillScreenState extends State<SetupRefillScreen> {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           _label(strings.customer),
-          Text(widget.honorific ? '${widget.customerName} ${strings.garu}' : widget.customerName),
+          Text(tx(widget.honorific ? '${widget.customerName} ${strings.garu}' : widget.customerName)),
           const SizedBox(height: 16),
           _label(strings.medicine),
           DropdownButtonFormField<String>(
             key: const Key('medicine-dropdown'),
-            hint: Text(strings.selectMedicine),
+            hint: Text(tx(strings.selectMedicine)),
             initialValue: _medicineId,
             items: _medicines
-                .map((e) => DropdownMenuItem(value: e.id, child: Text(e.name)))
+                .map((e) => DropdownMenuItem(value: e.id, child: Text(tx(e.name))))
                 .toList(),
             onChanged: (value) => setState(() => _medicineId = value),
           ),
@@ -255,7 +256,7 @@ class _SetupRefillScreenState extends State<SetupRefillScreen> {
               (3, strings.inThreeDays),
               (30, strings.inThirtyDays),
             ].map((option) => ChoiceChip(
-                      label: Text(option.$2),
+                      label: Text(tx(option.$2)),
                       selected: DateUtils.isSameDay(
                         _firstDue,
                         DateTime.now().add(Duration(days: option.$1)),
@@ -284,12 +285,12 @@ class _SetupRefillScreenState extends State<SetupRefillScreen> {
             spacing: 8,
             children: [
               ChoiceChip(
-                label: Text(strings.onDueDay),
+                label: Text(tx(strings.onDueDay)),
                 selected: _remindOffset == 0,
                 onSelected: (_) => setState(() => _remindOffset = 0),
               ),
               ChoiceChip(
-                label: Text(strings.threeDaysBefore),
+                label: Text(tx(strings.threeDaysBefore)),
                 selected: _remindOffset == 3,
                 onSelected: (_) => setState(() => _remindOffset = 3),
               ),
@@ -304,7 +305,7 @@ class _SetupRefillScreenState extends State<SetupRefillScreen> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              preview,
+              tx(preview),
             ),
           ),
         ],
@@ -327,7 +328,7 @@ class _SetupRefillScreenState extends State<SetupRefillScreen> {
                           width: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : Text(strings.saveRefill),
+                      : Text(tx(strings.saveRefill)),
                 ),
               ),
             ),
@@ -344,7 +345,7 @@ class _SetupRefillScreenState extends State<SetupRefillScreen> {
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UdhaarScreen()));
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(strings.openBookNextRelease)),
+                  SnackBar(content: Text(tx(strings.openBookNextRelease))),
                 );
               }
             },
@@ -356,6 +357,6 @@ class _SetupRefillScreenState extends State<SetupRefillScreen> {
 
   Widget _label(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
+        child: Text(tx(text), style: const TextStyle(fontWeight: FontWeight.w600)),
       );
 }

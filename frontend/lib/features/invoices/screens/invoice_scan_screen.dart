@@ -15,6 +15,7 @@ import '../../sales/models/sales_report.dart';
 import '../../sales/services/mock_sales_ocr_adapter.dart';
 import '../../sales/screens/sales_hub_screen.dart';
 import '../../../core/stock_store.dart';
+import '../../../l10n/catalog.dart';
 
 /// Data class representing an extracted invoice line with auditability & manual corrections
 class ExtractedInvoiceLine {
@@ -174,10 +175,10 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Removed "${line.matchedProductName.isEmpty ? line.originalOcrText : line.matchedProductName}"',
+          tx('Removed "${line.matchedProductName.isEmpty ? line.originalOcrText : line.matchedProductName}"'),
         ),
         action: SnackBarAction(
-          label: 'Undo',
+          label: tx('Undo'),
           onPressed: () {
             setState(() {
               _lines.insert(index, line);
@@ -210,8 +211,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
 
   void _simulateScanAndAdvance() {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Analyzing document with OCR text engine...'),
+      SnackBar(
+        content: Text(tx('Analyzing document with OCR text engine...')),
         duration: Duration(milliseconds: 600),
       ),
     );
@@ -257,8 +258,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
       if (response == null) {
         setState(() => _isProcessingOcr = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gemini extraction failed. Check backend and API key.'),
+          SnackBar(
+            content: Text(tx('Gemini extraction failed. Check backend and API key.')),
             backgroundColor: AppColors.dangerFg,
           ),
         );
@@ -274,7 +275,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
         setState(() => _isProcessingOcr = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Invoice scan failed: ${e.message}'),
+            content: Text(tx('Invoice scan failed: ${e.message}')),
             backgroundColor: AppColors.dangerFg,
           ),
         );
@@ -284,7 +285,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
         setState(() => _isProcessingOcr = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error uploading invoice: $e'),
+            content: Text(tx('Error uploading invoice: $e')),
             backgroundColor: AppColors.dangerFg,
           ),
         );
@@ -406,10 +407,10 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Upload Document', style: AppTypography.screenTitle),
+                Text(tx('Upload Document'), style: AppTypography.screenTitle),
                 const SizedBox(height: 4),
-                const Text(
-                  'Purchase Invoice Scanning (Stock In) • Scan supplier invoice and add stock to active inventory',
+                Text(
+                  tx('Purchase Invoice Scanning (Stock In) • Scan supplier invoice and add stock to active inventory'),
                   style: TextStyle(color: AppColors.inkSoft, fontSize: 12),
                 ),
                 const SizedBox(height: 18),
@@ -417,8 +418,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                 // Option 1: Take Photo
                 _buildUploadOptionCard(
                   icon: Icons.camera_alt_outlined,
-                  title: 'Take Photo',
-                  subtitle: 'Use camera to capture paper tax invoice',
+                  title: tx('Take Photo'),
+                  subtitle: tx('Use camera to capture paper tax invoice'),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
@@ -434,8 +435,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                 // Option 2: Choose from Gallery
                 _buildUploadOptionCard(
                   icon: Icons.photo_library_outlined,
-                  title: 'Choose from Gallery',
-                  subtitle: 'Select invoice photo from photo album',
+                  title: tx('Choose from Gallery'),
+                  subtitle: tx('Select invoice photo from photo album'),
                   onTap: _pickAndScanImage,
                 ),
                 const SizedBox(height: 12),
@@ -443,8 +444,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                 // Option 3: Upload PDF Invoice
                 _buildUploadOptionCard(
                   icon: Icons.picture_as_pdf_outlined,
-                  title: 'Upload PDF Invoice',
-                  subtitle: 'Select digital e-invoice PDF from storage',
+                  title: tx('Upload PDF Invoice'),
+                  subtitle: tx('Select digital e-invoice PDF from storage'),
                   onTap: () => _simulateScanAndAdvance(),
                 ),
                 const SizedBox(height: 24),
@@ -454,7 +455,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Recent Invoices History (3)',
+                      tx('Recent Invoices History (3)'),
                       style: AppTypography.section,
                     ),
                   ],
@@ -526,7 +527,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    title,
+                    tx(title),
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
@@ -535,7 +536,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    subtitle,
+                    tx(subtitle),
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: AppColors.inkSoft,
@@ -580,14 +581,14 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(invNum, style: AppTypography.bodyStrong),
+                Text(tx(invNum), style: AppTypography.bodyStrong),
                 Text('$supplier • $date', style: AppTypography.caption),
               ],
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(amount, style: AppTypography.tabularNumbers),
+                Text(tx(amount), style: AppTypography.tabularNumbers),
                 const SizedBox(height: 4),
                 StatusChip(status: status, customLabel: statusLabel),
               ],
@@ -619,9 +620,9 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Extracted Invoice Details',
+                        tx('Extracted Invoice Details'),
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 13.5,
@@ -650,7 +651,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                       onPressed: () =>
                           setState(() => _isEditingHeader = !_isEditingHeader),
                       child: Text(
-                        _isEditingHeader ? 'Save' : 'Edit',
+                        tx(_isEditingHeader ? 'Save' : 'Edit'),
                         style: const TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.bold,
@@ -674,8 +675,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Invoice No.',
+                          Text(
+                            tx('Invoice No.'),
                             style: TextStyle(
                               color: AppColors.inkSoft,
                               fontSize: 12,
@@ -702,7 +703,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                                 )
                               : Flexible(
                                   child: Text(
-                                    _invNoController.text,
+                                    tx(_invNoController.text),
                                     style: AppTypography.bodyStrong,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -713,8 +714,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Invoice Date',
+                          Text(
+                            tx('Invoice Date'),
                             style: TextStyle(
                               color: AppColors.inkSoft,
                               fontSize: 12,
@@ -751,7 +752,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                                       const SizedBox(width: 5),
                                       Flexible(
                                         child: Text(
-                                          _dateController.text,
+                                          tx(_dateController.text),
                                           style: const TextStyle(
                                             fontWeight: FontWeight.w600,
                                             fontSize: 12,
@@ -768,8 +769,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Supplier',
+                          Text(
+                            tx('Supplier'),
                             style: TextStyle(
                               color: AppColors.inkSoft,
                               fontSize: 12,
@@ -798,7 +799,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                                 )
                               : Flexible(
                                   child: Text(
-                                    _supplierController.text,
+                                    tx(_supplierController.text),
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.matchaDeep,
@@ -819,14 +820,14 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Extracted Items (${_lines.length})',
+                        tx('Extracted Items (${_lines.length})'),
                         style: AppTypography.section,
                       ),
                     ),
                     TextButton.icon(
                       icon: const Icon(Icons.add_rounded, size: 16),
-                      label: const Text(
-                        'Add Line Item',
+                      label: Text(
+                        tx('Add Line Item'),
                         style: TextStyle(fontSize: 12),
                       ),
                       onPressed: _addNewLineItem,
@@ -852,7 +853,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => setState(() => _viewMode = 0),
-                  child: const Text('Back'),
+                  child: Text(tx('Back')),
                 ),
               ),
               const SizedBox(width: 12),
@@ -864,8 +865,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                     backgroundColor: AppColors.matchaDeep,
                   ),
                   onPressed: () => setState(() => _viewMode = 2),
-                  child: const Text(
-                    'Continue to Matching ›',
+                  child: Text(
+                    tx('Continue to Matching ›'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -894,9 +895,9 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
             children: [
               Expanded(
                 child: Text(
-                  line.matchedProductName.isEmpty
+                  tx(line.matchedProductName.isEmpty
                       ? line.originalOcrText
-                      : line.matchedProductName,
+                      : line.matchedProductName),
                   style: AppTypography.bodyStrong,
                 ),
               ),
@@ -905,7 +906,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'OCR Text: "${line.originalOcrText}" • Qty: ${line.quantity} ${line.unit}s • Batch: ${line.batchNumber} • Exp: ${line.expiryDate}',
+            tx('OCR Text: "${line.originalOcrText}" • Qty: ${line.quantity} ${line.unit}s • Batch: ${line.batchNumber} • Exp: ${line.expiryDate}'),
             style: const TextStyle(fontSize: 11, color: AppColors.inkSoft),
           ),
         ],
@@ -937,7 +938,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Match to Catalogue', style: AppTypography.section),
+                    Text(tx('Match to Catalogue'), style: AppTypography.section),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -950,9 +951,9 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        unmatchedCount > 0
-                            ? 'Unmatched ($unmatchedCount)'
-                            : 'Unmatched (0)',
+                        tx(unmatchedCount > 0
+                            ? tx('Unmatched ($unmatchedCount)')
+                            : 'Unmatched (0)'),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -968,7 +969,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                 TextField(
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.search_rounded),
-                    hintText: 'Search medicine name or product ID...',
+                    hintText: tx('Search medicine name or product ID...'),
                     isDense: true,
                     filled: true,
                     fillColor: AppColors.surface,
@@ -1020,8 +1021,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                                   ),
                                 ),
                                 onPressed: () => _openCataloguePickerForLine(l),
-                                child: const Text(
-                                  'Find Match',
+                                child: Text(
+                                  tx('Find Match'),
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
@@ -1037,13 +1038,13 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                             IconButton(
                               icon: const Icon(Icons.edit_outlined, size: 16),
                               color: AppColors.inkSoft,
-                              tooltip: 'Edit / Re-match',
+                              tooltip: tx('Edit / Re-match'),
                               onPressed: () => _openCataloguePickerForLine(l),
                             ),
                             IconButton(
                               icon: const Icon(Icons.delete_outline, size: 16),
                               color: AppColors.dangerFg,
-                              tooltip: 'Delete Item',
+                              tooltip: tx('Delete Item'),
                               onPressed: () => _deleteLine(l),
                             ),
                           ],
@@ -1054,9 +1055,9 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                isUnmatched
-                                    ? 'Unknown Item / ${l.originalOcrText}'
-                                    : l.matchedProductName,
+                                tx(isUnmatched
+                                    ? tx('Unknown Item / ${l.originalOcrText}')
+                                    : l.matchedProductName),
                                 style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13,
@@ -1067,9 +1068,9 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                isUnmatched
+                                tx(isUnmatched
                                     ? 'Zerodol SP (Low Confidence 42%)'
-                                    : '(${l.matchedProductId}) • Batch ${l.batchNumber} • ${l.quantity} ${l.unit}s',
+                                    : tx('(${l.matchedProductId}) • Batch ${l.batchNumber} • ${l.quantity} ${l.unit}s')),
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: AppColors.inkSoft,
@@ -1092,9 +1093,9 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    isUnmatched
-                                        ? 'Unknown Item / ${l.originalOcrText}'
-                                        : l.matchedProductName,
+                                    tx(isUnmatched
+                                        ? tx('Unknown Item / ${l.originalOcrText}')
+                                        : l.matchedProductName),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 13,
@@ -1105,9 +1106,9 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    isUnmatched
+                                    tx(isUnmatched
                                         ? 'Zerodol SP (Low Confidence 42%)'
-                                        : '(${l.matchedProductId}) • Batch ${l.batchNumber} • ${l.quantity} ${l.unit}s',
+                                        : tx('(${l.matchedProductId}) • Batch ${l.batchNumber} • ${l.quantity} ${l.unit}s')),
                                     style: const TextStyle(
                                       fontSize: 11,
                                       color: AppColors.inkSoft,
@@ -1152,8 +1153,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 14),
                           ),
                           onPressed: () => setState(() => _viewMode = 3),
-                          child: const Text(
-                            'Continue to Confirm ›',
+                          child: Text(
+                            tx('Continue to Confirm ›'),
                             style: TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
@@ -1166,7 +1167,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 12),
                           ),
                           onPressed: () => setState(() => _viewMode = 1),
-                          child: const Text('Back'),
+                          child: Text(tx('Back')),
                         ),
                       ),
                     ],
@@ -1181,7 +1182,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                         onPressed: () => setState(() => _viewMode = 1),
-                        child: const Text('Back'),
+                        child: Text(tx('Back')),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -1194,8 +1195,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
                         onPressed: () => setState(() => _viewMode = 3),
-                        child: const Text(
-                          'Continue to Confirm ›',
+                        child: Text(
+                          tx('Continue to Confirm ›'),
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -1251,7 +1252,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                               ),
                             ),
                             const SizedBox(height: 2),
-                            const Text('Items', style: AppTypography.caption),
+                            Text(tx('Items'), style: AppTypography.caption),
                           ],
                         ),
                       ),
@@ -1267,7 +1268,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                           border: Border.all(color: AppColors.outline),
                         ),
                         child: Column(
-                          children: const [
+                          children: [
                             Text(
                               '₹14,250',
                               style: TextStyle(
@@ -1277,7 +1278,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                               ),
                             ),
                             const SizedBox(height: 2),
-                            Text('Total Value', style: AppTypography.caption),
+                            Text(tx('Total Value'), style: AppTypography.caption),
                           ],
                         ),
                       ),
@@ -1302,8 +1303,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                               ),
                             ),
                             const SizedBox(height: 2),
-                            const Text(
-                              'Total Strips',
+                            Text(
+                              tx('Total Strips'),
                               style: AppTypography.caption,
                             ),
                           ],
@@ -1334,9 +1335,9 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          widget.isStockOut
+                          tx(widget.isStockOut
                               ? 'This will deduct stock from inventory and record in sales report.'
-                              : 'This will add stock to inventory and create a goods receipt.',
+                              : 'This will add stock to inventory and create a goods receipt.'),
                           style: const TextStyle(
                             color: AppColors.matchaDeep,
                             fontWeight: FontWeight.w600,
@@ -1367,7 +1368,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => setState(() => _viewMode = 2),
-                  child: const Text('Back'),
+                  child: Text(tx('Back')),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1386,7 +1387,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            'Cannot post invoice: ${unresolved.length} unresolved line(s). Match all lines before posting.',
+                            tx('Cannot post invoice: ${unresolved.length} unresolved line(s). Match all lines before posting.'),
                           ),
                           backgroundColor: AppColors.dangerFg,
                         ),
@@ -1399,7 +1400,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              'Batch number missing for ${l.matchedProductName.isEmpty ? l.originalOcrText : l.matchedProductName}',
+                              tx('Batch number missing for ${l.matchedProductName.isEmpty ? l.originalOcrText : l.matchedProductName}'),
                             ),
                             backgroundColor: AppColors.dangerFg,
                           ),
@@ -1423,7 +1424,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              'Expired stock rejected for ${l.matchedProductName} (Expiry: ${l.expiryDate})',
+                              tx('Expired stock rejected for ${l.matchedProductName} (Expiry: ${l.expiryDate})'),
                             ),
                             backgroundColor: AppColors.dangerFg,
                           ),
@@ -1539,7 +1540,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                             reportReference: invNum,
                             reportDate: DateTime.now(),
                             status: SalesReportStatus.posted,
-                            selectedFileName: 'Scanned Document ($invNum)',
+                            selectedFileName: tx('Scanned Document ($invNum)'),
                             selectedFileSize: '1.8 MB',
                             authorizer: _authorizer,
                             transactionReference: saleTxnId,
@@ -1607,7 +1608,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    'Invoice $invNum already posted to inventory. Duplicate submission rejected.',
+                                    tx('Invoice $invNum already posted to inventory. Duplicate submission rejected.'),
                                   ),
                                   backgroundColor: AppColors.dangerFg,
                                 ),
@@ -1621,7 +1622,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                           setState(() => _isPostingInvoice = false);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Failed to post transaction: ${e.message}'),
+                              content: Text(tx('Failed to post transaction: ${e.message}')),
                               backgroundColor: AppColors.dangerFg,
                             ),
                           );
@@ -1631,7 +1632,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                           setState(() => _isPostingInvoice = false);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Error posting transaction: $e'),
+                              content: Text(tx('Error posting transaction: $e')),
                               backgroundColor: AppColors.dangerFg,
                             ),
                           );
@@ -1649,7 +1650,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                           ),
                         )
                       : Text(
-                          widget.isStockOut ? 'Post Sales Report' : 'Post Invoice',
+                          tx(widget.isStockOut ? 'Post Sales Report' : 'Post Invoice'),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                 ),
@@ -1687,7 +1688,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
-                  children: const [
+                  children: [
                     Icon(
                       Icons.shield_outlined,
                       size: 16,
@@ -1695,7 +1696,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                     ),
                     SizedBox(width: 8),
                     Text(
-                      'Pre-Posting Compliance Audit',
+                      tx('Pre-Posting Compliance Audit'),
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 12.5,
@@ -1715,7 +1716,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    unmatchedCount == 0 ? 'Passed' : 'Action Required',
+                    tx(unmatchedCount == 0 ? 'Passed' : 'Action Required'),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -1736,13 +1737,13 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
               children: [
                 _buildAuditRow(
                   icon: Icons.inventory_2_outlined,
-                  title: 'Master SKU Mapping',
+                  title: tx('Master SKU Mapping'),
                   subtitle: unmatchedCount == 0
-                      ? 'All $totalItems line items mapped to catalogue master'
-                      : '$matchedCount of $totalItems items mapped ($unmatchedCount pending review)',
+                      ? tx('All $totalItems line items mapped to catalogue master')
+                      : tx('$matchedCount of $totalItems items mapped ($unmatchedCount pending review)'),
                   badgeText: unmatchedCount == 0
-                      ? '$totalItems/$totalItems Mapped'
-                      : '$unmatchedCount Pending',
+                      ? tx('$totalItems/$totalItems Mapped')
+                      : tx('$unmatchedCount Pending'),
                   badgeBg: unmatchedCount == 0
                       ? AppColors.matcha.withValues(alpha: 0.2)
                       : const Color(0xFFFEF3C7),
@@ -1753,9 +1754,9 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                 const Divider(height: 20, color: AppColors.outline),
                 _buildAuditRow(
                   icon: Icons.verified_outlined,
-                  title: 'Vendor & GST Compliance',
+                  title: tx('Vendor & GST Compliance'),
                   subtitle:
-                      '${_supplierController.text} • GSTIN 37AABCS1429B1Z8 Validated',
+                      tx('${_supplierController.text} • GSTIN 37AABCS1429B1Z8 Validated'),
                   badgeText: 'Active Vendor',
                   badgeBg: AppColors.matcha.withValues(alpha: 0.2),
                   badgeFg: AppColors.matchaDeep,
@@ -1763,9 +1764,9 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                 const Divider(height: 20, color: AppColors.outline),
                 _buildAuditRow(
                   icon: Icons.medication_outlined,
-                  title: 'Batch & Expiry Traceability',
+                  title: tx('Batch & Expiry Traceability'),
                   subtitle:
-                      '$totalItems unique batches logged • 0 near-expiry (<90d) warnings',
+                      tx('$totalItems unique batches logged • 0 near-expiry (<90d) warnings'),
                   badgeText: 'Traceable',
                   badgeBg: AppColors.matcha.withValues(alpha: 0.2),
                   badgeFg: AppColors.matchaDeep,
@@ -1776,7 +1777,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                   title: widget.isStockOut ? 'Stock Ledger Debit' : 'Stock Ledger Credit',
                   subtitle: widget.isStockOut
                       ? '-$totalStrips units will be debited across $totalItems inventory bins'
-                      : '+$totalStrips units will be credited across $totalItems inventory bins',
+                      : tx('+$totalStrips units will be credited across $totalItems inventory bins'),
                   badgeText: 'Ledger Ready',
                   badgeBg: AppColors.matchaDeep.withValues(alpha: 0.12),
                   badgeFg: AppColors.matchaDeep,
@@ -1815,7 +1816,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                title,
+                tx(title),
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 12.5,
@@ -1823,7 +1824,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
               ),
               const SizedBox(height: 2),
               Text(
-                subtitle,
+                tx(subtitle),
                 style: const TextStyle(fontSize: 11, color: AppColors.inkSoft),
               ),
             ],
@@ -1837,7 +1838,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
-            badgeText,
+            tx(badgeText),
             style: TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 11,
@@ -1875,7 +1876,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            Text('Stock Removed Successfully', style: AppTypography.screenTitle),
+            Text(tx('Stock Removed Successfully'), style: AppTypography.screenTitle),
             const SizedBox(height: 4),
             Text(
               'Stock debited and sale transaction recorded in sales report (${_invNoController.text.trim().isNotEmpty ? _invNoController.text.trim() : 'Auto'}).',
@@ -1920,7 +1921,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                   ),
                 );
               },
-              child: const Text('View in Sales Report'),
+              child: Text(tx('View in Sales Report')),
             ),
             const SizedBox(height: 8),
             ElevatedButton(
@@ -1930,8 +1931,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                 foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text(
-                'Done / Back to Home',
+              child: Text(
+                tx('Done / Back to Home'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -1960,7 +1961,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          Text('Stock Added Successfully', style: AppTypography.screenTitle),
+          Text(tx('Stock Added Successfully'), style: AppTypography.screenTitle),
           const SizedBox(height: 4),
           Text(
             'Goods receipt (GRN-${_invNoController.text.trim().isNotEmpty ? _invNoController.text.trim() : '2026-00045'}) created and stock posted to active inventory.',
@@ -1992,7 +1993,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                 const Divider(height: 16),
                 _buildResultRow(
                   'Total Quantity',
-                  '+$totalStrips strips',
+                  tx('+$totalStrips strips'),
                   isGreen: true,
                 ),
                 const Divider(height: 16),
@@ -2007,7 +2008,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
               minimumSize: const Size(double.infinity, 44),
             ),
             onPressed: () => _showGoodsReceiptModal(totalStrips),
-            child: const Text('View Receipt'),
+            child: Text(tx('View Receipt')),
           ),
           const SizedBox(height: 8),
           ElevatedButton(
@@ -2017,8 +2018,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text(
-              'Done / Back to Home',
+            child: Text(
+              tx('Done / Back to Home'),
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
@@ -2056,8 +2057,8 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Goods Receipt (GRN-2026-00045)',
+                Text(
+                  tx('Goods Receipt (GRN-2026-00045)'),
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 ),
                 IconButton(
@@ -2067,7 +2068,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
               ],
             ),
             Text(
-              'Supplier: ${_supplierController.text} • Total: $totalStrips strips',
+              tx('Supplier: ${_supplierController.text} • Total: $totalStrips strips'),
               style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
             ),
             const Divider(height: 20),
@@ -2089,16 +2090,16 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              l.matchedProductName.isEmpty
+                              tx(l.matchedProductName.isEmpty
                                   ? l.originalOcrText
-                                  : l.matchedProductName,
+                                  : l.matchedProductName),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 12.5,
                               ),
                             ),
                             Text(
-                              'Batch ${l.batchNumber} • Exp: ${l.expiryDate}',
+                              tx('Batch ${l.batchNumber} • Exp: ${l.expiryDate}'),
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: AppColors.inkSoft,
@@ -2130,11 +2131,11 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          label,
+          tx(label),
           style: const TextStyle(color: AppColors.inkSoft, fontSize: 12.5),
         ),
         Text(
-          value,
+          tx(value),
           style: TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 12.5,

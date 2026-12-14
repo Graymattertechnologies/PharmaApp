@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../api_session.dart';
 import '../widgets/app_shell.dart';
 import 'shop_details_screen.dart';
+import '../l10n/catalog.dart';
 
 class ShopListScreen extends StatefulWidget {
   const ShopListScreen({super.key});
@@ -110,7 +111,7 @@ class _ShopListScreenState extends State<ShopListScreen> {
                   _loadShops();
                 },
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Add New Shop'),
+                label: Text(tx('Add New Shop')),
               ),
             ),
           ),
@@ -126,10 +127,10 @@ class _ShopListScreenState extends State<ShopListScreen> {
                     _loadShops();
                   },
                   decoration: InputDecoration(
-                    labelText: 'Search shops',
+                    labelText: tx('Search shops'),
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: IconButton(
-                      tooltip: 'Search',
+                      tooltip: tx('Search'),
                       onPressed: () {
                         _page = 1;
                         _loadShops();
@@ -152,19 +153,19 @@ class _ShopListScreenState extends State<ShopListScreen> {
                       });
                       _loadShops();
                     },
-                    items: const [
+                    items: [
                       DropdownMenuItem(
                         value: 'ALL',
-                        child: Text('All statuses'),
+                        child: Text(tx('All statuses')),
                       ),
-                      DropdownMenuItem(value: 'ACTIVE', child: Text('Active')),
+                      DropdownMenuItem(value: 'ACTIVE', child: Text(tx('Active'))),
                       DropdownMenuItem(
                         value: 'PENDING',
-                        child: Text('Pending'),
+                        child: Text(tx('Pending')),
                       ),
                       DropdownMenuItem(
                         value: 'SUSPENDED',
-                        child: Text('Suspended'),
+                        child: Text(tx('Suspended')),
                       ),
                     ],
                   ),
@@ -180,11 +181,11 @@ class _ShopListScreenState extends State<ShopListScreen> {
                     child: FilledButton.icon(
                       onPressed: _loadShops,
                       icon: const Icon(Icons.refresh),
-                      label: Text(_error!),
+                      label: Text(tx(_error!)),
                     ),
                   )
                 : _shops.isEmpty
-                ? const Center(child: Text('No shops found'))
+                ? Center(child: Text(tx('No shops found')))
                 : ListView.builder(
                     itemCount: _shops.length,
                     itemBuilder: (context, index) {
@@ -204,7 +205,7 @@ class _ShopListScreenState extends State<ShopListScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   IconButton(
-                    tooltip: 'Previous page',
+                    tooltip: tx('Previous page'),
                     onPressed: _page > 1
                         ? () {
                             setState(() => _page--);
@@ -213,9 +214,9 @@ class _ShopListScreenState extends State<ShopListScreen> {
                         : null,
                     icon: const Icon(Icons.chevron_left),
                   ),
-                  Text('Page $_page of $pageCount'),
+                  Text(tx('Page $_page of $pageCount')),
                   IconButton(
-                    tooltip: 'Next page',
+                    tooltip: tx('Next page'),
                     onPressed: _page < pageCount
                         ? () {
                             setState(() => _page++);
@@ -275,13 +276,13 @@ class _ShopCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      shopName,
+                      tx(shopName),
                       style: Theme.of(context).textTheme.titleMedium,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Shop ID: $shopId',
+                      tx('Shop ID: $shopId'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),

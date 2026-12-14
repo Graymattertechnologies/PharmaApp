@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
@@ -94,7 +95,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             const SizedBox(width: 12),
                             Flexible(
                               child: Text(
-                                'MediManage',
+                                tx('MediManage'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.titleLarge
@@ -158,7 +159,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            slide.$1,
+                                            tx(slide.$1),
                                             style: const TextStyle(
                                               color: Colors.white,
                                               fontSize: 22,
@@ -167,7 +168,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                           ),
                                           const SizedBox(height: 6),
                                           Text(
-                                            slide.$2,
+                                            tx(slide.$2),
                                             style: const TextStyle(
                                               color: Colors.white,
                                               fontSize: 14,
@@ -187,7 +188,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             IconButton(
-                              tooltip: 'Previous slide',
+                              tooltip: tx('Previous slide'),
                               onPressed: _currentPage == 0
                                   ? null
                                   : () => _pageController.previousPage(
@@ -205,7 +206,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                 height: 44,
                                 child: Semantics(
                                   label:
-                                      'Slide ${index + 1} of ${_slides.length}',
+                                      tx('Slide ${index + 1} of ${_slides.length}'),
                                   button: true,
                                   child: InkWell(
                                     onTap: () => _pageController.animateToPage(
@@ -232,7 +233,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               ),
                             ),
                             IconButton(
-                              tooltip: 'Next slide',
+                              tooltip: tx('Next slide'),
                               onPressed: _currentPage == _slides.length - 1
                                   ? null
                                   : () => _pageController.nextPage(
@@ -246,8 +247,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           ],
                         ),
                         const SizedBox(height: 18),
-                        const Text(
-                          'Your pharmacy, in one place',
+                        Text(
+                          tx('Your pharmacy, in one place'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Color(0xFF173B3A),
@@ -256,8 +257,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'Manage your medical shop, sales, inventory, and business reports in one place.',
+                        Text(
+                          tx('Manage your medical shop, sales, inventory, and business reports in one place.'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 15,
@@ -270,7 +271,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           onPressed: () =>
                               Navigator.of(context).pushNamed('/login'),
                           icon: const Icon(Icons.arrow_forward),
-                          label: const Text('Get Started'),
+                          label: Text(tx('Get Started')),
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 16),
                           ),
@@ -283,12 +284,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             TextButton(
                               onPressed: () =>
                                   Navigator.of(context).pushNamed('/terms'),
-                              child: const Text('Terms of Use'),
+                              child: Text(tx('Terms of Use')),
                             ),
                             TextButton(
                               onPressed: () =>
                                   Navigator.of(context).pushNamed('/privacy'),
-                              child: const Text('Privacy Policy'),
+                              child: Text(tx('Privacy Policy')),
                             ),
                           ],
                         ),

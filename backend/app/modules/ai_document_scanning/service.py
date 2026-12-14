@@ -14,10 +14,10 @@ import asyncio
 from PIL import Image
 from fastapi import HTTPException, UploadFile
 
+from app.common import ocr as shared_ocr
 from app.core.config import Settings
+from app.core.errors import ApiError
 from app.modules.catalogue_search_units.service import CatalogueService
-from app.modules.inventory.service import InventoryService
-from app.modules.inventory.schemas import OutwardStockRequest, OutwardLineInput
 
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -200,36 +200,131 @@ def _separate_medicine_name_and_quantity(
     return m, g, q, u
 
 
+_REGISTER_NOISE = re.compile(
+    r"^(?:total|sub ?total|grand total|date|bill|invoice|gstin|cash|amount|"
+    r"thank|phone|ph\b|address|signature|page)\b",
+    re.IGNORECASE,
+)
+# The quantity may follow a dash or colon: "Dolo 650 - 10 tab", "Telma 40-14 tab".
+_QTY_WITH_UNIT = re.compile(rf"(?:^|[\s\-–:=])[x×]?\s*(\d{{1,4}})\s*({UNIT_PATTERN}|t)\b", re.IGNORECASE)
+
+
+def _plain(text: str) -> str:
+    """Drop accent marks OCR adds to handwriting ("stríp" -> "strip")."""
+    import unicodedata
+
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
+def _parse_register_lines(text: str) -> list[dict[str, Any]]:
+    """Split OCR text of a sales register into medicine name, quantity, unit.
+
+    "Dolo 650 2 strips" -> Dolo 650 / 2 / strips. A number followed by a unit
+    word is the quantity; otherwise the last small number on the line is.
+    """
+    items: list[dict[str, Any]] = []
+    for raw in _plain(text).splitlines():
+        line = re.sub(r"\s+", " ", raw).strip(" -|:")
+        # A date ("08-12-2026") is never a quantity.
+        line = re.sub(r"\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b", " ", line).strip(" -|:")
+        if len(line) < 3 or not re.search(r"[A-Za-z]{3,}", line) or _REGISTER_NOISE.match(line):
+            continue
+        quantity = 0
+        unit = "unknown"
+        name = line
+        match = _QTY_WITH_UNIT.search(line)
+        if match:
+            quantity = int(match.group(1))
+            unit = "tablets" if match.group(2).lower() == "t" else match.group(2)
+            name = line[: match.start()].strip(" -–:=")
+        else:
+            numbers = list(re.finditer(r"(?:^|[\s\-–:=])[x×]?(\d{1,4})(?=\s|$)", line))
+            if numbers and len(re.findall(r"\d+", line)) >= 2:
+                last = numbers[-1]
+                quantity = int(last.group(1))
+                name = line[: last.start()].strip()
+        name = re.sub(r"(?:rs\.?|₹)\s*[\d.]+", "", name, flags=re.IGNORECASE).strip(" -|:x×")
+        if quantity <= 0 or len(name) < 3:
+            continue
+        clean_name, generic, qty, unit_clean = _separate_medicine_name_and_quantity(
+            medicine_name=name,
+            generic_name="",
+            quantity=quantity,
+            quantity_unit=unit,
+            raw_text=line,
+        )
+        items.append(
+            {
+                "medicine_name": clean_name,
+                "generic_name": generic,
+                "quantity": qty,
+                "quantity_unit": unit_clean,
+                "batch_number": None,
+                "expiry_date": None,
+                "raw_text": line,
+            }
+        )
+    return items
+
+
 class GeminiDocumentService:
     def __init__(self, settings: Settings, db: Any = None):
         self.settings = settings
         self.db = db
 
-    async def scan_image(self, file: UploadFile, document_type: str) -> dict[str, Any]:
+    async def scan_image(
+        self, file: UploadFile, document_type: str, *, store_id: str | None = None
+    ) -> dict[str, Any]:
         if document_type not in {"invoice", "sales_report"}:
             raise HTTPException(status_code=400, detail="document_type must be invoice or sales_report")
-        if not self.settings.gemini_api_key.strip():
-            raise HTTPException(status_code=503, detail="GEMINI_API_KEY is not configured on the backend")
+        use_gemini = bool(self.settings.gemini_api_key.strip())
+        if not use_gemini and not shared_ocr.local_ocr_available():
+            raise HTTPException(
+                status_code=503,
+                detail="No OCR engine is available: set GEMINI_API_KEY or install RapidOCR/Tesseract",
+            )
 
         mime_type = (file.content_type or "").lower()
-        if mime_type not in ALLOWED_MIME_TYPES:
-            raise HTTPException(status_code=415, detail="Only JPEG, PNG, WebP, HEIC, and HEIF images are supported")
+        file_name = file.filename or "uploaded-image"
+        is_pdf = mime_type == "application/pdf" or file_name.lower().endswith(".pdf")
+        if is_pdf:
+            mime_type = "application/pdf"
+        elif mime_type not in ALLOWED_MIME_TYPES:
+            raise HTTPException(status_code=415, detail="Only JPEG, PNG, WebP, HEIC, HEIF images or PDF files are supported")
         image_bytes = await file.read(MAX_IMAGE_BYTES + 1)
         if len(image_bytes) > MAX_IMAGE_BYTES:
-            raise HTTPException(status_code=413, detail="Image must be 10 MB or smaller")
+            raise HTTPException(status_code=413, detail="File must be 10 MB or smaller")
         if not image_bytes:
-            raise HTTPException(status_code=400, detail="Uploaded image is empty")
+            raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
-        # Compress image before sending to Gemini — drastically reduces API latency
-        compressed_bytes, compressed_mime = _compress_for_gemini(image_bytes)
-        extracted_data = await self._extract_with_gemini(compressed_bytes, compressed_mime, document_type)
+        # Gemini when a key is configured (photos only); otherwise, or when
+        # Gemini fails, the same local OCR and table readers as supplier-bill
+        # scanning read the document on this server.
+        extracted_data: dict[str, Any] | None = None
+        engine = self.settings.gemini_model
+        if use_gemini and not is_pdf:
+            try:
+                compressed_bytes, compressed_mime = _compress_for_gemini(image_bytes)
+                extracted_data = await self._extract_with_gemini(
+                    compressed_bytes, compressed_mime, document_type
+                )
+            except HTTPException as exc:
+                if not shared_ocr.local_ocr_available():
+                    raise
+                logging.warning("Gemini scan failed (%s); using local OCR", exc.detail)
+        if extracted_data is None:
+            extracted_data = await self._extract_with_local_ocr(
+                image_bytes, document_type, file_name=file_name, is_pdf=is_pdf
+            )
+            engine = f"local-ocr:{shared_ocr.engine_name()}"
         raw_items = extracted_data.get("items") or extracted_data.get("medicines") or []
 
         matched_items = await self._match_medicines_against_catalogue(raw_items)
+        if store_id:
+            matched_items = await self._match_against_shop_stock(matched_items, store_id)
 
         now = datetime.now(timezone.utc)
         ocr_id = f"OCR-{uuid.uuid4().hex[:12].upper()}"
-        file_name = file.filename or "uploaded-image"
 
         record = {
             "id": ocr_id,
@@ -240,7 +335,7 @@ class GeminiDocumentService:
             "medicines": matched_items,
             "items": matched_items,
             "source_text": extracted_data.get("source_text", ""),
-            "model": self.settings.gemini_model,
+            "model": engine,
             "created_at": now,
         }
         if self.db is not None:
@@ -293,49 +388,18 @@ class GeminiDocumentService:
             )
             total_base_units = sum(l.get("converted_base_quantity", 0) for l in sales_report_lines)
 
-            # Automatically deduct stock from database for all resolved outward medicines
-            inv_svc = InventoryService(self.db)
-            outward_items = [
-                OutwardLineInput(
-                    product_id=item.get("matched_product_id"),
-                    generic_name=item.get("generic_name") or item.get("medicine_name"),
-                    medicine_name=item.get("matched_product_name") or item.get("medicine_name"),
-                    quantity_entered=item.get("quantity") or 0,
-                    unit_entered=item.get("unit") or item.get("quantity_unit") or "tablet",
-                    batch_number=item.get("batch_number") or None,
-                )
-                for item in matched_items
-                if item.get("matched_product_id") and (item.get("quantity") or 0) > 0
-            ]
-
-            deduct_movements = []
+            # Scanning never changes stock. Like supplier bills, the shopkeeper
+            # reviews the lines first; stock goes out only on Confirm & post
+            # (POST /sales-reports/{id}/confirm-and-post), all-or-nothing, FEFO.
+            deduct_movements: list[str] = []
             total_deducted = 0
             is_posted = False
-
-            if outward_items:
-                try:
-                    deduct_res = await inv_svc.deduct_stock_fefo(
-                        store_id="main_store",
-                        request=OutwardStockRequest(
-                            source_type="SALES_REPORT",
-                            source_id=sales_report_id,
-                            source_number=f"AI-SCAN-{now.strftime('%Y%m%d-%H%M%S')}",
-                            posted_by="Gemini OCR Auto-Post",
-                            items=outward_items,
-                            idempotency_key=f"AUTO-DEDUCT-{sales_report_id}",
-                        ),
-                    )
-                    deduct_movements = [m.movement_id for m in deduct_res.movements]
-                    total_deducted = deduct_res.total_base_units_deducted
-                    is_posted = True
-                except Exception as exc:
-                    logging.warning("Could not auto-deduct stock for sales report %s: %s", sales_report_id, exc)
 
             report_status = "POSTED" if is_posted else "PENDING_REVIEW"
 
             sales_report_doc = {
                 "id": sales_report_id,
-                "store_id": "main_store",
+                "store_id": store_id or "main_store",
                 "report_reference": f"AI-SCAN-{now.strftime('%Y%m%d-%H%M%S')}",
                 "report_date": today_str,
                 "file_name": file_name,
@@ -520,9 +584,101 @@ class GeminiDocumentService:
                 "matched_product_name": matched_name,
                 "match_status": match_status,
                 "confidence_score": confidence,
+                "amount": item.get("amount"),
             })
 
         return results
+
+    async def _extract_with_local_ocr(
+        self,
+        image_bytes: bytes,
+        document_type: str,
+        *,
+        file_name: str = "scan.jpg",
+        is_pdf: bool = False,
+    ) -> dict[str, Any]:
+        """Read the document exactly like supplier-bill scanning does.
+
+        The text comes from the purchase-invoice pipeline (digital PDF text,
+        scanned PDF pages, sideways photos turned upright). Sales registers are
+        then read by the same table readers as supplier bills, which check
+        every row with arithmetic; handwritten lists ("Dolo 650 2 strips")
+        fall back to a line-by-line reader.
+        """
+        text = await _read_document_text(image_bytes, file_name, is_pdf=is_pdf)
+        items: list[dict[str, Any]] = []
+        if document_type == "invoice" and self.db is not None:
+            from app.modules.inventory import service as bill_parser
+
+            try:
+                candidates = await bill_parser._bill_catalog_candidates(self.db, text)
+            except Exception:
+                candidates = []
+            for line in bill_parser._parse_bill_text(text, candidates):
+                items.append(
+                    {
+                        "medicine_name": line["medicineName"],
+                        "generic_name": "",
+                        "quantity": int(line.get("quantity") or 0),
+                        "quantity_unit": "unknown",
+                        "batch_number": line.get("batchNumber") or None,
+                        "expiry_date": line.get("expiryDate") or None,
+                        "raw_text": line["medicineName"],
+                    }
+                )
+        if document_type == "sales_report":
+            items = parse_sales_register(text)
+        if not items:
+            items = _parse_register_lines(text)
+        return {"source_text": text, "items": items}
+
+    async def _match_against_shop_stock(
+        self, items: list[dict[str, Any]], store_id: str
+    ) -> list[dict[str, Any]]:
+        """Match each line to a medicine in this shop's own stock list.
+
+        The stock list is what Confirm & post deducts from, so a line matched
+        here can be posted without the shopkeeper picking it by hand.
+        """
+        try:
+            from app.modules.stock import core as stock
+
+            pool = stock.pool_of(self.db)
+            rows = await pool.fetch(
+                """SELECT product_id, name, base_unit FROM stock_products
+                    WHERE store_id = $1 AND archived = FALSE""",
+                store_id,
+            )
+            stock_rows = await pool.fetch(
+                """SELECT product_id, COALESCE(SUM(current_quantity), 0) AS qty
+                     FROM batches
+                    WHERE store_id = $1 AND is_active = TRUE
+                      AND current_quantity > 0 AND expiry_date >= $2
+                    GROUP BY product_id""",
+                store_id,
+                stock._today(),
+            )
+        except Exception:
+            return items
+        products = [dict(r) for r in rows]
+        sellable = {r["product_id"]: int(r["qty"]) for r in stock_rows}
+        for item in items:
+            best = _best_stock_match(str(item.get("medicine_name") or ""), products)
+            if not best:
+                continue
+            product, score = best
+            item["matched_product_id"] = product["product_id"]
+            item["matched_product_name"] = product["name"]
+            item["match_status"] = "EXACT_MATCH" if score >= 0.75 else "MULTIPLE_MATCHES"
+            item["confidence_score"] = round(score, 2)
+            base_unit = (product.get("base_unit") or "").lower()
+            item["matched_base_unit"] = base_unit
+            item["available_quantity"] = sellable.get(product["product_id"], 0)
+            if base_unit and str(item.get("quantity_unit") or "unknown").lower() in {"unknown", "units", ""}:
+                # Registers rarely print a unit; sales are counted in the
+                # medicine's stock unit (tablet, bottle, piece ...).
+                item["quantity_unit"] = base_unit
+        return items
 
     async def _extract_with_gemini(self, image_bytes: bytes, mime_type: str, document_type: str) -> dict[str, Any]:
         doc_context = (
@@ -739,3 +895,112 @@ Return a single JSON object:
             ) from exc
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
             raise HTTPException(status_code=502, detail=f"Gemini returned unparseable data: {exc}") from exc
+
+
+# ---------------------------------------------------------------------------
+# Sales register reading (shared with supplier-bill scanning)
+# ---------------------------------------------------------------------------
+
+
+async def _read_document_text(data: bytes, file_name: str, *, is_pdf: bool) -> str:
+    """Text of a photo or PDF, read by the purchase-invoice OCR pipeline."""
+    import tempfile
+    from pathlib import Path
+
+    from app.modules.purchase_invoice_scanning.ocr import extract_text_from_file
+
+    suffix = ".pdf" if is_pdf else (Path(file_name).suffix.lower() or ".jpg")
+    if suffix not in {".pdf", ".jpg", ".jpeg", ".png", ".webp"}:
+        suffix = ".jpg"
+    with tempfile.TemporaryDirectory(prefix="sales-scan-") as folder:
+        path = Path(folder) / f"scan{suffix}"
+        path.write_bytes(data)
+        try:
+            return await extract_text_from_file(path)
+        except ApiError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+        except Exception as exc:
+            if is_pdf:
+                raise HTTPException(status_code=422, detail=f"Could not read this PDF: {exc}") from exc
+            # Unusual image types: fall back to the shared engine directly.
+            try:
+                return await asyncio.to_thread(shared_ocr.read_image_text, data)
+            except ApiError as inner:
+                raise HTTPException(status_code=inner.status_code, detail=inner.message) from inner
+
+
+def parse_sales_register(text: str) -> list[dict[str, Any]]:
+    """Medicines sold, read with the supplier-bill table readers.
+
+    A printed register or POS day report is a table (name, batch, expiry,
+    qty, rate, amount), the same shape as a supplier bill, so the same
+    readers apply. Lines of the same medicine and batch are added together,
+    because stock goes out once per medicine.
+    """
+    from app.modules.purchase_invoice_scanning.llm_extractor import fallback_rule_based_parser
+
+    parsed = fallback_rule_based_parser(text)
+    if not parsed.get("_header_detected"):
+        return []
+    merged: dict[tuple[str, str], dict[str, Any]] = {}
+    for row in parsed.get("items") or []:
+        name = str(row.get("product_name") or row.get("raw_medicine_name") or "").strip()
+        # Registers start each row with the bill or serial number ("101 Dolo 650mg").
+        name = re.sub(r"^\d{1,7}[.)]?\s+(?=[A-Za-z])", "", name)
+        qty = float(row.get("received_quantity") or 0) + float(row.get("free_quantity") or 0)
+        if len(re.sub(r"[^A-Za-z]", "", name)) < 3 or qty <= 0:
+            continue
+        batch = str(row.get("batch_number") or "").strip()
+        key = (name.lower(), batch.lower())
+        if key in merged:
+            merged[key]["quantity"] += int(round(qty))
+            if merged[key]["amount"] is not None and row.get("line_total") is not None:
+                merged[key]["amount"] = round(float(merged[key]["amount"]) + float(row["line_total"]), 2)
+            merged[key]["raw_text"] += f" | {name} {int(round(qty))}"
+            continue
+        merged[key] = {
+            "medicine_name": name,
+            "generic_name": "",
+            "quantity": int(round(qty)),
+            "quantity_unit": str(row.get("base_unit") or "unknown"),
+            "batch_number": batch or None,
+            "expiry_date": row.get("expiry_date") or None,
+            "rate": row.get("purchase_rate"),
+            "amount": row.get("line_total"),
+            "raw_text": f"{name} {int(round(qty))}",
+        }
+    return list(merged.values())
+
+
+_NAME_NOISE = {"tab", "tabs", "tablet", "tablets", "cap", "caps", "capsule", "capsules", "syp", "syrup", "inj", "strip", "strips", "mg", "ml", "oin", "oint", "cream", "gel"}
+
+
+def _name_tokens(name: str) -> list[str]:
+    words = re.findall(r"[a-z]+|\d+(?:\.\d+)?", name.lower())
+    return [w for w in words if w not in _NAME_NOISE]
+
+
+def _best_stock_match(name: str, products: list[dict[str, Any]]) -> tuple[dict[str, Any], float] | None:
+    """Closest stock medicine: same brand word, then most shared words/strength."""
+    tokens = _name_tokens(name)
+    if not tokens:
+        return None
+    scored: list[tuple[float, dict[str, Any]]] = []
+    for product in products:
+        candidate = _name_tokens(str(product.get("name") or ""))
+        if not candidate or candidate[0] != tokens[0]:
+            continue  # the brand word must agree ("Dolo" never matches "Dolonex")
+        shared = len(set(tokens) & set(candidate))
+        score = shared / max(len(set(tokens)), len(set(candidate)))
+        numbers_a = {t for t in tokens if t[0].isdigit()}
+        numbers_b = {t for t in candidate if t[0].isdigit()}
+        if numbers_a and numbers_b and not numbers_a & numbers_b:
+            continue  # different strength: Dolo 650 is not Dolo 1000
+        scored.append((score, product))
+    if not scored:
+        return None
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    best_score, best = scored[0]
+    if len(scored) > 1 and scored[1][0] == best_score:
+        return None  # two equally good matches: let the shopkeeper choose
+    return best, max(0.6, best_score)

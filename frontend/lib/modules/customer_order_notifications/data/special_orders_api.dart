@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../l10n/catalog.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -63,12 +64,12 @@ class SpecialOrdersApi {
       throw ApiException('Connection timed out. Check your network and try again.', code: 'TIMEOUT');
     } on http.ClientException catch (error) {
       throw ApiException(
-        'Could not reach the backend at $baseUrl. Check that it is running. (${error.message})',
+        tx('Could not reach the backend at $baseUrl. Check that it is running. (${error.message})'),
         code: 'BACKEND_UNAVAILABLE',
       );
     } catch (error) {
       if (error is ApiException) rethrow;
-      throw ApiException('The request could not be completed: $error', code: 'REQUEST_FAILED');
+      throw ApiException(tx('The request could not be completed: $error'), code: 'REQUEST_FAILED');
     }
   }
 

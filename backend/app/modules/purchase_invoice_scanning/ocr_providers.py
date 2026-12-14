@@ -35,7 +35,7 @@ from app.modules.purchase_invoice_scanning.ocr import (
     UnreadableImageError,
     UnreadablePDFError,
     extract_text_from_file,
-    find_tesseract_binary,
+    local_ocr_available,
 )
 
 logger = logging.getLogger(__name__)
@@ -159,7 +159,7 @@ async def run_ocr_pipeline(
         return parsed
 
     # Try low-level text extraction first if Tesseract or digital PDF is available
-    tess_available = find_tesseract_binary() is not None or file_path.suffix.lower() == ".pdf"
+    tess_available = local_ocr_available() or file_path.suffix.lower() == ".pdf"
     if tess_available:
         try:
             accumulated_raw_text = await extract_text_from_file(file_path)
@@ -177,11 +177,11 @@ async def run_ocr_pipeline(
         # 1. TESSERACT OCR PROVIDER
         # -------------------------------------------------------------------
         if prov == "tesseract":
-            if not find_tesseract_binary() and file_path.suffix.lower() != ".pdf":
+            if not local_ocr_available() and file_path.suffix.lower() != ".pdf":
                 attempts.append({
                     "provider": "tesseract",
                     "status": "SKIPPED_NOT_INSTALLED",
-                    "reason": "Tesseract binary not installed or not in PATH",
+                    "reason": "No local OCR engine (RapidOCR or Tesseract) is installed",
                 })
                 continue
 

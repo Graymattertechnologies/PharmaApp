@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 
@@ -112,7 +113,7 @@ class StatusChip extends StatelessWidget {
             const SizedBox(width: 4),
           ],
           Text(
-            label,
+            tx(label),
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,

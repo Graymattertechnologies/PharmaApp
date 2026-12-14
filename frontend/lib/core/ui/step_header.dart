@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 
@@ -92,7 +93,7 @@ class StepHeader extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        steps[i],
+                        tx(steps[i]),
                         style: TextStyle(
                           fontSize: isCompact ? 11 : 12.5,
                           fontWeight: i == currentStep

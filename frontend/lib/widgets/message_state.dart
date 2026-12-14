@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 
 /// Used for the empty and error states.
 class MessageState extends StatelessWidget {
@@ -27,12 +28,12 @@ class MessageState extends StatelessWidget {
         children: [
           Icon(icon, size: 48, color: theme.colorScheme.outline),
           const SizedBox(height: 12),
-          Text(title, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+          Text(tx(title), style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
           const SizedBox(height: 6),
-          Text(message, style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
+          Text(tx(message), style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
           if (actionLabel != null) ...[
             const SizedBox(height: 16),
-            FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+            FilledButton(onPressed: onAction, child: Text(tx(actionLabel!))),
           ],
         ],
       ),

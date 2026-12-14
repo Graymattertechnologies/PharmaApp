@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/catalog.dart';
 
 import '../../../api/api_client.dart';
 import '../../../api/models.dart';
@@ -18,11 +19,11 @@ class ReminderNotificationActions {
       final target = await api.getRefill(AppConfig.storeId, refillId);
       final customer = await api.getCustomer(AppConfig.storeId, target.customerId);
       if (!customer.whatsappConsent) {
-        messenger.showSnackBar(SnackBar(content: Text(strings.optedOutReminder)));
+        messenger.showSnackBar(SnackBar(content: Text(tx(strings.optedOutReminder))));
         return;
       }
       if (PhoneNormalizer.normalize(customer.mobile) == null) {
-        messenger.showSnackBar(SnackBar(content: Text(strings.invalidPhoneReason)));
+        messenger.showSnackBar(SnackBar(content: Text(tx(strings.invalidPhoneReason))));
         return;
       }
       final saved = await api.listCustomerRefills(AppConfig.storeId, customer.id);
@@ -56,7 +57,7 @@ class ReminderNotificationActions {
       if (!context.mounted) return;
       if (result != WhatsAppOpenResult.opened) {
         messenger.showSnackBar(SnackBar(content: Text(
-          result == WhatsAppOpenResult.invalidPhone ? strings.invalidPhoneReason : strings.couldNotOpenWhatsApp,
+          tx(result == WhatsAppOpenResult.invalidPhone ? strings.invalidPhoneReason : strings.couldNotOpenWhatsApp),
         )));
         return;
       }
@@ -65,12 +66,12 @@ class ReminderNotificationActions {
         builder: (sheet) => SafeArea(child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(strings.didYouSendIt),
+            Text(tx(strings.didYouSendIt)),
             const SizedBox(height: 8),
             Row(children: [
-              Expanded(child: FilledButton(onPressed: () => Navigator.pop(sheet, true), child: Text(strings.yesSent))),
+              Expanded(child: FilledButton(onPressed: () => Navigator.pop(sheet, true), child: Text(tx(strings.yesSent)))),
               const SizedBox(width: 8),
-              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(sheet, false), child: Text(strings.notYet))),
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(sheet, false), child: Text(tx(strings.notYet)))),
             ]),
           ]),
         )),
@@ -85,9 +86,9 @@ class ReminderNotificationActions {
         'notification-${group.map((refill) => refill.id).join('-')}-$nextCount',
         settings.reminderTime,
       );
-      if (context.mounted) messenger.showSnackBar(SnackBar(content: Text(strings.remindersRecorded(1))));
+      if (context.mounted) messenger.showSnackBar(SnackBar(content: Text(tx(strings.remindersRecorded(1)))));
     } catch (_) {
-      if (context.mounted) messenger.showSnackBar(SnackBar(content: Text(strings.couldNotSaveReminder)));
+      if (context.mounted) messenger.showSnackBar(SnackBar(content: Text(tx(strings.couldNotSaveReminder))));
     }
   }
 
@@ -99,12 +100,12 @@ class ReminderNotificationActions {
       final refill = await api.getRefill(AppConfig.storeId, refillId);
       final customer = await api.getCustomer(AppConfig.storeId, refill.customerId);
       if (!await openPhoneDialer(customer.mobile)) {
-        if (context.mounted) messenger.showSnackBar(SnackBar(content: Text(strings.invalidPhoneReason)));
+        if (context.mounted) messenger.showSnackBar(SnackBar(content: Text(tx(strings.invalidPhoneReason))));
         return;
       }
       await api.logCall(AppConfig.storeId, refill.id);
     } catch (_) {
-      if (context.mounted) messenger.showSnackBar(SnackBar(content: Text(strings.retry)));
+      if (context.mounted) messenger.showSnackBar(SnackBar(content: Text(tx(strings.retry))));
     }
   }
 
@@ -120,7 +121,7 @@ class ReminderNotificationActions {
       ));
     } catch (_) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppScope.of(context).strings.retry)),
+        SnackBar(content: Text(tx(AppScope.of(context).strings.retry))),
       );
     }
   }

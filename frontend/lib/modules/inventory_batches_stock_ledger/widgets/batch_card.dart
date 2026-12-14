@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/batch_model.dart';
 import '../models/expiry_tier_model.dart';
+import '../../../l10n/catalog.dart';
 
 class BatchCard extends StatelessWidget {
   final BatchItem batch;
@@ -37,22 +38,22 @@ class BatchCard extends StatelessWidget {
       case ExpiryTierEnum.critical30:
         expiryBadgeBg = AppTheme.amberLight;
         expiryBadgeFg = AppTheme.roseDanger;
-        expiryText = 'CRITICAL: $days days left';
+        expiryText = tx('CRITICAL: $days days left');
         break;
       case ExpiryTierEnum.near60:
         expiryBadgeBg = AppTheme.amberLight;
         expiryBadgeFg = AppTheme.amberWarning;
-        expiryText = 'NEAR: $days days left';
+        expiryText = tx('NEAR: $days days left');
         break;
       case ExpiryTierEnum.attention90:
         expiryBadgeBg = AppTheme.blueLight;
         expiryBadgeFg = AppTheme.blueInfo;
-        expiryText = 'ATTN: $days days left';
+        expiryText = tx('ATTN: $days days left');
         break;
       case ExpiryTierEnum.safe:
         expiryBadgeBg = AppTheme.emeraldLight;
         expiryBadgeFg = AppTheme.emeraldGreen;
-        expiryText = 'SAFE: $days days left';
+        expiryText = tx('SAFE: $days days left');
         break;
     }
 
@@ -106,7 +107,7 @@ class BatchCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      batch.productName,
+                      tx(batch.productName),
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -115,7 +116,7 @@ class BatchCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Batch: ${batch.batchNumber}',
+                      tx('Batch: ${batch.batchNumber}'),
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -147,7 +148,7 @@ class BatchCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      expiryText,
+                      tx(expiryText),
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -177,7 +178,7 @@ class BatchCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Text(
-                'Cost: ₹${batch.purchaseRate.toStringAsFixed(2)}',
+                tx('Cost: ₹${batch.purchaseRate.toStringAsFixed(2)}'),
                 style: const TextStyle(
                   fontSize: 11,
                   color: AppTheme.slateMuted,
@@ -200,13 +201,13 @@ class BatchCard extends StatelessWidget {
                           border: Border.all(color: AppTheme.roseDanger.withOpacity(0.5)),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.shield_outlined, size: 13, color: AppTheme.roseDanger),
                             SizedBox(width: 4),
                             Text(
-                              'Quarantine',
+                              tx('Quarantine'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -228,13 +229,13 @@ class BatchCard extends StatelessWidget {
                           border: Border.all(color: AppTheme.amberWarning.withOpacity(0.4)),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.reply_outlined, size: 13, color: AppTheme.slateDark),
                             SizedBox(width: 4),
                             Text(
-                              'Return',
+                              tx('Return'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -255,13 +256,13 @@ class BatchCard extends StatelessWidget {
                         border: Border.all(color: AppTheme.slateBorder),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.tune, size: 13, color: AppTheme.slateHeading),
                           SizedBox(width: 4),
                           Text(
-                            'Movement',
+                            tx('Movement'),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,

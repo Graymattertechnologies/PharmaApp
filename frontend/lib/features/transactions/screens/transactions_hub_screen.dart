@@ -10,6 +10,7 @@ import '../../purchase_orders/screens/po_list_screen.dart';
 import '../../suppliers/screens/supplier_list_screen.dart';
 import '../../invoices/screens/inward_bills_register_screen.dart';
 import '../../sales/screens/sales_hub_screen.dart';
+import '../../../l10n/catalog.dart';
 
 /// TransactionsHubScreen per Section 4.2:
 /// Combines Purchasing and Sales into a single Transactions destination
@@ -109,7 +110,7 @@ class _TransactionsHubScreenState extends State<TransactionsHubScreen>
                 children: [
                   AppTopBar(
                     title: strings.navTransactions,
-                    subtitle: 'Sri Balaji Medical Store',
+                    subtitle: tx('Sri Balaji Medical Store'),
                     showLanguageToggle: true,
                     automaticallyImplyLeading: false,
                   ),

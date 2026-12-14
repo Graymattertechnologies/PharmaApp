@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 import '../theme/text_styles.dart';
@@ -45,7 +46,7 @@ class LineItemTile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  productName,
+                  tx(productName),
                   style: AppTypography.bodyStrong,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -63,7 +64,7 @@ class LineItemTile extends StatelessWidget {
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
-                        productId,
+                        tx(productId),
                         style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,

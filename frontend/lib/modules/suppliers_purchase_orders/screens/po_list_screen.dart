@@ -9,6 +9,7 @@ import '../providers/supplier_po_provider.dart';
 import '../widgets/po_status_badge.dart';
 import 'create_po_screen.dart';
 import 'po_detail_screen.dart';
+import '../../../l10n/catalog.dart';
 
 enum POFilterTab { all, pending, draft, received, cancelled }
 
@@ -82,7 +83,7 @@ class _POListScreenState extends State<POListScreen> {
             child: Column(
               children: [
                 SearchField(
-                  hintText: 'Search by PO number or supplier...',
+                  hintText: tx('Search by PO number or supplier...'),
                   onChanged: (val) => _provider.setSearchQuery(val),
                 ),
                 const SizedBox(height: 10),
@@ -113,7 +114,7 @@ class _POListScreenState extends State<POListScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _provider.errorMessage ?? 'An error occurred',
+                      tx(_provider.errorMessage ?? 'An error occurred'),
                       style: AppTypography.caption.copyWith(color: AppColors.crimson),
                     ),
                   ),
@@ -135,11 +136,11 @@ class _POListScreenState extends State<POListScreen> {
                     child: orders.isEmpty
                         ? EmptyState(
                             icon: Icons.shopping_bag_outlined,
-                            title: 'No purchase orders found',
+                            title: tx('No purchase orders found'),
                             message: _searchCtrl.text.isNotEmpty
                                 ? 'Try adjusting your search or filters.'
                                 : 'Create your first purchase order to replenish stock.',
-                            actionLabel: 'New Purchase Order',
+                            actionLabel: tx('New Purchase Order'),
                             onAction: () => _navigateToCreate(),
                           )
                         : ListView.builder(
@@ -158,7 +159,7 @@ class _POListScreenState extends State<POListScreen> {
         backgroundColor: AppColors.matchaDeep,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_shopping_cart_rounded),
-        label: const Text('New PO'),
+        label: Text(tx('New PO')),
         onPressed: () => _navigateToCreate(),
       ),
     );
@@ -169,7 +170,7 @@ class _POListScreenState extends State<POListScreen> {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: FilterChip(
-        label: Text(label),
+        label: Text(tx(label)),
         selected: isSelected,
         selectedColor: AppColors.matchaDeep,
         backgroundColor: AppColors.canvas,
@@ -230,7 +231,7 @@ class _POListScreenState extends State<POListScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      po.poNumber,
+                      tx(po.poNumber),
                       style: AppTypography.screenTitle.copyWith(fontSize: 16),
                     ),
                     POStatusBadge(status: po.status),
@@ -245,14 +246,14 @@ class _POListScreenState extends State<POListScreen> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        po.supplierName,
+                        tx(po.supplierName),
                         style: AppTypography.bodyStrong.copyWith(fontSize: 14),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     if (dateStr.isNotEmpty)
                       Text(
-                        dateStr,
+                        tx(dateStr),
                         style: AppTypography.caption.copyWith(color: AppColors.inkSoft),
                       ),
                   ],
@@ -265,11 +266,11 @@ class _POListScreenState extends State<POListScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Items: ${po.items.length} (${po.totalOrderedUnits} units)',
+                        tx('Items: ${po.items.length} (${po.totalOrderedUnits} units)'),
                         style: AppTypography.caption.copyWith(color: AppColors.inkSoft),
                       ),
                       Text(
-                        'Received: ${po.totalReceivedUnits}/${po.totalOrderedUnits}',
+                        tx('Received: ${po.totalReceivedUnits}/${po.totalOrderedUnits}'),
                         style: AppTypography.caption.copyWith(
                           fontWeight: FontWeight.w600,
                           color: po.isFulfilled ? AppColors.matchaDeep : AppColors.ink,
@@ -298,7 +299,7 @@ class _POListScreenState extends State<POListScreen> {
                   children: [
                     Row(
                       children: [
-                        Text('Est. Total: ', style: AppTypography.caption.copyWith(color: AppColors.inkSoft)),
+                        Text(tx('Est. Total: '), style: AppTypography.caption.copyWith(color: AppColors.inkSoft)),
                         Text(
                           '₹${po.estimatedTotalRupees.toStringAsFixed(2)}',
                           style: AppTypography.bodyStrong.copyWith(
@@ -308,9 +309,9 @@ class _POListScreenState extends State<POListScreen> {
                         ),
                       ],
                     ),
-                    const Row(
+                    Row(
                       children: [
-                        Text('Details', style: TextStyle(fontSize: 12, color: AppColors.matchaDeep, fontWeight: FontWeight.w600)),
+                        Text(tx('Details'), style: TextStyle(fontSize: 12, color: AppColors.matchaDeep, fontWeight: FontWeight.w600)),
                         SizedBox(width: 4),
                         Icon(Icons.arrow_forward_ios_rounded, size: 12, color: AppColors.matchaDeep),
                       ],

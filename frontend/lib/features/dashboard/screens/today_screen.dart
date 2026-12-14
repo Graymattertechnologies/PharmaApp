@@ -16,6 +16,7 @@ import '../../../core/theme/brand_colors.dart';
 
 import '../../../data/api_client.dart';
 import 'dashboard_frame.dart';
+import '../../../l10n/catalog.dart';
 
 const Color _ink = ink;
 const Color _secondary = secondary;
@@ -105,7 +106,7 @@ class _TodayScreenState extends State<TodayScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: const Text('Marked done'),
+            content: Text(tx('Marked done')),
             action: SnackBarAction(
               label: 'UNDO',
               onPressed: () async {
@@ -148,7 +149,7 @@ class _TodayScreenState extends State<TodayScreen> {
   void _showActionError(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(content: Text(tx(message))));
   }
 
   void _onTaskAction(String kind, Task task) {
@@ -166,7 +167,7 @@ class _TodayScreenState extends State<TodayScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text(
-            '${task.action.label} opens ${task.action.target} — screen not built yet',
+            tx('${task.action.label} opens ${task.action.target} — screen not built yet'),
           ),
         ),
       );
@@ -329,15 +330,15 @@ class _ErrorView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              const Text(
-                "Could not load today's tasks",
+              Text(
+                tx("Could not load today's tasks"),
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
               Text(
-                message ??
+                tx(message ??
                     'The app could not reach the server, so nothing is shown '
-                        'rather than old numbers presented as current.',
+                        'rather than old numbers presented as current.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: _muted),
               ),
@@ -357,7 +358,7 @@ class _ErrorView extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  child: const Text('Try again'),
+                  child: Text(tx('Try again')),
                 ),
               ),
             ],
@@ -402,15 +403,15 @@ class _DataView extends StatelessWidget {
     final String pill = failed.isEmpty
         ? (data.generatedAt == null
               ? '● Updated'
-              : '● Updated ${_fmtTime(data.generatedAt!)}')
-        : '● ${failed.length} sources unavailable';
+              : tx('● Updated ${_fmtTime(data.generatedAt!)}'))
+        : tx('● ${failed.length} sources unavailable');
 
     final int total =
         data.counts.urgent + data.counts.soon + data.counts.routine;
     final bool fullyEmpty = failed.isEmpty && total == 0;
     final String subtitle = fullyEmpty
         ? 'Nothing needs you right now.'
-        : '$total things need you, most urgent first.';
+        : tx('$total things need you, most urgent first.');
 
     List<Task> tasks = data.tasks;
     // Buttons carry the display label ('Urgent'); tasks carry the API value
@@ -434,12 +435,12 @@ class _DataView extends StatelessWidget {
           onTab: onTab,
         ),
         const SizedBox(height: 20),
-        const Text(
-          'Today',
+        Text(
+          tx('Today'),
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 4),
-        Text(subtitle, style: const TextStyle(fontSize: 13, color: _muted)),
+        Text(tx(subtitle), style: const TextStyle(fontSize: 13, color: _muted)),
 
         if (failed.isNotEmpty) ...<Widget>[
           const SizedBox(height: 12),
@@ -468,11 +469,11 @@ class _DataView extends StatelessWidget {
         if (fullyEmpty)
           _EmptyCard()
         else if (tasks.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 40),
             child: Center(
               child: Text(
-                'No tasks in this filter.',
+                tx('No tasks in this filter.'),
                 style: TextStyle(fontSize: 13, color: _muted),
               ),
             ),
@@ -514,7 +515,7 @@ class _PartialBanner extends StatelessWidget {
         children: <Widget>[
           Expanded(
             child: Text(
-              '$names could not load, so those tasks and some totals are missing.',
+              tx('$names could not load, so those tasks and some totals are missing.'),
               style: const TextStyle(fontSize: 12, color: _ink),
             ),
           ),
@@ -534,7 +535,7 @@ class _PartialBanner extends StatelessWidget {
               minimumSize: const Size(64, 28),
               padding: const EdgeInsets.symmetric(horizontal: 10),
             ),
-            child: const Text('Retry'),
+            child: Text(tx('Retry')),
           ),
         ],
       ),
@@ -613,10 +614,10 @@ class _GlanceRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            value,
+            tx(value),
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
-          Text(label, style: const TextStyle(fontSize: 10, color: _muted)),
+          Text(tx(label), style: const TextStyle(fontSize: 10, color: _muted)),
         ],
       ),
     );
@@ -641,7 +642,7 @@ class _GlanceRow extends StatelessWidget {
           cell(
             glance.itemsBelowMinimum == null
                 ? '—'
-                : '${glance.itemsBelowMinimum} items',
+                : tx('${glance.itemsBelowMinimum} items'),
             'below minimum',
           ),
           Container(width: 1, height: 40, color: _hairline),
@@ -741,19 +742,19 @@ class _EmptyCard extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
-          const Text(
-            'All clear for today',
+          Text(
+            tx('All clear for today'),
             style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'No expiry, stock, refill, credit or delivery tasks are open.',
+          Text(
+            tx('No expiry, stock, refill, credit or delivery tasks are open.'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: _muted),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'New tasks appear as the modules report them.',
+          Text(
+            tx('New tasks appear as the modules report them.'),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
@@ -778,7 +779,7 @@ class _EmptyCard extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              child: const Text("Check yesterday's summary"),
+              child: Text(tx("Check yesterday's summary")),
             ),
           ),
         ],
@@ -825,7 +826,7 @@ class _TaskRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  task.title,
+                  tx(task.title),
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -833,7 +834,7 @@ class _TaskRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  task.detail,
+                  tx(task.detail),
                   style: const TextStyle(fontSize: 12, color: _muted),
                 ),
                 const SizedBox(height: 8),
@@ -851,7 +852,7 @@ class _TaskRow extends StatelessWidget {
                         borderRadius: BorderRadius.circular(5),
                       ),
                       child: Text(
-                        _categoryLabel(task.category),
+                        tx(_categoryLabel(task.category)),
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -871,7 +872,7 @@ class _TaskRow extends StatelessWidget {
                           border: Border.all(color: _hairline),
                         ),
                         child: Text(
-                          task.reason,
+                          tx(task.reason),
                           style: const TextStyle(
                             fontSize: 11,
                             color: _secondary,
@@ -899,7 +900,7 @@ class _TaskRow extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        child: Text(task.action.label),
+                        child: Text(tx(task.action.label)),
                       ),
                     ),
                     TextButton(
@@ -908,7 +909,7 @@ class _TaskRow extends StatelessWidget {
                         foregroundColor: _secondary,
                         textStyle: const TextStyle(fontSize: 12),
                       ),
-                      child: const Text('Snooze'),
+                      child: Text(tx('Snooze')),
                     ),
                     TextButton(
                       onPressed: () => onAction('done', task),
@@ -916,7 +917,7 @@ class _TaskRow extends StatelessWidget {
                         foregroundColor: _secondary,
                         textStyle: const TextStyle(fontSize: 12),
                       ),
-                      child: const Text('Mark done'),
+                      child: Text(tx('Mark done')),
                     ),
                   ],
                 ),

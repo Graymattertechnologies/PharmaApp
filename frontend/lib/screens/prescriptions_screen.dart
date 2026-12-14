@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
 import '../widgets/app_shell.dart';
+import '../l10n/catalog.dart';
 
 class PrescriptionsScreen extends StatefulWidget {
   const PrescriptionsScreen({
@@ -83,7 +84,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            'No prescriptions yet',
+            tx('No prescriptions yet'),
             style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
@@ -92,7 +93,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Prescriptions will appear here once added.',
+            tx('Prescriptions will appear here once added.'),
             style: const TextStyle(fontSize: 14, color: Color(0xFF64748B)),
           ),
         ],
@@ -114,12 +115,12 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(_error!, textAlign: TextAlign.center),
+                  Text(tx(_error!), textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _loadPrescriptions,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Retry'),
+                    label: Text(tx('Retry')),
                   ),
                 ],
               ),
@@ -153,7 +154,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                medicine,
+                                tx(medicine),
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
@@ -173,7 +174,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              patient,
+                              tx(patient),
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF64748B),
@@ -186,7 +187,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Qty: $quantity',
+                              tx('Qty: $quantity'),
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF64748B),
@@ -204,7 +205,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
-                                status.toUpperCase(),
+                                tx(status.toUpperCase()),
                                 style: const TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,

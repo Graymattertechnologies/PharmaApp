@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 import '../theme/text_styles.dart';
@@ -31,7 +32,7 @@ class MoneyText extends StatelessWidget {
     final textStyle = style ?? AppTypography.tabularNumbers;
 
     return Text(
-      showCurrency ? '₹$formatted' : formatted,
+      tx(showCurrency ? '₹$formatted' : formatted),
       style: textStyle,
       textAlign: TextAlign.right,
     );

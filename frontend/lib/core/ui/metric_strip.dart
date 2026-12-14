@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 import '../theme/text_styles.dart';
@@ -42,7 +43,7 @@ class MetricStrip extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    items[i].value,
+                    tx(items[i].value),
                     style: AppTypography.tabularNumbers.copyWith(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
@@ -53,7 +54,7 @@ class MetricStrip extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    items[i].label,
+                    tx(items[i].label),
                     style: AppTypography.caption.copyWith(
                       color: AppColors.ink,
                       fontWeight: FontWeight.w500,

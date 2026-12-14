@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../../../l10n/catalog.dart';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:uuid/uuid.dart';
@@ -17,7 +18,7 @@ class UnsupportedOfflineAction implements Exception {
   UnsupportedOfflineAction(this.key);
   final String key;
   @override
-  String toString() => '"$key" is not supported offline. Repeat it while connected.';
+  String toString() => tx('"$key" is not supported offline. Repeat it while connected.');
 }
 
 class PayloadTooLarge implements Exception {

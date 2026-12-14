@@ -13,6 +13,7 @@ import '../../../core/ui/sticky_action_bar.dart';
 import '../../../core/ui/confirm_sheet.dart';
 import '../../../core/ui/status_chip.dart';
 import '../../../core/ui/inline_banner.dart';
+import '../../../l10n/catalog.dart';
 
 /// S7: GOODS RECEIPT FLOW SCREEN (3-step wizard) - Section 10.4.3
 /// Strictly enforces all 10 Mandatory Manual Verification & Correction rules.
@@ -94,7 +95,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
         if (batch.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Batch number is required for ${line.productName}'),
+              content: Text(tx('Batch number is required for ${line.productName}')),
               backgroundColor: AppColors.dangerFg,
             ),
           );
@@ -103,7 +104,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
         if (exp.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Expiry date is required for ${line.productName}'),
+              content: Text(tx('Expiry date is required for ${line.productName}')),
               backgroundColor: AppColors.dangerFg,
             ),
           );
@@ -122,7 +123,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Expired stock rejected for ${line.productName} (Expiry: $exp)',
+                tx('Expired stock rejected for ${line.productName} (Expiry: $exp)'),
               ),
               backgroundColor: AppColors.dangerFg,
             ),
@@ -136,8 +137,8 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
       context,
       title: strings.confirmReceiptAction,
       message:
-          'This will post $_totalAcceptedNow accepted units into the append-only stock ledger under verifier $_verifiedBy. Stock movements cannot be deleted.',
-      confirmLabel: 'Confirm & Post to Ledger',
+          tx('This will post $_totalAcceptedNow accepted units into the append-only stock ledger under verifier $_verifiedBy. Stock movements cannot be deleted.'),
+      confirmLabel: tx('Confirm & Post to Ledger'),
       cancelLabel: strings.cancel,
     );
 
@@ -216,11 +217,11 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
       ),
       bottomNavigationBar: _currentStep == 0
           ? StickyActionBar(
-              secondaryLabel: 'Cancel',
+              secondaryLabel: tx('Cancel'),
               onSecondaryPressed: () => Navigator.of(context).maybePop(),
               primaryLabel: _hasAnyOverReceipt && !_overReceiptAuthorized
                   ? 'Authorize Over-Receipt to Proceed'
-                  : 'Proceed to Review ($_totalAcceptedNow accepted units)',
+                  : tx('Proceed to Review ($_totalAcceptedNow accepted units)'),
               onPrimaryPressed:
                   (_hasAnyReceivedQuantity &&
                       (!_hasAnyOverReceipt || _overReceiptAuthorized))
@@ -230,7 +231,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
           : (_currentStep == 1
                 ? StickyActionBar(
                     primaryLabel: strings.confirmReceiptAction,
-                    secondaryLabel: 'Back to Count',
+                    secondaryLabel: tx('Back to Count'),
                     onSecondaryPressed: () => setState(() => _currentStep = 0),
                     onPrimaryPressed: _onConfirmReceipt,
                   )
@@ -279,7 +280,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          line.productName,
+                          tx(line.productName),
                           style: AppTypography.bodyStrong,
                         ),
                       ),
@@ -293,7 +294,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          line.productId,
+                          tx(line.productId),
                           style: AppTypography.caption,
                         ),
                       ),
@@ -301,7 +302,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Ordered: ${line.orderedQuantity} • Previously Rec: ${line.receivedQuantity} • Remaining: ${line.remainingQuantity} ${line.unitOfPurchase}',
+                    tx('Ordered: ${line.orderedQuantity} • Previously Rec: ${line.receivedQuantity} • Remaining: ${line.remainingQuantity} ${line.unitOfPurchase}'),
                     style: AppTypography.caption.copyWith(
                       color: AppColors.inkSoft,
                     ),
@@ -313,7 +314,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        strings.receivedNow,
+                        tx(strings.receivedNow),
                         style: AppTypography.label.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -344,7 +345,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        'Over-receipt: Received ($received) exceeds remaining (${line.remainingQuantity}) by +${received - line.remainingQuantity} units.',
+                        tx('Over-receipt: Received ($received) exceeds remaining (${line.remainingQuantity}) by +${received - line.remainingQuantity} units.'),
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -359,7 +360,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(strings.damagedShort, style: AppTypography.label),
+                        Text(tx(strings.damagedShort), style: AppTypography.label),
                         QuantityStepper(
                           value: damaged,
                           min: 0,
@@ -392,8 +393,8 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                         Expanded(
                           child: TextFormField(
                             initialValue: _batchNumbers[line.lineId],
-                            decoration: const InputDecoration(
-                              labelText: 'Physical Batch No.',
+                            decoration: InputDecoration(
+                              labelText: tx('Physical Batch No.'),
                               isDense: true,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -408,8 +409,8 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                         Expanded(
                           child: TextFormField(
                             initialValue: _expiryDates[line.lineId],
-                            decoration: const InputDecoration(
-                              labelText: 'Physical Expiry (YYYY-MM)',
+                            decoration: InputDecoration(
+                              labelText: tx('Physical Expiry (YYYY-MM)'),
                               isDense: true,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -444,9 +445,9 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                     onChanged: (val) =>
                         setState(() => _overReceiptAuthorized = val ?? false),
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'I explicitly authorize the detected over-receipt delivery on behalf of the pharmacy.',
+                      tx('I explicitly authorize the detected over-receipt delivery on behalf of the pharmacy.'),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -489,24 +490,24 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Goods Receipt Audit Metadata',
+                  tx('Goods Receipt Audit Metadata'),
                   style: AppTypography.bodyStrong,
                 ),
                 const Divider(height: 14),
                 Text(
-                  'Purchase Order: ${po.purchaseOrderNumber}',
+                  tx('Purchase Order: ${po.purchaseOrderNumber}'),
                   style: AppTypography.caption,
                 ),
                 Text(
-                  'Supplier: ${po.supplierName}',
+                  tx('Supplier: ${po.supplierName}'),
                   style: AppTypography.caption,
                 ),
                 Text(
-                  'Physically Verified By: $_verifiedBy',
+                  tx('Physically Verified By: $_verifiedBy'),
                   style: AppTypography.caption,
                 ),
                 Text(
-                  'Current Status: Pending Staff Confirmation',
+                  tx('Current Status: Pending Staff Confirmation'),
                   style: AppTypography.caption.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -516,7 +517,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
           ),
           const SizedBox(height: 16),
 
-          Text(strings.receiptSummary, style: AppTypography.section),
+          Text(tx(strings.receiptSummary), style: AppTypography.section),
           const SizedBox(height: 8),
 
           Container(
@@ -543,15 +544,15 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              line.productName,
+                              tx(line.productName),
                               style: AppTypography.bodyStrong,
                             ),
                             Text(
-                              'Accepted: $accepted • Damaged: $dam',
+                              tx('Accepted: $accepted • Damaged: $dam'),
                               style: AppTypography.caption,
                             ),
                             Text(
-                              'Batch: $batch • Expiry: $expiry',
+                              tx('Batch: $batch • Expiry: $expiry'),
                               style: AppTypography.caption.copyWith(
                                 color: AppColors.inkSoft,
                               ),
@@ -576,14 +577,14 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
           ),
           const SizedBox(height: 16),
 
-          Text('Receipt Notes (Optional)', style: AppTypography.section),
+          Text(tx('Receipt Notes (Optional)'), style: AppTypography.section),
           const SizedBox(height: 6),
           TextField(
             controller: _notesController,
             maxLines: 2,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText:
-                  'Enter invoice number, lorry receipt, or delivery remarks...',
+                  tx('Enter invoice number, lorry receipt, or delivery remarks...'),
             ),
           ),
           const SizedBox(height: 80),
@@ -618,19 +619,19 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              strings.receiptRecordedSuccess,
+              tx(strings.receiptRecordedSuccess),
               style: AppTypography.screenTitle,
             ),
             const SizedBox(height: 6),
             Text(
-              '${grn.receiptNumber} verified by $_verifiedBy.\n+${grn.totalAcceptedQuantity} units successfully posted to the inventory stock ledger.',
+              tx('${grn.receiptNumber} verified by $_verifiedBy.\n+${grn.totalAcceptedQuantity} units successfully posted to the inventory stock ledger.'),
               textAlign: TextAlign.center,
               style: AppTypography.body.copyWith(color: AppColors.inkSoft),
             ),
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Back to Order Details'),
+              child: Text(tx('Back to Order Details')),
             ),
           ],
         ),

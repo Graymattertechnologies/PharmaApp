@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 
 import '../../../data/api_client.dart';
 import 'dashboard_frame.dart';
+import '../../../l10n/catalog.dart';
 
 class PurchasesScreen extends StatefulWidget {
   const PurchasesScreen({
@@ -127,7 +128,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                 ) {
                   final Widget header = DashboardHeader(
                     storeId: widget.storeId,
-                    statusPill: '● Synced ${formatTime(DateTime.now())}',
+                    statusPill: tx('● Synced ${formatTime(DateTime.now())}'),
                     active: DashboardTab.purchases,
                     onTab: _onTab,
                   );
@@ -141,7 +142,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                         header,
                         const SizedBox(height: 24),
                         ErrorCard(
-                          title: 'Could not load the register',
+                          title: tx('Could not load the register'),
                           message:
                               'The app could not reach the server, so nothing is '
                               'shown rather than old numbers presented as current.',
@@ -159,15 +160,15 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                       children: <Widget>[
                         header,
                         const SizedBox(height: 20),
-                        const Text(
-                          'Purchase register',
+                        Text(
+                          tx('Purchase register'),
                           style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const Text(
-                          'Every confirmed supplier invoice.',
+                        Text(
+                          tx('Every confirmed supplier invoice.'),
                           style: TextStyle(fontSize: 13, color: muted),
                         ),
                         const SizedBox(height: 12),
@@ -175,7 +176,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                           controller: _search,
                           onChanged: _onSearchChanged,
                           decoration: InputDecoration(
-                            hintText: 'Search invoice or supplier',
+                            hintText: tx('Search invoice or supplier'),
                             hintStyle: const TextStyle(
                               fontSize: 13,
                               color: muted,
@@ -200,7 +201,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                         const SizedBox(height: 12),
                         if (!data.available)
                           ErrorCard(
-                            title: 'Register not available yet',
+                            title: tx('Register not available yet'),
                             message:
                                 data.note ??
                                 'The purchase module has not been merged yet.',
@@ -216,10 +217,10 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                               border: Border.all(color: muted),
                             ),
                             child: Text(
-                              _query.isEmpty
+                              tx(_query.isEmpty
                                   ? 'No confirmed supplier invoices yet. Invoices '
                                         'appear here the moment they are confirmed.'
-                                  : 'No confirmed invoices match "$_query".',
+                                  : tx('No confirmed invoices match "$_query".')),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 13,
@@ -252,7 +253,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                             child: Row(
                               children: <Widget>[
                                 Text(
-                                  '${data.rows.length} invoices on this page',
+                                  tx('${data.rows.length} invoices on this page'),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
@@ -260,9 +261,9 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                                 ),
                                 const Spacer(),
                                 Text(
-                                  data.totalPaise == null
+                                  tx(data.totalPaise == null
                                       ? '—'
-                                      : formatRupees(data.totalPaise!),
+                                      : formatRupees(data.totalPaise!)),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
@@ -286,7 +287,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                                 Row(
                                   children: <Widget>[
                                     IconButton(
-                                      tooltip: 'Previous page',
+                                      tooltip: tx('Previous page'),
                                       onPressed: _offset == 0
                                           ? null
                                           : () => _changePage(
@@ -295,7 +296,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                                       icon: const Icon(Icons.chevron_left),
                                     ),
                                     IconButton(
-                                      tooltip: 'Next page',
+                                      tooltip: tx('Next page'),
                                       onPressed:
                                           _offset + data.rows.length >=
                                               data.totalCount
@@ -320,8 +321,8 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                                 ScaffoldMessenger.of(context)
                                   ..hideCurrentSnackBar()
                                   ..showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Page copied as CSV'),
+                                    SnackBar(
+                                      content: Text(tx('Page copied as CSV')),
                                     ),
                                   );
                               }
@@ -338,7 +339,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                               ),
                               minimumSize: const Size(160, 34),
                             ),
-                            child: const Text('Copy page as CSV'),
+                            child: Text(tx('Copy page as CSV')),
                           ),
                         ],
                         const SizedBox(height: 24),
@@ -397,10 +398,10 @@ class _TableHead extends StatelessWidget {
       color: chipBg,
       child: Row(
         children: <Widget>[
-          SizedBox(width: 64, child: Text('Date ↓', style: style)),
-          SizedBox(width: 84, child: Text('Invoice', style: style)),
-          Expanded(child: Text('Supplier', style: style)),
-          Text('Total', style: style),
+          SizedBox(width: 64, child: Text(tx('Date ↓'), style: style)),
+          SizedBox(width: 84, child: Text(tx('Invoice'), style: style)),
+          Expanded(child: Text(tx('Supplier'), style: style)),
+          Text(tx('Total'), style: style),
         ],
       ),
     );
@@ -435,27 +436,27 @@ class _RegisterRow extends StatelessWidget {
                 SizedBox(
                   width: 64,
                   child: Text(
-                    _date(row.invoiceDate),
+                    tx(_date(row.invoiceDate)),
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
                 SizedBox(
                   width: 84,
                   child: Text(
-                    row.invoiceNo,
+                    tx(row.invoiceNo),
                     style: const TextStyle(fontSize: 12),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 Expanded(
                   child: Text(
-                    row.supplier ?? '—',
+                    tx(row.supplier ?? '—'),
                     style: const TextStyle(fontSize: 12),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 Text(
-                  formatRupees(row.totalPaise),
+                  tx(formatRupees(row.totalPaise)),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -496,26 +497,26 @@ class _ExpandedDetail extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          lines.isEmpty
+          tx(lines.isEmpty
               ? '${row.itemCount ?? '?'} items. Line details arrive when the '
                     'invoice-lines table is merged.'
-              : '${row.itemCount ?? lines.length} items.',
+              : tx('${row.itemCount ?? lines.length} items.')),
           style: const TextStyle(fontSize: 11, color: secondary),
         ),
         const SizedBox(height: 8),
         if (lines.isNotEmpty) ...<Widget>[
           Row(
             children: <Widget>[
-              const Expanded(child: Text('Medicine', style: _head)),
-              const SizedBox(width: 64, child: Text('Batch', style: _head)),
-              const SizedBox(width: 72, child: Text('Expiry', style: _head)),
+              Expanded(child: Text(tx('Medicine'), style: _head)),
+              SizedBox(width: 64, child: Text(tx('Batch'), style: _head)),
+              SizedBox(width: 72, child: Text(tx('Expiry'), style: _head)),
               SizedBox(
                 width: 56,
-                child: Text('Qty', textAlign: TextAlign.end, style: _head),
+                child: Text(tx('Qty'), textAlign: TextAlign.end, style: _head),
               ),
               SizedBox(
                 width: 72,
-                child: Text('Amount', textAlign: TextAlign.end, style: _head),
+                child: Text(tx('Amount'), textAlign: TextAlign.end, style: _head),
               ),
             ],
           ),
@@ -525,28 +526,28 @@ class _ExpandedDetail extends StatelessWidget {
               children: <Widget>[
                 Expanded(
                   child: Text(
-                    l.medicine,
+                    tx(l.medicine),
                     style: _cell,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 SizedBox(
                   width: 64,
-                  child: Text(l.batchNo ?? '—', style: _cell),
+                  child: Text(tx(l.batchNo ?? '—'), style: _cell),
                 ),
                 SizedBox(
                   width: 72,
                   child: Text(
-                    l.expiryDate == null
+                    tx(l.expiryDate == null
                         ? '—'
-                        : '${l.expiryDate!.month}/${l.expiryDate!.year}',
+                        : '${l.expiryDate!.month}/${l.expiryDate!.year}'),
                     style: _cell,
                   ),
                 ),
                 SizedBox(
                   width: 56,
                   child: Text(
-                    l.quantity == null ? '—' : '${l.quantity!}',
+                    tx(l.quantity == null ? '—' : '${l.quantity!}'),
                     textAlign: TextAlign.end,
                     style: _cell,
                   ),
@@ -554,7 +555,7 @@ class _ExpandedDetail extends StatelessWidget {
                 SizedBox(
                   width: 72,
                   child: Text(
-                    l.amountPaise == null ? '—' : formatRupees(l.amountPaise!),
+                    tx(l.amountPaise == null ? '—' : formatRupees(l.amountPaise!)),
                     textAlign: TextAlign.end,
                     style: _cell,
                   ),

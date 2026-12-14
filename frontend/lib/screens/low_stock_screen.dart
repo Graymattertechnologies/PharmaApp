@@ -9,6 +9,7 @@ import '../models/low_stock.dart';
 import '../providers/low_stock_provider.dart';
 import '../widgets/message_state.dart';
 import '../widgets/summary_card.dart';
+import '../l10n/catalog.dart';
 
 extension LowStockStatusStyle on LowStockStatus {
   Color get color => switch (this) {
@@ -65,12 +66,12 @@ class _LowStockViewState extends State<_LowStockView> {
     try {
       await context.read<LowStockProvider>().setReorderLevel(item.productId, level);
       messenger.showSnackBar(SnackBar(
-        content: Text(level == 0
-            ? '${item.productName} is no longer tracked'
-            : 'Reorder level updated to ${formatQty(level)} ${item.baseUnit}'),
+        content: Text(tx(level == 0
+            ? tx('${item.productName} is no longer tracked')
+            : tx('Reorder level updated to ${formatQty(level)} ${item.baseUnit}'))),
       ));
     } on ApiException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(e.message))));
     }
   }
 
@@ -80,7 +81,7 @@ class _LowStockViewState extends State<_LowStockView> {
     final s = p.summary;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Low stock')),
+      appBar: AppBar(title: Text(tx('Low stock'))),
       body: RefreshIndicator(
         onRefresh: p.load,
         child: CustomScrollView(
@@ -105,7 +106,7 @@ class _LowStockViewState extends State<_LowStockView> {
             onChanged: p.setQuery,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'Search medicine',
+              hintText: tx('Search medicine'),
               prefixIcon: const Icon(Icons.search),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               isDense: true,
@@ -115,14 +116,14 @@ class _LowStockViewState extends State<_LowStockView> {
           Row(
             children: [
               SummaryCard(
-                label: 'Out of stock',
+                label: tx('Out of stock'),
                 count: s?.outOfStock,
                 color: LowStockStatus.outOfStock.color,
                 onTap: () => p.setFilter(LowStockFilter.outOfStock),
               ),
               const SizedBox(width: 8),
               SummaryCard(
-                label: 'Low',
+                label: tx('Low'),
                 count: s?.low,
                 color: LowStockStatus.low.color,
                 onTap: () => p.setFilter(LowStockFilter.low),
@@ -134,17 +135,17 @@ class _LowStockViewState extends State<_LowStockView> {
             spacing: 8,
             children: [
               ChoiceChip(
-                label: const Text('All'),
+                label: Text(tx('All')),
                 selected: p.filter == LowStockFilter.all,
                 onSelected: (_) => p.setFilter(LowStockFilter.all),
               ),
               ChoiceChip(
-                label: const Text('Out of stock'),
+                label: Text(tx('Out of stock')),
                 selected: p.filter == LowStockFilter.outOfStock,
                 onSelected: (_) => p.setFilter(LowStockFilter.outOfStock),
               ),
               ChoiceChip(
-                label: const Text('Low'),
+                label: Text(tx('Low')),
                 selected: p.filter == LowStockFilter.low,
                 onSelected: (_) => p.setFilter(LowStockFilter.low),
               ),
@@ -171,9 +172,9 @@ class _LowStockViewState extends State<_LowStockView> {
         SliverToBoxAdapter(
           child: MessageState(
             icon: Icons.cloud_off,
-            title: 'Could not load low stock',
+            title: tx('Could not load low stock'),
             message: p.error!,
-            actionLabel: 'Retry',
+            actionLabel: tx('Retry'),
             onAction: p.load,
           ),
         ),
@@ -247,7 +248,7 @@ class _LowStockCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    item.productName,
+                    tx(item.productName),
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -260,23 +261,23 @@ class _LowStockCard extends StatelessWidget {
                     border: Border.all(color: c.withValues(alpha: 0.5)),
                   ),
                   child: Text(
-                    item.status.label,
+                    tx(item.status.label),
                     style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 12),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 6),
-            Text('On hand: ${_qty(item.onHandBase, item.onHandPack)}',
+            Text(tx('On hand: ${_qty(item.onHandBase, item.onHandPack)}'),
                 style: theme.textTheme.bodyMedium),
-            Text('Reorder level: ${_qty(item.reorderLevelBase, item.reorderLevelPack)}',
+            Text(tx('Reorder level: ${_qty(item.reorderLevelBase, item.reorderLevelPack)}'),
                 style: theme.textTheme.bodyMedium),
             const SizedBox(height: 2),
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    'Short by ${formatQty(item.shortfallBase)} ${item.baseUnit}',
+                    tx('Short by ${formatQty(item.shortfallBase)} ${item.baseUnit}'),
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(color: c, fontWeight: FontWeight.w600),
                   ),
@@ -285,7 +286,7 @@ class _LowStockCard extends StatelessWidget {
                   TextButton.icon(
                     onPressed: onEdit,
                     icon: const Icon(Icons.tune, size: 18),
-                    label: const Text('Reorder level'),
+                    label: Text(tx('Reorder level')),
                   ),
               ],
             ),
@@ -326,23 +327,23 @@ class _ReorderLevelDialogState extends State<_ReorderLevelDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.item.productName),
+      title: Text(tx(widget.item.productName)),
       content: TextField(
         controller: _ctrl,
         autofocus: true,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
-          labelText: 'Reorder level',
+          labelText: tx('Reorder level'),
           suffixText: widget.item.baseUnit,
-          helperText: 'Enter 0 to stop tracking this medicine',
+          helperText: tx('Enter 0 to stop tracking this medicine'),
           errorText: _error,
           border: const OutlineInputBorder(),
         ),
         onSubmitted: (_) => _save(),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tx('Cancel'))),
+        FilledButton(onPressed: _save, child: Text(tx('Save'))),
       ],
     );
   }

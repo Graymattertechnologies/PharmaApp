@@ -14,6 +14,7 @@ import 'package:pharmacy_app/app_scope.dart';
 import 'package:pharmacy_app/l10n/app_strings.dart';
 
 import '../module.dart';
+import '../../../l10n/catalog.dart';
 
 const String _apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
@@ -49,7 +50,7 @@ class _CustomerOrdersPreviewAppState extends State<CustomerOrdersPreviewApp> {
     onLanguageChanged: (value) => setState(() => _language = value),
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Customer orders',
+      title: tx('Customer orders'),
       initialRoute: '/customer-orders',
       routes: {
         '/customer-orders': (_) => _LanguageSwitch(

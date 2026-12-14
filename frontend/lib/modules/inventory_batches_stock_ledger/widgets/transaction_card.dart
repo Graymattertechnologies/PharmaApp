@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/stock_transaction_model.dart';
 import 'movement_badge.dart';
+import '../../../l10n/catalog.dart' as l10n;
 
 class TransactionCard extends StatelessWidget {
   final StockTransactionItem tx;
@@ -37,7 +38,7 @@ class TransactionCard extends StatelessWidget {
             children: [
               MovementBadge(movementType: tx.movementType),
               Text(
-                qtyString,
+                l10n.tx(qtyString),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
@@ -50,7 +51,7 @@ class TransactionCard extends StatelessWidget {
 
           // Medicine Name & Batch Number
           Text(
-            tx.productName,
+            l10n.tx(tx.productName),
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -69,7 +70,7 @@ class TransactionCard extends StatelessWidget {
                     border: Border.all(color: AppTheme.slateBorder),
                   ),
                   child: Text(
-                    'Lot: ${tx.batchNumber}',
+                    l10n.tx('Lot: ${tx.batchNumber}'),
                     style: const TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
@@ -85,8 +86,8 @@ class TransactionCard extends StatelessWidget {
                     color: AppTheme.amberLight,
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: const Text(
-                    'FEFO Inferred Allocation',
+                  child: Text(
+                    l10n.tx('FEFO Inferred Allocation'),
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
@@ -101,7 +102,7 @@ class TransactionCard extends StatelessWidget {
           if (tx.notes != null && tx.notes!.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
-              tx.notes!,
+              l10n.tx(tx.notes!),
               style: const TextStyle(
                 fontSize: 11,
                 fontStyle: FontStyle.italic,
@@ -122,7 +123,7 @@ class TransactionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Doc: ${tx.sourceDocumentType.label} ${tx.documentNumber != null ? "#" + tx.documentNumber! : ""}',
+                      l10n.tx('Doc: ${tx.sourceDocumentType.label} ${tx.documentNumber != null ? "#" + tx.documentNumber! : ""}'),
                       style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
@@ -132,7 +133,7 @@ class TransactionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 1),
                     Text(
-                      'Idem: ${tx.idempotencyKey}',
+                      l10n.tx('Idem: ${tx.idempotencyKey}'),
                       style: const TextStyle(
                         fontSize: 9,
                         fontFamily: 'monospace',
@@ -147,7 +148,7 @@ class TransactionCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    _formatTime(tx.createdAt),
+                    l10n.tx(_formatTime(tx.createdAt)),
                     style: const TextStyle(
                       fontSize: 10,
                       color: AppTheme.slateMuted,
@@ -174,11 +175,11 @@ class TransactionCard extends StatelessWidget {
     final now = DateTime.now();
     final diff = now.difference(dt);
     if (diff.inMinutes < 60) {
-      return '${diff.inMinutes}m ago';
+      return l10n.tx('${diff.inMinutes}m ago');
     } else if (diff.inHours < 24) {
-      return '${diff.inHours}h ago';
+      return l10n.tx('${diff.inHours}h ago');
     } else {
-      return '${diff.inDays}d ago';
+      return l10n.tx('${diff.inDays}d ago');
     }
   }
 }

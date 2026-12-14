@@ -12,6 +12,7 @@ import '../utils/app_sounds.dart';
 import '../widgets/pharmacy_bottom_navigation.dart';
 import 'customers_list_screen.dart';
 import 'udhaar_screen.dart';
+import '../l10n/catalog.dart';
 
 /// Full notifications feed: supports both Group 3's local ReminderNotificationCenter
 /// (when `strings` is provided) and M1's `/api/notifications` feed (when `strings` is null).
@@ -118,7 +119,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         setState(() => _unread[id] = false);
         AppSounds.playAlert();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Marked as read')),
+          SnackBar(content: Text(tx('Marked as read'))),
         );
       }
     } catch (error) {
@@ -126,7 +127,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (mounted) {
         AppSounds.playAlert();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update notification')),
+          SnackBar(content: Text(tx('Could not update notification'))),
         );
       }
     }
@@ -152,7 +153,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'All notifications marked as read (${_items.length}).',
+              tx('All notifications marked as read (${_items.length}).'),
             ),
           ),
         );
@@ -162,7 +163,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (mounted) {
         AppSounds.playAlert();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not mark notifications read')),
+          SnackBar(content: Text(tx('Could not mark notifications read'))),
         );
       }
     } finally {
@@ -197,8 +198,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (parsed == null) return '';
     final diff = DateTime.now().difference(parsed);
     if (diff.inMinutes < 1) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
-    if (diff.inHours < 24) return '${diff.inHours} hr ago';
+    if (diff.inMinutes < 60) return tx('${diff.inMinutes} min ago');
+    if (diff.inHours < 24) return tx('${diff.inHours} hr ago');
     return '${parsed.year}-${parsed.month.toString().padLeft(2, '0')}-${parsed.day.toString().padLeft(2, '0')}';
   }
 
@@ -216,7 +217,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             const SizedBox(width: 4),
             Expanded(
               child: Text(
-                strings.notifications,
+                tx(strings.notifications),
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -234,14 +235,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ReminderNotificationCenter.instance.markAllRead(DateTime.now());
                 setState(() {});
               },
-              child: Text(strings.markAllRead),
+              child: Text(tx(strings.markAllRead)),
             ),
           ],
         ),
         automaticallyImplyLeading: false,
       ),
       body: alerts.isEmpty
-          ? Center(child: Text(strings.noNotifications))
+          ? Center(child: Text(tx(strings.noNotifications)))
           : ListView.builder(
               padding: const EdgeInsets.all(10),
               itemCount: alerts.length,
@@ -267,7 +268,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                       visualDensity: VisualDensity.compact,
                       title: Text(
-                        alert.title,
+                        tx(alert.title),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: unread
@@ -276,7 +277,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         ),
                       ),
                       subtitle: Text(
-                        alert.body,
+                        tx(alert.body),
                         style: const TextStyle(fontSize: 11),
                       ),
                       trailing: failed
@@ -296,7 +297,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     _markReminderRead(alert.id);
                                     widget.onFixNumber?.call(alert.refId);
                                   },
-                                  child: Text(strings.fixNumber),
+                                  child: Text(tx(strings.fixNumber)),
                                 ),
                                 const SizedBox(width: 4),
                                 OutlinedButton(
@@ -312,7 +313,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     _markReminderRead(alert.id);
                                     widget.onCall?.call(alert.refId);
                                   },
-                                  child: Text(strings.call),
+                                  child: Text(tx(strings.call)),
                                 ),
                               ],
                             )
@@ -322,7 +323,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 _markReminderRead(alert.id);
                                 widget.onOpenDue?.call(alert.refId);
                               },
-                              child: Text(strings.openRefillsDue),
+                              child: Text(tx(strings.openRefillsDue)),
                             )
                           : const Icon(Icons.chevron_right),
                       onTap: () {
@@ -361,7 +362,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(strings.openBookNextRelease),
+                content: Text(tx(strings.openBookNextRelease)),
               ),
             );
           }
@@ -379,7 +380,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: Text(tx('Notifications')),
         actions: [
           if (_markingAll)
             const Padding(
@@ -392,8 +393,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           else
             TextButton(
               onPressed: _hasUnread ? _markAllRead : null,
-              child: const Text(
-                'Mark all as read',
+              child: Text(
+                tx('Mark all as read'),
                 style: TextStyle(color: Colors.white),
               ),
             ),
@@ -406,18 +407,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(_error!, textAlign: TextAlign.center),
+                  Text(tx(_error!), textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _load,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Retry'),
+                    label: Text(tx('Retry')),
                   ),
                 ],
               ),
             )
           : _items.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Column(
@@ -425,8 +426,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   children: [
                     Icon(Icons.notifications_none, size: 48),
                     SizedBox(height: 12),
-                    Text('No notifications yet'),
-                    Text('Activity from your shop will appear here.'),
+                    Text(tx('No notifications yet')),
+                    Text(tx('Activity from your shop will appear here.')),
                   ],
                 ),
               ),
@@ -453,7 +454,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             : Colors.grey,
                       ),
                       title: Text(
-                        item['title']?.toString() ?? 'Notification',
+                        tx(item['title']?.toString() ?? 'Notification'),
                         style: TextStyle(
                           fontWeight: isUnread
                               ? FontWeight.w700
@@ -463,10 +464,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(item['message']?.toString() ?? ''),
+                          Text(tx(item['message']?.toString() ?? '')),
                           const SizedBox(height: 4),
                           Text(
-                            _timeLabel(item['createdAt'] as String?),
+                            tx(_timeLabel(item['createdAt'] as String?)),
                             style: const TextStyle(
                               fontSize: 11,
                               color: Colors.grey,
@@ -476,7 +477,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       ),
                       trailing: isUnread
                           ? IconButton(
-                              tooltip: 'Mark as read',
+                              tooltip: tx('Mark as read'),
                               icon: const Icon(
                                 Icons.mark_email_read_outlined,
                               ),

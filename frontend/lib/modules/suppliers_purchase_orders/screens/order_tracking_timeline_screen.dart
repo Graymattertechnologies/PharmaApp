@@ -4,6 +4,7 @@ import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../models/purchase_order.dart';
 import '../providers/supplier_po_provider.dart';
+import '../../../l10n/catalog.dart';
 
 class OrderTrackingTimelineScreen extends StatelessWidget {
   final PurchaseOrder po;
@@ -20,7 +21,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
 
     steps.add({
       'title': 'Order Draft Created',
-      'subtitle': 'Created by ${po.supplierName.isNotEmpty ? "Pharmacist" : "System"} with ${po.items.length} items',
+      'subtitle': tx('Created by ${po.supplierName.isNotEmpty ? "Pharmacist" : "System"} with ${po.items.length} items'),
       'date': po.createdAt,
       'isCompleted': true,
       'icon': Icons.edit_note_rounded,
@@ -31,7 +32,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
     steps.add({
       'title': 'Order Sent to Supplier',
       'subtitle': isSent
-          ? 'Transmitted to ${po.supplierName} (awaiting shipment)'
+          ? tx('Transmitted to ${po.supplierName} (awaiting shipment)')
           : 'Draft order pending transmission',
       'date': po.sentAt,
       'isCompleted': isSent,
@@ -43,7 +44,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
     steps.add({
       'title': 'Goods Receipt & Verification',
       'subtitle': hasReceipts
-          ? 'Physical count verified; stock ledger credited with ${po.totalReceivedUnits} units'
+          ? tx('Physical count verified; stock ledger credited with ${po.totalReceivedUnits} units')
           : 'No deliveries recorded yet',
       'date': po.updatedAt,
       'isCompleted': hasReceipts,
@@ -77,7 +78,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        title: Text('Audit Trail: ${po.poNumber}'),
+        title: Text(tx('Audit Trail: ${po.poNumber}')),
         backgroundColor: AppColors.matchaDeep,
         foregroundColor: Colors.white,
       ),
@@ -110,9 +111,9 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Current Status: ${po.status.label}', style: AppTypography.bodyStrong),
+                        Text(tx('Current Status: ${po.status.label}'), style: AppTypography.bodyStrong),
                         const SizedBox(height: 2),
-                        Text('Supplier: ${po.supplierName}', style: AppTypography.caption.copyWith(color: AppColors.inkSoft)),
+                        Text(tx('Supplier: ${po.supplierName}'), style: AppTypography.caption.copyWith(color: AppColors.inkSoft)),
                       ],
                     ),
                   ),
@@ -121,7 +122,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
 
-            const Text('Order Lifecycle Timeline', style: AppTypography.section),
+            Text(tx('Order Lifecycle Timeline'), style: AppTypography.section),
             const SizedBox(height: 12),
 
             ...steps.asMap().entries.map((entry) {
@@ -162,10 +163,10 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(step['title'] as String, style: AppTypography.bodyStrong),
+                          Text(tx(step['title'] as String), style: AppTypography.bodyStrong),
                           const SizedBox(height: 4),
                           Text(
-                            step['subtitle'] as String,
+                            tx(step['subtitle'] as String),
                             style: AppTypography.caption.copyWith(color: AppColors.inkSoft),
                           ),
                           if (step['date'] != null) ...[
@@ -186,7 +187,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
             // Backend Audit Log Entries (if any recorded in DB)
             if (audits.isNotEmpty) ...[
               const SizedBox(height: 16),
-              Text('Audit Log Records (${audits.length})', style: AppTypography.section),
+              Text(tx('Audit Log Records (${audits.length})'), style: AppTypography.section),
               const SizedBox(height: 8),
               ...audits.map((a) {
                 return Container(
@@ -203,13 +204,13 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(a['action'] ?? 'AUDIT', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                          Text(a['performed_by'] ?? 'system', style: const TextStyle(fontSize: 11, color: AppColors.inkSoft)),
+                          Text(tx(a['action'] ?? 'AUDIT'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                          Text(tx(a['performed_by'] ?? 'system'), style: const TextStyle(fontSize: 11, color: AppColors.inkSoft)),
                         ],
                       ),
                       if (a['notes'] != null) ...[
                         const SizedBox(height: 4),
-                        Text(a['notes'], style: const TextStyle(fontSize: 12, color: AppColors.inkSoft)),
+                        Text(tx(a['notes']), style: const TextStyle(fontSize: 12, color: AppColors.inkSoft)),
                       ],
                     ],
                   ),

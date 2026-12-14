@@ -23,6 +23,7 @@ import 'features/tour/tour_repository.dart';
 import 'l10n/language_controller.dart';
 import 'l10n/language_repository.dart';
 import 'features/sync/sync_providers.dart';
+import '../../l10n/catalog.dart';
 
 const _apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000/api');
 
@@ -120,7 +121,7 @@ class _MedicalStoreAppState extends ConsumerState<MedicalStoreApp> {
     });
     final code = ref.watch(languageProvider).code;
     return MaterialApp.router(
-      title: 'Medical Store',
+      title: tx('Medical Store'),
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
       locale: Locale(code),

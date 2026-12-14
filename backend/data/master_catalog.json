@@ -1,0 +1,52 @@
+{
+  "generatedFrom": {
+    "indian_pharmaceutical_products_clean.csv": 253973,
+    "indian_medicine_data.csv": "read as fallback",
+    "id,name,price(₹),Is_discontinued,ma.txt": "read as fallback",
+    "0000.parquet": 7477,
+    "jan-aushadhi-medicine-list-2026-10-29.csv": 1899,
+    "Apollo_Category_and_Visible_Product_Extract.xlsx": 47,
+    "Product List.pdf": "PMBI search page - no product rows to extract"
+  },
+  "rowsBeforeDedupe": 256753,
+  "rowsAfterDedupe": 256539,
+  "duplicatesRemoved": 214,
+  "withPrice": 256448,
+  "withDescription": 7999,
+  "bySource": {
+    "indian_medicine_data": 253786,
+    "jan_aushadhi": 1873,
+    "medicine_leaflets": 438,
+    "indian_medicine_data.csv": 396,
+    "apollo_pharmacy": 46
+  },
+  "byCategory": {
+    "Antibiotics & antimicrobials": 64774,
+    "General tablets & capsules": 41406,
+    "Pain & fever": 28550,
+    "Digestive & acidity": 22009,
+    "Injections & infusions": 15336,
+    "Cold, cough & allergy": 14168,
+    "Heart & blood pressure": 11333,
+    "Diabetes care": 9972,
+    "Neuro & mental health": 8387,
+    "Vitamins & supplements": 6310,
+    "Syrups & liquids": 5874,
+    "Respiratory & asthma": 5844,
+    "Hormones & endocrine": 5558,
+    "Cholesterol & cardiac care": 5313,
+    "Skin & dermatology": 4234,
+    "Other medicines": 3040,
+    "Eye & ear care": 2521,
+    "Urology & nephrology": 1597,
+    "Surgical consumables": 147,
+    "Oncology": 72,
+    "Women's health": 31,
+    "Blood & haematology": 28,
+    "Immunity & vaccines": 13,
+    "Anaesthesia": 9,
+    "Dental care": 6,
+    "Baby care": 5,
+    "Medical devices & diagnostics": 2
+  }
+}

@@ -13,6 +13,7 @@ import '../tour/tour_models.dart';
 import '../../l10n/translations.dart';
 import '../sync/widgets/common.dart';
 import '../sync/widgets/offline_indicator.dart';
+import '../../../../l10n/catalog.dart';
 
 /// Shows the developer tools in non-debug dev builds (`--dart-define=DEV_TOOLS=true`).
 const _devTools = bool.fromEnvironment('DEV_TOOLS');
@@ -32,7 +33,7 @@ class HomeScreen extends ConsumerWidget {
     _maybeAutoLaunchTour(context, ref);
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('home.title')),
+        title: Text(tx(tr('home.title'))),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () {
@@ -120,20 +121,20 @@ class _ResumeTourCard extends ConsumerWidget {
                 children: [
                   const Icon(Icons.tour_rounded),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(tr('tour.continueTitle'), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600))),
+                  Expanded(child: Text(tx(tr('tour.continueTitle')), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600))),
                 ],
               ),
               const SizedBox(height: 4),
-              Text(tr('tour.continueBody', {'current': tour.resumeIndex + 1, 'total': tour.total})),
+              Text(tx(tr('tour.continueBody', {'current': tour.resumeIndex + 1, 'total': tour.total}))),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  FilledButton(onPressed: () => context.push('/tour'), child: Text(tr('tour.continue'))),
+                  FilledButton(onPressed: () => context.push('/tour'), child: Text(tx(tr('tour.continue')))),
                   OutlinedButton(
                     onPressed: () => ref.read(tourProvider.notifier).record(tour.resumeIndex, TourStatus.skipped),
-                    child: Text(tr('tour.dismiss')),
+                    child: Text(tx(tr('tour.dismiss'))),
                   ),
                 ],
               ),
@@ -163,7 +164,7 @@ class _DevToolsState extends ConsumerState<_DevTools> {
       final online = ref.read(isOnlineProvider).value ?? true;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(online ? message : '$message · saved on this device')));
+        ..showSnackBar(SnackBar(content: Text(tx(online ? message : tx('$message · saved on this device')))));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -183,7 +184,7 @@ class _DevToolsState extends ConsumerState<_DevTools> {
     await ref.read(syncRepositoryProvider).enqueue(
       module: 'shop',
       operationType: 'profile_update',
-      label: 'Profile edit',
+      label: tx('Profile edit'),
       entityId: session.storeId,
       baseVersion: stale ? 0 : (cached?.version ?? 0),
       payload: {
@@ -205,12 +206,12 @@ class _DevToolsState extends ConsumerState<_DevTools> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Developer tools', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            Text(tx('Developer tools'), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
             Text('Paracetamol 500 · server stock: ${stock ?? '—'}', style: t.bodySmall),
             if (connectivity is PlusConnectivityMonitor)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Simulate offline'),
+                title: Text(tx('Simulate offline')),
                 value: connectivity.forceOffline,
                 onChanged: (v) => setState(() => connectivity.setForceOffline(v)),
               ),
@@ -220,30 +221,30 @@ class _DevToolsState extends ConsumerState<_DevTools> {
               children: [
                 OutlinedButton(
                   onPressed: () => _queue(() => _stock(10, 'PURCHASE', 'Stock inward'), 'Stock inward +10 queued'),
-                  child: const Text('Stock +10'),
+                  child: Text(tx('Stock +10')),
                 ),
                 OutlinedButton(
                   onPressed: () => _queue(
-                    () => _stock(-2, 'SALE', 'Sale S-${1000 + _rand.nextInt(9000)}'),
+                    () => _stock(-2, 'SALE', tx('Sale S-${1000 + _rand.nextInt(9000)}')),
                     'Sale −2 queued',
                   ),
-                  child: const Text('Sale −2'),
+                  child: Text(tx('Sale −2')),
                 ),
                 OutlinedButton(
                   onPressed: () => _queue(() => _stock(-9999, 'SALE', 'Stock movement'), 'Oversell queued'),
-                  child: const Text('Oversell (fails)'),
+                  child: Text(tx('Oversell (fails)')),
                 ),
                 OutlinedButton(
                   onPressed: () => _queue(() => _profile(stale: false), 'Profile edit queued'),
-                  child: const Text('Edit phone'),
+                  child: Text(tx('Edit phone')),
                 ),
                 OutlinedButton(
                   onPressed: () => _queue(() => _profile(stale: true), 'Stale profile edit queued'),
-                  child: const Text('Stale edit (conflict)'),
+                  child: Text(tx('Stale edit (conflict)')),
                 ),
               ],
             ),
-            if (!online) Text('Offline: actions are saved locally.', style: t.bodySmall),
+            if (!online) Text(tx('Offline: actions are saved locally.'), style: t.bodySmall),
           ],
         ),
       ),

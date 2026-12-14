@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 
 /// Health groups, worst first. Each medicine counts in only its worst group.
 enum StockHealth { expired, outOfStock, low, expiringSoon, healthy }
@@ -153,9 +154,9 @@ class StockHealthCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              needAttention == 0
-                  ? 'All ${items.length} batches are healthy'
-                  : '$needAttention of ${items.length} batches need attention',
+              tx(needAttention == 0
+                  ? tx('All ${items.length} batches are healthy')
+                  : tx('$needAttention of ${items.length} batches need attention')),
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
             const SizedBox(height: 12),
@@ -179,11 +180,11 @@ class StockHealthCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: _Money(label: 'Stock value', amount: totalValue),
+                  child: _Money(label: tx('Stock value'), amount: totalValue),
                 ),
                 Expanded(
                   child: _Money(
-                    label: 'Value at risk (expiry)',
+                    label: tx('Value at risk (expiry)'),
                     amount: atRisk,
                     color: atRisk > 0 ? StockHealth.expired.color : null,
                   ),
@@ -231,9 +232,9 @@ class _Money extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+        Text(tx(label), style: const TextStyle(fontSize: 12, color: Colors.black54)),
         Text(
-          _rupees(amount),
+          tx(_rupees(amount)),
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
@@ -271,7 +272,7 @@ class _GroupRow extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                health.label,
+                tx(health.label),
                 style: TextStyle(
                   color: count == 0 ? Colors.black38 : null,
                   fontWeight: count == 0 ? FontWeight.w400 : FontWeight.w600,
@@ -329,29 +330,29 @@ class _GroupRow extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Text(health.hint, style: const TextStyle(color: Colors.black54)),
+            Text(tx(health.hint), style: const TextStyle(color: Colors.black54)),
             const SizedBox(height: 8),
             for (final item in sorted)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  item.name,
+                  tx(item.name),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 subtitle: Text(
-                  [
+                  tx([
                     if (item.batch != null && item.batch!.isNotEmpty)
-                      'Batch ${item.batch}',
-                    if (item.expiry != null) 'Exp ${_date(item.expiry!)}',
-                    'Reorder at ${item.reorderLevel}',
-                  ].join(' · '),
+                      tx('Batch ${item.batch}'),
+                    if (item.expiry != null) tx('Exp ${_date(item.expiry!)}'),
+                    tx('Reorder at ${item.reorderLevel}'),
+                  ].join(' · ')),
                 ),
                 trailing: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      'Qty ${item.quantity}',
+                      tx('Qty ${item.quantity}'),
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         color: health.color,
@@ -359,7 +360,7 @@ class _GroupRow extends StatelessWidget {
                     ),
                     if (item.value > 0)
                       Text(
-                        _rupees(item.value),
+                        tx(_rupees(item.value)),
                         style: const TextStyle(fontSize: 12),
                       ),
                   ],
@@ -402,8 +403,8 @@ class _EmptyStock extends StatelessWidget {
               color: Color(0xFF0B4F3A),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'No medicines in stock yet',
+            Text(
+              tx('No medicines in stock yet'),
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
             ),
             const SizedBox(height: 4),
@@ -418,7 +419,7 @@ class _EmptyStock extends StatelessWidget {
               key: const Key('stock_health_add_stock'),
               onPressed: onAddStock,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Add stock'),
+              label: Text(tx('Add stock')),
             ),
           ],
         ),

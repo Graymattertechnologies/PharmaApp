@@ -9,6 +9,7 @@ import '../../dashboard/screens/dashboard_screen.dart';
 import '../../catalogue/screens/medicine_list_screen.dart';
 import '../../transactions/screens/transactions_hub_screen.dart';
 import '../../../screens/settings_screen.dart';
+import '../../../l10n/catalog.dart';
 
 /// Main navigation shell preserving tab states per Section 4.1.
 /// 5 navigation destinations with central prominent Scan action.
@@ -70,7 +71,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
           ? null // TransactionsHubScreen and SettingsScreen manage their own top bars
           : AppTopBar(
               title: titles[_currentIndex],
-              subtitle: 'Sri Balaji Medical Store',
+              subtitle: tx('Sri Balaji Medical Store'),
               showLanguageToggle: true,
               automaticallyImplyLeading: false,
             ),

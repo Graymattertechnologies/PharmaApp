@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../../l10n/catalog.dart';
 
 class ModulePlaceholderScreen extends StatelessWidget {
   final int moduleNumber;
@@ -42,7 +43,7 @@ class ModulePlaceholderScreen extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               Text(
-                'Module $moduleNumber: $title',
+                tx('Module $moduleNumber: $title'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 18,
@@ -58,7 +59,7 @@ class ModulePlaceholderScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  'Assigned to Member $member (Module $moduleNumber)',
+                  tx('Assigned to Member $member (Module $moduleNumber)'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 12,
@@ -78,8 +79,8 @@ class ModulePlaceholderScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Module Scope',
+                    Text(
+                      tx('Module Scope'),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -88,12 +89,12 @@ class ModulePlaceholderScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      scope,
+                      tx(scope),
                       style: const TextStyle(fontSize: 12, color: AppTheme.slateBody, height: 1.4),
                     ),
                     const Divider(height: 24),
-                    const Text(
-                      'Integration Contract with Module 5 (Inventory):',
+                    Text(
+                      tx('Integration Contract with Module 5 (Inventory):'),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -102,7 +103,7 @@ class ModulePlaceholderScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      integrationWithInventory,
+                      tx(integrationWithInventory),
                       style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted, height: 1.4),
                     ),
                   ],
@@ -114,7 +115,7 @@ class ModulePlaceholderScreen extends StatelessWidget {
                   Navigator.of(context).pop();
                 },
                 icon: const Icon(Icons.arrow_back, size: 18),
-                label: const Text('Back to Inventory (Module 5)'),
+                label: Text(tx('Back to Inventory (Module 5)')),
               ),
             ],
           ),

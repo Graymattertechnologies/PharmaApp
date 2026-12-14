@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 /// One destination inside a hub (Stock, Customers, Sales & Reports): a large
 /// tappable row with an icon, a plain-language title and what it is for.
@@ -52,7 +53,7 @@ class HubTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
+                      tx(title),
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
@@ -60,7 +61,7 @@ class HubTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      subtitle,
+                      tx(subtitle),
                       style: const TextStyle(
                         fontSize: 12.5,
                         color: Colors.black54,
@@ -113,14 +114,14 @@ class HubHeading extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            title,
+            tx(title),
             style: Theme.of(context)
                 .textTheme
                 .headlineSmall
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 2),
-          Text(subtitle, style: const TextStyle(color: Colors.black54)),
+          Text(tx(subtitle), style: const TextStyle(color: Colors.black54)),
         ],
       ),
     );

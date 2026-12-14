@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/batch_model.dart';
 import '../services/inventory_service.dart';
+import '../../../l10n/catalog.dart';
 
 class ReturnToSupplierDialog extends StatefulWidget {
   final InventoryService service;
@@ -92,7 +93,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
       return;
     }
     if (qty > widget.batch.currentQuantity) {
-      setState(() => _errorMessage = 'Cannot return more than active stock (${widget.batch.currentQuantity.toStringAsFixed(0)})');
+      setState(() => _errorMessage = tx('Cannot return more than active stock (${widget.batch.currentQuantity.toStringAsFixed(0)})'));
       return;
     }
 
@@ -131,7 +132,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Successfully returned ${qty.toStringAsFixed(0)} ${widget.batch.baseUnit} of batch ${widget.batch.batchNumber} to supplier.',
+                    tx('Successfully returned ${qty.toStringAsFixed(0)} ${widget.batch.baseUnit} of batch ${widget.batch.batchNumber} to supplier.'),
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -147,7 +148,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
-        _errorMessage = 'Failed to process return: $e';
+        _errorMessage = tx('Failed to process return: $e');
       });
     }
   }
@@ -176,12 +177,12 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Row(
+                  Row(
                     children: [
                       Icon(Icons.reply_outlined, color: AppTheme.primaryTealDark, size: 20),
                       SizedBox(width: 8),
                       Text(
-                        'Return Stock to Supplier',
+                        tx('Return Stock to Supplier'),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -214,7 +215,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                       children: [
                         Expanded(
                           child: Text(
-                            widget.batch.productName,
+                            tx(widget.batch.productName),
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -230,7 +231,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                             border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.3)),
                           ),
                           child: Text(
-                            'Lot: ${widget.batch.batchNumber}',
+                            tx('Lot: ${widget.batch.batchNumber}'),
                             style: const TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
@@ -245,7 +246,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Available Stock: ${widget.batch.currentQuantity.toStringAsFixed(0)} ${widget.batch.baseUnit}',
+                          tx('Available Stock: ${widget.batch.currentQuantity.toStringAsFixed(0)} ${widget.batch.baseUnit}'),
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -253,7 +254,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                           ),
                         ),
                         Text(
-                          'Purchase Cost: ₹${widget.batch.purchaseRate.toStringAsFixed(2)}',
+                          tx('Purchase Cost: ₹${widget.batch.purchaseRate.toStringAsFixed(2)}'),
                           style: const TextStyle(
                             fontSize: 11,
                             color: AppTheme.slateMuted,
@@ -283,7 +284,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          _errorMessage!,
+                          tx(_errorMessage!),
                           style: const TextStyle(fontSize: 11, color: AppTheme.roseDanger, fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -292,7 +293,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                 ),
 
               // Supplier ID field
-              const Text('Supplier / Distributor ID', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
+              Text(tx('Supplier / Distributor ID'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
               const SizedBox(height: 4),
               TextFormField(
                 controller: _supplierIdController,
@@ -312,14 +313,14 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Return Quantity (${widget.batch.baseUnit})',
+                          tx('Return Quantity (${widget.batch.baseUnit})'),
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark),
                         ),
                         const SizedBox(height: 4),
                         TextFormField(
                           controller: _quantityController,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: _inputDecoration('Max: ${widget.batch.currentQuantity.toStringAsFixed(0)}'),
+                          decoration: _inputDecoration(tx('Max: ${widget.batch.currentQuantity.toStringAsFixed(0)}')),
                           onChanged: (_) => setState(() {}),
                           validator: (val) {
                             if (val == null || val.trim().isEmpty) return 'Required';
@@ -346,7 +347,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Return Value', style: TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
+                          Text(tx('Return Value'), style: TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
                           const SizedBox(height: 2),
                           Text(
                             '₹${_returnValue.toStringAsFixed(2)}',
@@ -362,7 +363,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
               const SizedBox(height: 12),
 
               // Return Reason Dropdown
-              const Text('Return Reason', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
+              Text(tx('Return Reason'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -379,7 +380,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                     items: _returnReasons.map((r) {
                       return DropdownMenuItem<String>(
                         value: r,
-                        child: Text(r),
+                        child: Text(tx(r)),
                       );
                     }).toList(),
                     onChanged: (val) {
@@ -398,7 +399,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Supplier Invoice Ref', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
+                        Text(tx('Supplier Invoice Ref'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
                         const SizedBox(height: 4),
                         TextFormField(
                           controller: _invoiceRefController,
@@ -412,7 +413,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Credit Note No.', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
+                        Text(tx('Credit Note No.'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
                         const SizedBox(height: 4),
                         TextFormField(
                           controller: _creditNoteController,
@@ -430,10 +431,10 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Idempotency Key (Audit Safe)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
+                  Text(tx('Idempotency Key (Audit Safe)'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
                   InkWell(
                     onTap: _regenerateIdemKey,
-                    child: const Text('Regenerate', style: TextStyle(fontSize: 10, color: AppTheme.primaryTeal, fontWeight: FontWeight.w600)),
+                    child: Text(tx('Regenerate'), style: TextStyle(fontSize: 10, color: AppTheme.primaryTeal, fontWeight: FontWeight.w600)),
                   ),
                 ],
               ),
@@ -448,7 +449,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
               const SizedBox(height: 12),
 
               // Notes
-              const Text('Audit Notes (Optional)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
+              Text(tx('Audit Notes (Optional)'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
               const SizedBox(height: 4),
               TextFormField(
                 controller: _notesController,
@@ -469,7 +470,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                         side: const BorderSide(color: AppTheme.slateBorder),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
-                      child: const Text('Cancel', style: TextStyle(fontSize: 12, color: AppTheme.slateDark, fontWeight: FontWeight.w600)),
+                      child: Text(tx('Cancel'), style: TextStyle(fontSize: 12, color: AppTheme.slateDark, fontWeight: FontWeight.w600)),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -485,7 +486,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                       ),
                       child: _isSubmitting
                           ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Text('Confirm Return', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                          : Text(tx('Confirm Return'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],

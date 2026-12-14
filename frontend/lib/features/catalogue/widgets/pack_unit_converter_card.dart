@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
+import '../../../l10n/catalog.dart';
 
 /// Screen 4 — Pack and Unit Configuration & Interactive Converter
 /// Demonstrates bidirectional conversion between pack unit (e.g. strip)
@@ -114,7 +115,7 @@ class _PackUnitConverterCardState extends State<PackUnitConverterCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Unit Conversion Rule',
+                      tx('Unit Conversion Rule'),
                       style: AppTypography.caption.copyWith(
                         color: AppColors.inkSoft,
                         fontWeight: FontWeight.w600,
@@ -135,14 +136,14 @@ class _PackUnitConverterCardState extends State<PackUnitConverterCard> {
           const SizedBox(height: 10),
 
           Text(
-            'Stock is always tracked in smallest sale units (${widget.saleUnit}s). Pack sizes govern inward purchasing and outward whole-pack dispensing.',
+            tx('Stock is always tracked in smallest sale units (${widget.saleUnit}s). Pack sizes govern inward purchasing and outward whole-pack dispensing.'),
             style: AppTypography.caption.copyWith(color: AppColors.inkSoft),
           ),
 
           if (widget.isInteractive) ...[
             const Divider(height: 20),
             Text(
-              'Interactive Conversion Calculator',
+              tx('Interactive Conversion Calculator'),
               style: AppTypography.label.copyWith(
                 fontWeight: FontWeight.bold,
                 color: AppColors.ink,
@@ -159,7 +160,7 @@ class _PackUnitConverterCardState extends State<PackUnitConverterCard> {
                     controller: _packsInputController,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
-                      labelText: 'Quantity (${widget.packUnit}s)',
+                      labelText: tx('Quantity (${widget.packUnit}s)'),
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -211,8 +212,8 @@ class _PackUnitConverterCardState extends State<PackUnitConverterCard> {
                     controller: _looseInputController,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
-                      labelText: 'Loose (${widget.saleUnit}s)',
-                      hintText: 'e.g. 25',
+                      labelText: tx('Loose (${widget.saleUnit}s)'),
+                      hintText: tx('e.g. 25'),
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -243,9 +244,9 @@ class _PackUnitConverterCardState extends State<PackUnitConverterCard> {
                       border: Border.all(color: AppColors.outline),
                     ),
                     child: Text(
-                      _calculatedPacksSummary.isEmpty
+                      tx(_calculatedPacksSummary.isEmpty
                           ? 'Equivalent packs…'
-                          : _calculatedPacksSummary,
+                          : _calculatedPacksSummary),
                       style: AppTypography.caption.copyWith(
                         fontWeight: FontWeight.bold,
                         color: _calculatedPacksSummary.isEmpty

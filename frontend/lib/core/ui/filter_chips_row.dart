@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 import '../theme/text_styles.dart';
@@ -28,7 +29,7 @@ class FilterChipsRow<T> extends StatelessWidget {
           return Padding(
             padding: const EdgeInsets.only(right: 6.0),
             child: ChoiceChip(
-              label: Text(labelBuilder(item)),
+              label: Text(tx(labelBuilder(item))),
               selected: isSelected,
               onSelected: (_) => onSelected(item),
               backgroundColor: AppColors.surface,

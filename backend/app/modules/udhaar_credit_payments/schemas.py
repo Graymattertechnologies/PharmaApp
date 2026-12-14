@@ -44,7 +44,7 @@ class UdhaarCustomerOut(BaseModel):
     village_town: str | None = None
     city: str | None = None
     pin_code: str | None = None
-    reminder_language: Literal["te", "en"]
+    reminder_language: Literal["en", "hi", "ta", "te", "ml", "kn"]
     whatsapp_consent: bool
     archived: bool
     outstanding_balance: float

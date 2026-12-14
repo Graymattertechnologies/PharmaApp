@@ -1,3 +1,5 @@
+import '../../../l10n/catalog.dart';
+
 /// Match confidence classification per Section 5.
 enum MatchConfidence {
   high, // >= 0.90
@@ -74,6 +76,18 @@ class SalesLineItem {
   DateTime saleDate;
   String? validationError;
 
+  /// Sellable (unexpired) stock the server reported for [shopStockProductId].
+  /// Only trusted while the line is still matched to that same product.
+  int? shopStock;
+  String shopStockProductId;
+
+  /// Sale value printed on the register for this line, if any.
+  double? amount;
+
+  /// Server-reported stock for the current match, if known.
+  int? get knownShopStock =>
+      shopStock != null && shopStockProductId == matchedProductId ? shopStock : null;
+
   SalesLineItem({
     required this.id,
     required this.originalOcrText,
@@ -90,6 +104,9 @@ class SalesLineItem {
     this.reviewStatus = SalesLineReviewStatus.unresolved,
     DateTime? saleDate,
     this.validationError,
+    this.shopStock,
+    this.shopStockProductId = '',
+    this.amount,
   }) : saleDate = saleDate ?? DateTime.now();
 
   MatchConfidence get confidence =>
@@ -127,11 +144,11 @@ class SalesLineItem {
     final cleanUnit = unit.toLowerCase().trim();
     if (cleanUnit.contains('strip')) {
       final factor = unitsPerPack > 0 ? unitsPerPack : 10;
-      return '$quantity strips ($factor tabs/strip = $calculatedLooseUnits tablets)';
+      return tx('$quantity strips ($factor tabs/strip = $calculatedLooseUnits tablets)');
     } else if (cleanUnit.contains('tab')) {
-      return '$quantity tablets';
+      return tx('$quantity tablets');
     } else {
-      return '$quantity (Unit unconfirmed)';
+      return tx('$quantity (Unit unconfirmed)');
     }
   }
 
@@ -168,6 +185,9 @@ class SalesLineItem {
       reviewStatus: reviewStatus ?? this.reviewStatus,
       saleDate: saleDate ?? this.saleDate,
       validationError: validationError ?? this.validationError,
+      shopStock: shopStock,
+      shopStockProductId: shopStockProductId,
+      amount: amount,
     );
   }
 

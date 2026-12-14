@@ -11,6 +11,7 @@ import '../models/stock_balance_model.dart';
 import '../models/stock_transaction_model.dart';
 import '../models/unit_conversion_model.dart';
 import '../models/audit_model.dart';
+import '../../../l10n/catalog.dart';
 
 class InventoryService extends ChangeNotifier {
   // Store Scoping
@@ -257,7 +258,7 @@ class InventoryService extends ChangeNotifier {
             return {'error': err['detail'].toString()};
           }
         } catch (_) {}
-        return {'error': 'Server returned ${response.statusCode}'};
+        return {'error': tx('Server returned ${response.statusCode}')};
       }
     } catch (e) {
       // Graceful offline fallback
@@ -1326,7 +1327,7 @@ class InventoryService extends ChangeNotifier {
     final List<ExpiryBucketItem> bucketSummaries = [
       ExpiryBucketItem(
         tier: ExpiryTierEnum.expired,
-        label: 'Expired Stock (Quarantine Needed)',
+        label: tx('Expired Stock (Quarantine Needed)'),
         daysMin: null,
         daysMax: -1,
         batchCount: bucketBatches[ExpiryTierEnum.expired]!.length,
@@ -1336,7 +1337,7 @@ class InventoryService extends ChangeNotifier {
       ),
       ExpiryBucketItem(
         tier: ExpiryTierEnum.critical30,
-        label: 'Critical Risk (<30 days)',
+        label: tx('Critical Risk (<30 days)'),
         daysMin: 0,
         daysMax: 30,
         batchCount: bucketBatches[ExpiryTierEnum.critical30]!.length,
@@ -1346,7 +1347,7 @@ class InventoryService extends ChangeNotifier {
       ),
       ExpiryBucketItem(
         tier: ExpiryTierEnum.near60,
-        label: 'High Attention (31-60 days)',
+        label: tx('High Attention (31-60 days)'),
         daysMin: 31,
         daysMax: 60,
         batchCount: bucketBatches[ExpiryTierEnum.near60]!.length,
@@ -1356,7 +1357,7 @@ class InventoryService extends ChangeNotifier {
       ),
       ExpiryBucketItem(
         tier: ExpiryTierEnum.attention90,
-        label: 'Medium Attention (61-90 days)',
+        label: tx('Medium Attention (61-90 days)'),
         daysMin: 61,
         daysMax: 90,
         batchCount: bucketBatches[ExpiryTierEnum.attention90]!.length,
@@ -1366,7 +1367,7 @@ class InventoryService extends ChangeNotifier {
       ),
       ExpiryBucketItem(
         tier: ExpiryTierEnum.safe,
-        label: 'Safe Stock (>90 days)',
+        label: tx('Safe Stock (>90 days)'),
         daysMin: 91,
         daysMax: null,
         batchCount: bucketBatches[ExpiryTierEnum.safe]!.length,

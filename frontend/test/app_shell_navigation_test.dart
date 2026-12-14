@@ -33,7 +33,7 @@ void main() {
     expect(find.text('New Bill'), findsNothing);
   });
 
-  testWidgets('＋ opens the record sheet with four counter actions', (tester) async {
+  testWidgets('＋ opens the record sheet with three counter actions', (tester) async {
     await _pumpShell(tester);
     await tester.tap(find.byKey(const Key('nav_record')));
     await tester.pumpAndSettle();
@@ -42,10 +42,11 @@ void main() {
       'record_new_bill',
       'record_scan_supplier_bill',
       'record_scan_sales_register',
-      'record_adjust_stock',
     ]) {
       expect(find.byKey(Key(key)), findsOneWidget, reason: key);
     }
+    expect(find.byKey(const Key('record_adjust_stock')), findsNothing);
+    expect(find.text('Add or adjust stock'), findsNothing);
     await tester.tap(find.byKey(const Key('record_new_bill')));
     await tester.pumpAndSettle();
     expect(find.text('new bill screen'), findsOneWidget);

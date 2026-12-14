@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/catalog.dart';
 import 'package:intl/intl.dart';
 import 'package:pharmacy_app/api/api_client.dart';
 import 'package:pharmacy_app/api/models.dart';
@@ -78,7 +79,7 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
       await _load();
     } on ApiException catch (error) {
       final reason = s.blockedReason(error.code);
-      messenger.showSnackBar(SnackBar(content: Text(reason == error.code ? error.message : reason)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(reason == error.code ? error.message : reason))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -118,13 +119,13 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(s.cancelOrderConfirm),
+        title: Text(tx(s.cancelOrderConfirm)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(s.keepOrder)),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tx(s.keepOrder))),
           FilledButton(
             key: const Key('special_order_confirm_cancel'),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(s.cancelOrder),
+            child: Text(tx(s.cancelOrder)),
           ),
         ],
       ),
@@ -147,27 +148,27 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text(s.handOverTitle),
+          title: Text(tx(s.handOverTitle)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(s.handOverNow, style: t.titleSmall),
+                Text(tx(s.handOverNow), style: t.titleSmall),
                 for (final item in ready) Text('• ${item.medicineName} × ${item.quantity} ${item.unit}'),
                 const SizedBox(height: 12),
-                Text(s.stillToCome, style: t.titleSmall),
+                Text(tx(s.stillToCome), style: t.titleSmall),
                 for (final item in waiting)
                   Text('• ${item.medicineName} × ${item.quantity} ${item.unit} – ${_statusLine(s, item)}'),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(s.keepOrder)),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tx(s.keepOrder))),
             FilledButton(
               key: const Key('special_order_confirm_hand_over'),
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(s.handOverCount(ready.length)),
+              child: Text(tx(s.handOverCount(ready.length))),
             ),
           ],
         ),
@@ -203,7 +204,7 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
     final hasReady = items.any((i) => i.status == 'verified');
     final othersWaiting = items.any((i) => i.status != 'verified' && !isDoneItemStatus(i.status));
     return Scaffold(
-      appBar: AppBar(title: Text(s.orderDetails)),
+      appBar: AppBar(title: Text(tx(s.orderDetails))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null || order == null
@@ -259,7 +260,7 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
                   const SizedBox(height: 8),
                   SectionTitle(s.messageHistory),
                   if (_messages.isEmpty)
-                    Text(s.noMessagesYet, style: Theme.of(context).textTheme.bodyMedium)
+                    Text(tx(s.noMessagesYet), style: Theme.of(context).textTheme.bodyMedium)
                   else
                     Card(
                       child: Column(
@@ -277,14 +278,14 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
                       key: const Key('special_order_mark_collected'),
                       onPressed: hasReady && !_busy ? () => _collect(order) : null,
                       icon: const Icon(Icons.inventory_2_outlined),
-                      label: Text(othersWaiting ? s.handOverReady : s.markCollected),
+                      label: Text(tx(othersWaiting ? s.handOverReady : s.markCollected)),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
                       key: const Key('special_order_cancel'),
                       onPressed: _busy ? null : _cancel,
                       icon: const Icon(Icons.cancel_outlined),
-                      label: Text(s.cancelOrder),
+                      label: Text(tx(s.cancelOrder)),
                     ),
                   ],
                 ],
@@ -309,19 +310,19 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    customer?.name ?? order.customerId,
+                    tx(customer?.name ?? order.customerId),
                     style: t.titleLarge?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
                 StatusPill(label: s.orderStatusLabel(order.status), tone: StatusPill.forOrder(order.status)),
               ],
             ),
-            if (phone != null) ...[const SizedBox(height: 4), Text(phone, style: t.bodyMedium)],
+            if (phone != null) ...[const SizedBox(height: 4), Text(tx(phone), style: t.bodyMedium)],
             if (order.poRef != null) ...[
               const SizedBox(height: 4),
-              Text(s.poLabel(order.poRef!), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              Text(tx(s.poLabel(order.poRef!)), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
             ],
-            if (order.note != null) ...[const SizedBox(height: 8), Text(order.note!, style: t.bodyMedium)],
+            if (order.note != null) ...[const SizedBox(height: 8), Text(tx(order.note!), style: t.bodyMedium)],
           ],
         ),
       ),
@@ -370,15 +371,15 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
                       minimumSize: const Size(0, 36),
                     ),
                     icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: Text(s.editStatus),
+                    label: Text(tx(s.editStatus)),
                   ),
                 ],
               ],
             ),
             const SizedBox(height: 4),
-            Text(statusLine, style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+            Text(tx(statusLine), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
             if (item.status == 'delayed' && item.delayNote != null)
-              Text(s.reasonLabel(item.delayNote!), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              Text(tx(s.reasonLabel(item.delayNote!)), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
           ],
         ),
       ),
@@ -407,8 +408,8 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(s.kindLabel(kind), style: const TextStyle(fontWeight: FontWeight.w600)),
-                Text(s.kindHint(kind), style: Theme.of(context).textTheme.bodySmall),
+                Text(tx(s.kindLabel(kind)), style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(tx(s.kindHint(kind)), style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
           ),
@@ -421,12 +422,12 @@ class _SpecialOrderDetailScreenState extends State<SpecialOrderDetailScreen> {
   Widget _messageTile(BuildContext context, SpecialOrderMessage message) {
     final s = context.orderStrings;
     return ExpansionTile(
-      title: Text(s.kindLabel(message.kind), style: const TextStyle(fontWeight: FontWeight.w600)),
+      title: Text(tx(s.kindLabel(message.kind)), style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text('${_dateTime(message.sentAt)} · ${message.language == 'te' ? 'తెలుగు' : 'English'}'),
       shape: const Border(),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
-      children: [SelectableText(message.message)],
+      children: [SelectableText(tx(message.message))],
     );
   }
 
@@ -553,7 +554,7 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
     final s = context.orderStrings;
     return ChoiceChip(
       key: Key('special_order_item_status_$status'),
-      label: Text(s.itemStatusLabel(status)),
+      label: Text(tx(s.itemStatusLabel(status))),
       selected: _choice == choice,
       onSelected: (_) => setState(() {
         _choice = choice;
@@ -582,7 +583,7 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
     final newDate = _newExpected;
     return [
       Text(
-        current == null ? s.noExpectedDateYet : s.currentlyExpected(_fmt(current)),
+        tx(current == null ? s.noExpectedDateYet : s.currentlyExpected(_fmt(current))),
         style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
       ),
       const SizedBox(height: 12),
@@ -615,8 +616,8 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
           key: const Key('special_order_item_verified'),
           value: _verified,
           onChanged: (value) => setState(() => _verified = value ?? false),
-          title: Text(s.verifiedByPharmacist, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(s.verifiedByPharmacistHint),
+          title: Text(tx(s.verifiedByPharmacist), style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(tx(s.verifiedByPharmacistHint)),
           secondary: const Icon(Icons.verified_outlined),
           controlAffinity: ListTileControlAffinity.trailing,
         ),
@@ -643,7 +644,7 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(s.updateMedicine, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+            Text(tx(s.updateMedicine), style: t.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text('${widget.item.medicineName} × ${widget.item.quantity} ${widget.item.unit}', style: t.bodyLarge),
             const SizedBox(height: 16),
@@ -658,7 +659,7 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
               ],
             ),
             const SizedBox(height: 8),
-            Text(hint, style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            Text(tx(hint), style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 16),
             ...switch (_choice) {
               _Choice.ordered => _orderedFields(),
@@ -670,11 +671,11 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(s.cancel)),
+                  child: OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(tx(s.cancel))),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton(key: const Key('special_order_item_save'), onPressed: _save, child: Text(s.save)),
+                  child: FilledButton(key: const Key('special_order_item_save'), onPressed: _save, child: Text(tx(s.save))),
                 ),
               ],
             ),

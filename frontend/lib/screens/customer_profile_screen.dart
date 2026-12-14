@@ -22,6 +22,8 @@ import 'setup_refill_screen.dart';
 import 'add_customer_screen.dart';
 import 'messages_log_screen.dart';
 import 'udhaar_screen.dart';
+import '../l10n/strings.dart';
+import '../l10n/catalog.dart';
 
 class CustomerProfileScreen extends StatefulWidget {
   const CustomerProfileScreen({
@@ -201,21 +203,21 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(strings.didYouSendIt),
+              Text(tx(strings.didYouSendIt)),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: FilledButton(
                       onPressed: () => Navigator.pop(sheetContext, true),
-                      child: Text(strings.yesSent),
+                      child: Text(tx(strings.yesSent)),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(sheetContext, false),
-                      child: Text(strings.notYet),
+                      child: Text(tx(strings.notYet)),
                     ),
                   ),
                 ],
@@ -256,21 +258,21 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(strings.optedOutReminder),
+              Text(tx(strings.optedOutReminder)),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: FilledButton(
                       onPressed: () => Navigator.pop(sheet, true),
-                      child: Text(strings.agreesAgain),
+                      child: Text(tx(strings.agreesAgain)),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(sheet, false),
-                      child: Text(strings.close),
+                      child: Text(tx(strings.close)),
                     ),
                   ),
                 ],
@@ -308,7 +310,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(strings.phoneEditHelp),
+              Text(tx(strings.phoneEditHelp)),
               const SizedBox(height: 8),
               TextField(
                 controller: controller,
@@ -325,14 +327,14 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                     child: FilledButton(
                       onPressed: () =>
                           Navigator.pop(sheet, controller.text.trim()),
-                      child: Text(strings.saveChanges),
+                      child: Text(tx(strings.saveChanges)),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(sheet),
-                      child: Text(strings.close),
+                      child: Text(tx(strings.close)),
                     ),
                   ),
                 ],
@@ -434,7 +436,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
     } catch (error) {
       if (mounted) {
         setState(() => _uploadingPrescription = false);
-        _toast('Could not read the selected image. $error');
+        _toast(tx('Could not read the selected image. $error'));
       }
       return;
     }
@@ -454,14 +456,14 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         String? uploadError;
         return StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Add prescription'),
+            title: Text(tx('Add prescription')),
             content: SizedBox(
               width: 520,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Selected prescription',
+                  Text(
+                    tx('Selected prescription'),
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
@@ -471,14 +473,14 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    imageFile.name,
+                    tx(imageFile.name),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (uploadError != null) ...[
                     const SizedBox(height: 8),
                     Text(
-                      uploadError!,
+                      tx(uploadError!),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -488,7 +490,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                     const SizedBox(height: 16),
                     const LinearProgressIndicator(),
                     const SizedBox(height: 8),
-                    const Text('Uploading prescription…'),
+                    Text(tx('Uploading prescription…')),
                   ],
                 ],
               ),
@@ -498,7 +500,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                 onPressed: uploading
                     ? null
                     : () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel'),
+                child: Text(tx('Cancel')),
               ),
               FilledButton(
                 onPressed: uploading
@@ -525,7 +527,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                           }
                         }
                       },
-                child: Text(uploadError == null ? 'Upload Prescription' : 'Retry'),
+                child: Text(tx(uploadError == null ? 'Upload Prescription' : 'Retry')),
               ),
             ],
           ),
@@ -535,7 +537,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
     if (mounted) setState(() => _uploadingPrescription = false);
     if (uploaded == true && mounted) {
       await _load();
-      if (mounted) _toast('Prescription uploaded successfully');
+      if (mounted) _toast(tx('Prescription uploaded successfully'));
     }
   }
 
@@ -558,11 +560,11 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
               height: size.height * 0.9,
               child: Column(
                 children: [
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.fromLTRB(24, 20, 24, 12),
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: Text('Prescription', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                      child: Text(tx('Prescription'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
                     ),
                   ),
                   Expanded(child: _PrescriptionImageViewer(image: image)),
@@ -572,7 +574,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                       alignment: Alignment.centerRight,
                       child: TextButton(
                         onPressed: () => Navigator.pop(dialogContext),
-                        child: const Text('Close'),
+                        child: Text(tx('Close')),
                       ),
                     ),
                   ),
@@ -601,10 +603,10 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
       final remove = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          content: const Text('Remove this prescription?'),
+          content: Text(tx('Remove this prescription?')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Remove')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tx('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(tx('Remove'))),
           ],
         ),
       );
@@ -622,16 +624,16 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         widget.customerId,
         prescription.id,
       );
-      if (mounted) _toast('Prescription removed');
+      if (mounted) _toast(tx('Prescription removed'));
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _prescriptions.insert(oldIndex.clamp(0, _prescriptions.length).toInt(), prescription);
       });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Could not remove prescription. $error'),
+        content: Text(tx('Could not remove prescription. $error')),
         action: SnackBarAction(
-          label: 'Retry',
+          label: tx('Retry'),
           onPressed: () => _removePrescription(prescription, confirm: false),
         ),
       ));
@@ -661,12 +663,12 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
       await AppScope.of(context).api.stopRefill(AppConfig.storeId, refill.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(strings.remove)));
+          .showSnackBar(SnackBar(content: Text(tx(strings.remove))));
       await _load();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(strings.retry)));
+            .showSnackBar(SnackBar(content: Text(tx(strings.retry))));
       }
     }
   }
@@ -679,17 +681,17 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(strings.archiveCustomer),
-        content: Text(strings.archiveConfirmMessage),
+        title: Text(tx(strings.archiveCustomer)),
+        content: Text(tx(strings.archiveConfirmMessage)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(strings.cancel),
+            child: Text(tx(strings.cancel)),
           ),
           FilledButton(
             key: const Key('confirm-archive'),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(strings.archive),
+            child: Text(tx(strings.archive)),
           ),
         ],
       ),
@@ -697,10 +699,10 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
     if (confirmed != true) return;
     try {
       await scope.api.archiveCustomer(AppConfig.storeId, widget.customerId);
-      messenger.showSnackBar(SnackBar(content: Text(strings.customerArchived)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(strings.customerArchived))));
       navigator.pop(true);
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(strings.couldNotArchive)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(strings.couldNotArchive))));
     }
   }
 
@@ -715,9 +717,9 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
       );
       if (!mounted) return;
       setState(() => _customer = restored);
-      messenger.showSnackBar(SnackBar(content: Text(strings.customerRestored)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(strings.customerRestored))));
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(strings.couldNotArchive)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(strings.couldNotArchive))));
     }
   }
 
@@ -731,9 +733,9 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            result == WhatsAppOpenResult.invalidPhone
+            tx(result == WhatsAppOpenResult.invalidPhone
                 ? strings.invalidPhone
-                : strings.couldNotOpenWhatsApp,
+                : strings.couldNotOpenWhatsApp),
           ),
         ),
       );
@@ -755,7 +757,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
     final archived = _customer?.archived ?? false;
     return Scaffold(
       appBar: AppBackHeader(
-        title: Text(_customer?.name ?? strings.customers, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text(tx(_customer?.name ?? strings.customers), maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           NotificationBell(
             strings: strings,
@@ -814,28 +816,28 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                     PopupMenuItem(
                       key: const Key('restore-action'),
                       value: 'restore',
-                      child: Text(strings.restoreCustomer),
+                      child: Text(tx(strings.restoreCustomer)),
                     ),
                     if (_refills.isNotEmpty)
                       PopupMenuItem(
                         value: 'messages',
-                        child: Text(strings.messagesLog),
+                        child: Text(tx(strings.messagesLog)),
                       ),
                   ]
                 : [
                     PopupMenuItem(
                       value: 'edit',
-                      child: Text(strings.editCustomer),
+                      child: Text(tx(strings.editCustomer)),
                     ),
                     PopupMenuItem(
                       key: const Key('archive-action'),
                       value: 'archive',
-                      child: Text(strings.archiveCustomer),
+                      child: Text(tx(strings.archiveCustomer)),
                     ),
                     if (_refills.isNotEmpty)
                       PopupMenuItem(
                         value: 'messages',
-                        child: Text(strings.messagesLog),
+                        child: Text(tx(strings.messagesLog)),
                       ),
                   ],
           ),
@@ -856,7 +858,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
             );
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(strings.openBookNextRelease)),
+              SnackBar(content: Text(tx(strings.openBookNextRelease))),
             );
           }
         },
@@ -893,7 +895,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      strings.archived,
+                      tx(strings.archived),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -915,9 +917,9 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    customer.honorific
+                    tx(customer.honorific
                         ? '${customer.name} ${strings.garu}'
-                        : customer.name,
+                        : customer.name),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -925,10 +927,10 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    [
+                    tx([
                       if (customer.mobileMasked != null) customer.mobileMasked!,
                       if (since != null) '${strings.regularSince} $since',
-                    ].join(' · '),
+                    ].join(' · ')),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 12,
@@ -941,11 +943,9 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         ),
         const SizedBox(height: 16),
         Text(
-          strings.reminderLanguage +
+          tx(strings.reminderLanguage +
               ': ' +
-              (customer.reminderLanguage == 'en'
-                  ? strings.english
-                  : strings.teluguLabel),
+              languageDisplayName(customer.reminderLanguage)),
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
@@ -955,7 +955,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
               child: OutlinedButton.icon(
                 onPressed: _callCustomer,
                 icon: const Icon(Icons.call_outlined),
-                label: Text(strings.call),
+                label: Text(tx(strings.call)),
               ),
             ),
             const SizedBox(width: 12),
@@ -963,7 +963,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
               child: FilledButton.icon(
                 onPressed: _openWhatsAppChat,
                 icon: const Icon(Icons.chat_outlined),
-                label: Text(strings.whatsapp),
+                label: Text(tx(strings.whatsapp)),
               ),
             ),
           ],
@@ -973,13 +973,13 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              strings.regularMedicines,
+              tx(strings.regularMedicines),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             TextButton.icon(
               onPressed: customer.archived ? null : _addRefill,
               icon: const Icon(Icons.add),
-              label: Text(strings.addRefill),
+              label: Text(tx(strings.addRefill)),
             ),
           ],
         ),
@@ -987,7 +987,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              strings.noRefillsYet,
+              tx(strings.noRefillsYet),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -1001,7 +1001,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         _buildPrescriptionCard(),
         const SizedBox(height: 16),
         Text(
-          strings.udhaarBalance,
+          tx(strings.udhaarBalance),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
@@ -1021,7 +1021,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                   ),
                 ),
               ),
-              child: Text(strings.openBook),
+              child: Text(tx(strings.openBook)),
             ),
           ),
         ),
@@ -1042,17 +1042,17 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Prescription',
+            Text(
+              tx('Prescription'),
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             if (_prescriptionLoadError != null) ...[
-              Text('Could not load prescriptions. $_prescriptionLoadError'),
-              TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+              Text(tx('Could not load prescriptions. $_prescriptionLoadError')),
+              TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: Text(tx('Retry'))),
             ] else if (prescriptions.isEmpty) ...[
               Text(
-                strings.noPrescriptionUploaded,
+                tx(strings.noPrescriptionUploaded),
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -1075,13 +1075,13 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Expanded(child: Text('Prescription', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  Expanded(child: Text(tx('Prescription'), maxLines: 1, overflow: TextOverflow.ellipsis)),
                   TextButton(
                     onPressed: _viewPrescription,
-                    child: Text(strings.viewPrescription),
+                    child: Text(tx(strings.viewPrescription)),
                   ),
                   if (canManage) IconButton(
-                    tooltip: 'Remove prescription',
+                    tooltip: tx('Remove prescription'),
                     onPressed: () => _removePrescription(prescription),
                     icon: const Icon(Icons.delete_outline),
                   ),
@@ -1097,11 +1097,11 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.add_photo_alternate_outlined),
                   label: Text(
-                    _uploadingPrescription
+                    tx(_uploadingPrescription
                         ? strings.uploading
                         : prescriptions.isEmpty
                         ? strings.uploadPrescription
-                        : strings.replacePrescription,
+                        : strings.replacePrescription),
                   ),
                 ),
               ),
@@ -1125,7 +1125,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
       };
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [Text(reason, style: Theme.of(context).textTheme.bodyMedium)],
+        children: [Text(tx(reason), style: Theme.of(context).textTheme.bodyMedium)],
       );
     }
     final due = _profileDueRefills();
@@ -1153,7 +1153,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          strings.messageReadyToSend,
+          tx(strings.messageReadyToSend),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
@@ -1164,14 +1164,14 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
             color: colors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Text(preview),
+          child: Text(tx(preview)),
         ),
         const SizedBox(height: 8),
         SizedBox(
           width: double.infinity,
           child: FilledButton(
             onPressed: _sendProfileReminderGroup,
-            child: Text(strings.sendReminder),
+            child: Text(tx(strings.sendReminder)),
           ),
         ),
       ],
@@ -1193,7 +1193,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         color: Theme.of(context).colorScheme.primary,
       ),
       title: Text(
-        refill.medicineName,
+        tx(refill.medicineName),
         style: const TextStyle(fontWeight: FontWeight.w600),
       ),
       subtitle: Text('$qty $unit \u00B7 $repeat'),
@@ -1202,7 +1202,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Text(
-            _formatDayMonth(refill.nextDueDate),
+            tx(_formatDayMonth(refill.nextDueDate)),
             style: TextStyle(
               color: Theme.of(context).colorScheme.primary,
               fontWeight: FontWeight.w600,
@@ -1214,7 +1214,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
               padding: EdgeInsets.zero,
               minimumSize: const Size(0, 28),
             ),
-            child: Text(strings.remove),
+            child: Text(tx(strings.remove)),
           ),
         ],
       ),
@@ -1223,7 +1223,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
 
   void _toast(String message) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        .showSnackBar(SnackBar(content: Text(tx(message))));
   }
 
   String? _formatMonthYear(String iso) {

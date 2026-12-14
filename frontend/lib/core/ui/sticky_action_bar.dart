@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 import '../theme/text_styles.dart';
@@ -55,7 +56,7 @@ class StickyActionBar extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  totalLabel ?? 'Total Amount',
+                  tx(totalLabel ?? 'Total Amount'),
                   style: AppTypography.label.copyWith(color: AppColors.inkSoft),
                 ),
                 MoneyText(
@@ -75,7 +76,7 @@ class StickyActionBar extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: onSecondaryPressed,
-                    child: Text(secondaryLabel!),
+                    child: Text(tx(secondaryLabel!)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -94,7 +95,7 @@ class StickyActionBar extends StatelessWidget {
                             ),
                           ),
                         )
-                      : Text(primaryLabel),
+                      : Text(tx(primaryLabel)),
                 ),
               ),
             ],

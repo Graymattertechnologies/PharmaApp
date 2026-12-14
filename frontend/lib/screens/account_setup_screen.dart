@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
 import '../utils/toast.dart';
+import '../l10n/catalog.dart';
 
 /// Finishes the steps the API still reports as open: set a password, verify
 /// the contact and complete the shop profile. Every action-required banner in
@@ -184,7 +185,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
       _newPassword.clear();
       _confirmPassword.clear();
       if (!mounted) return;
-      AppToast.show(context, 'Password updated');
+      AppToast.show(context, tx('Password updated'));
       await _load();
     } catch (error) {
       debugPrint('Password update failed: $error');
@@ -236,7 +237,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
   Future<void> _verifyCode() async {
     final code = _code.text.trim();
     if (code.isEmpty) {
-      AppToast.show(context, 'Enter the code you received', success: false);
+      AppToast.show(context, tx('Enter the code you received'), success: false);
       return;
     }
     setState(() => _busy = true);
@@ -254,7 +255,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
       }
       _code.clear();
       if (!mounted) return;
-      AppToast.show(context, 'Contact verified');
+      AppToast.show(context, tx('Contact verified'));
       await _load();
     } catch (error) {
       debugPrint('Verification failed: $error');
@@ -295,7 +296,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
         throw Exception(data['message'] ?? 'Could not save the profile');
       }
       if (!mounted) return;
-      AppToast.show(context, 'Shop profile saved');
+      AppToast.show(context, tx('Shop profile saved'));
       await _load();
     } catch (error) {
       debugPrint('Profile save failed: $error');
@@ -313,7 +314,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Account setup')),
+      appBar: AppBar(title: Text(tx('Account setup'))),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -321,12 +322,12 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(_error!, textAlign: TextAlign.center),
+                  Text(tx(_error!), textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _load,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Retry'),
+                    label: Text(tx('Retry')),
                   ),
                 ],
               ),
@@ -335,7 +336,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 _stepCard(
-                  title: '1. Password',
+                  title: tx('1. Password'),
                   done: _stepDone('change_password'),
                   child: Form(
                     key: _formKey,
@@ -345,8 +346,8 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                           TextFormField(
                             controller: _currentPassword,
                             obscureText: _obscure,
-                            decoration: const InputDecoration(
-                              labelText: 'Current password',
+                            decoration: InputDecoration(
+                              labelText: tx('Current password'),
                             ),
                             validator: (value) =>
                                 (value == null || value.isEmpty)
@@ -358,8 +359,8 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                         TextFormField(
                           controller: _newPassword,
                           obscureText: _obscure,
-                          decoration: const InputDecoration(
-                            labelText: 'New password',
+                          decoration: InputDecoration(
+                            labelText: tx('New password'),
                           ),
                           validator: _validatePassword,
                         ),
@@ -367,8 +368,8 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                         TextFormField(
                           controller: _confirmPassword,
                           obscureText: _obscure,
-                          decoration: const InputDecoration(
-                            labelText: 'Confirm new password',
+                          decoration: InputDecoration(
+                            labelText: tx('Confirm new password'),
                           ),
                           validator: (value) => value != _newPassword.text
                               ? 'Passwords do not match'
@@ -386,12 +387,12 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                                     : Icons.visibility_off_outlined,
                                 size: 18,
                               ),
-                              label: const Text('Show'),
+                              label: Text(tx('Show')),
                             ),
                             const Spacer(),
                             FilledButton(
                               onPressed: _busy ? null : _savePassword,
-                              child: const Text('Save password'),
+                              child: Text(tx('Save password')),
                             ),
                           ],
                         ),
@@ -400,13 +401,13 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                   ),
                 ),
                 _stepCard(
-                  title: '2. Verify your contact',
+                  title: tx('2. Verify your contact'),
                   done: _stepDone('verify_contact'),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'We send receipts and alerts to a verified email or mobile number.',
+                        tx('We send receipts and alerts to a verified email or mobile number.'),
                         style: const TextStyle(fontSize: 12),
                       ),
                       const SizedBox(height: 10),
@@ -415,22 +416,22 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                           Expanded(
                             child: TextField(
                               controller: _code,
-                              decoration: const InputDecoration(
-                                labelText: '8-character code',
+                              decoration: InputDecoration(
+                                labelText: tx('8-character code'),
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
                           OutlinedButton(
                             onPressed: _busy ? null : _requestCode,
-                            child: const Text('Send code'),
+                            child: Text(tx('Send code')),
                           ),
                         ],
                       ),
                       if (_verificationHint != null) ...[
                         const SizedBox(height: 6),
                         Text(
-                          _verificationHint!,
+                          tx(_verificationHint!),
                           style: const TextStyle(
                             fontSize: 12,
                             color: Color(0xFF64748B),
@@ -442,14 +443,14 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                         alignment: Alignment.centerRight,
                         child: FilledButton(
                           onPressed: _busy ? null : _verifyCode,
-                          child: const Text('Verify'),
+                          child: Text(tx('Verify')),
                         ),
                       ),
                     ],
                   ),
                 ),
                 _stepCard(
-                  title: '3. Shop profile',
+                  title: tx('3. Shop profile'),
                   done: _stepDone('complete_profile'),
                   child: Column(
                     children: [
@@ -466,7 +467,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                         alignment: Alignment.centerRight,
                         child: FilledButton(
                           onPressed: _busy ? null : _saveProfile,
-                          child: const Text('Save profile'),
+                          child: Text(tx('Save profile')),
                         ),
                       ),
                     ],
@@ -521,7 +522,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    title,
+                    tx(title),
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 15,

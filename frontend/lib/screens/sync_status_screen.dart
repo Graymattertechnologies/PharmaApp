@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/offline/offline_sync.dart';
 import '../core/theme/brand_colors.dart';
 import '../widgets/app_shell.dart';
+import '../l10n/catalog.dart';
 
 /// Sync status: whether the app can reach the server, what is waiting to be
 /// sent, and anything the server refused. Opened from the cloud icon.
@@ -36,13 +37,13 @@ class SyncStatusScreen extends StatelessWidget {
                           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                         )
                       : const Icon(Icons.sync_rounded),
-                  label: Text(sync.isSyncing ? 'Syncing…' : 'Sync now'),
+                  label: Text(tx(sync.isSyncing ? 'Syncing…' : 'Sync now')),
                   style: FilledButton.styleFrom(backgroundColor: BrandColors.header),
                 ),
               ),
               const SizedBox(height: 24),
               _Section(
-                title: 'Waiting to sync (${sync.pendingCount})',
+                title: tx('Waiting to sync (${sync.pendingCount})'),
                 empty: 'Nothing waiting. Everything you did has reached the server.',
                 children: [
                   for (final action in sync.pending)
@@ -52,7 +53,7 @@ class SyncStatusScreen extends StatelessWidget {
               if (sync.failed.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 _Section(
-                  title: 'Could not sync (${sync.failed.length})',
+                  title: tx('Could not sync (${sync.failed.length})'),
                   empty: '',
                   children: [
                     for (final action in sync.failed)
@@ -63,12 +64,12 @@ class SyncStatusScreen extends StatelessWidget {
                         actions: [
                           TextButton(
                             onPressed: () => sync.retryFailed(action),
-                            child: const Text('Retry'),
+                            child: Text(tx('Retry')),
                           ),
                           TextButton(
                             onPressed: () => _confirmDiscard(context, sync, action),
                             style: TextButton.styleFrom(foregroundColor: BrandColors.danger),
-                            child: const Text('Discard'),
+                            child: Text(tx('Discard')),
                           ),
                         ],
                       ),
@@ -88,14 +89,14 @@ class SyncStatusScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Discard this action?'),
-        content: Text('${action.label} will not be saved on the server.'),
+        title: Text(tx('Discard this action?')),
+        content: Text(tx('${action.label} will not be saved on the server.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Keep')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tx('Keep'))),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(backgroundColor: BrandColors.danger),
-            child: const Text('Discard'),
+            child: Text(tx('Discard')),
           ),
         ],
       ),
@@ -108,8 +109,8 @@ String _ago(DateTime? time) {
   if (time == null) return 'never';
   final diff = DateTime.now().difference(time);
   if (diff.inSeconds < 45) return 'just now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
-  if (diff.inHours < 24) return '${diff.inHours} h ago';
+  if (diff.inMinutes < 60) return tx('${diff.inMinutes} min ago');
+  if (diff.inHours < 24) return tx('${diff.inHours} h ago');
   return '${time.day}/${time.month}/${time.year}';
 }
 
@@ -130,12 +131,12 @@ class _StatusCard extends StatelessWidget {
     final title = !online
         ? "You're offline"
         : waiting > 0
-            ? 'Online · $waiting waiting'
+            ? tx('Online · $waiting waiting')
             : 'Online · All synced';
     final subtitle = !online
         ? 'Keep working. Bills and stock changes are saved on this device and '
             'sent automatically when the connection is back.'
-        : 'Last synced ${_ago(sync.lastSyncedAt)}.';
+        : tx('Last synced ${_ago(sync.lastSyncedAt)}.');
     return Card(
       key: const Key('sync_status_card'),
       elevation: 0,
@@ -163,9 +164,9 @@ class _StatusCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: color)),
+                  Text(tx(title), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: color)),
                   const SizedBox(height: 4),
-                  Text(subtitle, style: const TextStyle(color: BrandColors.body)),
+                  Text(tx(subtitle), style: const TextStyle(color: BrandColors.body)),
                 ],
               ),
             ),
@@ -188,10 +189,10 @@ class _Section extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        Text(tx(title), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         if (children.isEmpty)
-          Text(empty, style: const TextStyle(color: BrandColors.muted))
+          Text(tx(empty), style: const TextStyle(color: BrandColors.muted))
         else
           ...children,
       ],
@@ -227,9 +228,9 @@ class _ActionTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(action.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(tx(action.label), style: const TextStyle(fontWeight: FontWeight.w600)),
                   Text(
-                    action.error == null ? 'Saved at $time' : '${action.error} · saved at $time',
+                    tx(action.error == null ? tx('Saved at $time') : tx('${action.error} · saved at $time')),
                     style: TextStyle(fontSize: 12, color: action.error == null ? BrandColors.muted : BrandColors.danger),
                   ),
                 ],

@@ -17,6 +17,11 @@ class ExtractedMedicine(BaseModel):
     matched_product_name: Optional[str] = None
     match_status: str = "UNMATCHED"
     confidence_score: float = 0.0
+    # Set when the line was matched to this shop's own stock list.
+    matched_base_unit: Optional[str] = None
+    available_quantity: Optional[int] = None
+    # Sale value printed on the register line, when there is one.
+    amount: Optional[float] = None
 
 
 class DocumentScanResponse(BaseModel):

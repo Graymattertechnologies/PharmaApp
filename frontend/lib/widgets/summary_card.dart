@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 
 class SummaryCard extends StatelessWidget {
   const SummaryCard({
@@ -30,14 +31,14 @@ class SummaryCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  count?.toString() ?? '–',
+                  tx(count?.toString() ?? '–'),
                   style: theme.textTheme.headlineMedium?.copyWith(
                     color: color,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(label, style: theme.textTheme.bodySmall),
+                Text(tx(label), style: theme.textTheme.bodySmall),
               ],
             ),
           ),

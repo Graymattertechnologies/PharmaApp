@@ -13,6 +13,7 @@ import '../../../core/ui/expandable_card.dart';
 import '../../inventory/screens/stock_count_sheet.dart';
 import 'add_edit_medicine_screen.dart';
 import 'medicine_detail_screen.dart';
+import '../../../l10n/catalog.dart';
 
 enum MedicineStatusFilter { all, active, inactive, lowStock, nearExpiry }
 
@@ -130,7 +131,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                   children: [
                     // 1. SEARCH FIELD
                     SearchField(
-                      hintText: 'Search brand, generic, product ID (MED-…), category…',
+                      hintText: tx('Search brand, generic, product ID (MED-…), category…'),
                       onChanged: (q) => setState(() => _searchQuery = q),
                     ),
                     const SizedBox(height: 10),
@@ -177,8 +178,8 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                             ),
                           ),
                           icon: const Icon(Icons.add, size: 18),
-                          label: const Text(
-                            'Add Medicine',
+                          label: Text(
+                            tx('Add Medicine'),
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
@@ -233,8 +234,8 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                               ),
                             ),
                             icon: const Icon(Icons.add, size: 18),
-                            label: const Text(
-                              'Add Medicine',
+                            label: Text(
+                              tx('Add Medicine'),
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
@@ -287,7 +288,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                                 return DropdownMenuItem<String>(
                                   value: c,
                                   child: Text(
-                                    c == 'All' ? 'All Categories' : c,
+                                    tx(c == 'All' ? 'All Categories' : c),
                                   ),
                                 );
                               }).toList(),
@@ -325,7 +326,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  _getSortLabel(_currentSort),
+                                  tx(_getSortLabel(_currentSort)),
                                   style: AppTypography.caption.copyWith(
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -334,25 +335,25 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                             ),
                           ),
                           itemBuilder: (context) => [
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: MedicineSort.nameAsc,
-                              child: Text('Name: A → Z'),
+                              child: Text(tx('Name: A → Z')),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: MedicineSort.nameDesc,
-                              child: Text('Name: Z → A'),
+                              child: Text(tx('Name: Z → A')),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: MedicineSort.stockDesc,
-                              child: Text('Stock: High → Low'),
+                              child: Text(tx('Stock: High → Low')),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: MedicineSort.stockAsc,
-                              child: Text('Stock: Low → High'),
+                              child: Text(tx('Stock: Low → High')),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: MedicineSort.idAsc,
-                              child: Text('Product ID: Ascending'),
+                              child: Text(tx('Product ID: Ascending')),
                             ),
                           ],
                         ),
@@ -372,7 +373,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                               color: AppColors.inkSoft,
                             ),
                             label: Text(
-                              strings.clearFilters,
+                              tx(strings.clearFilters),
                               style: AppTypography.caption.copyWith(
                                 color: AppColors.matchaDeep,
                                 fontWeight: FontWeight.bold,
@@ -382,7 +383,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                           )
                         else
                           Text(
-                            '${medicines.length} products',
+                            tx('${medicines.length} products'),
                             style: AppTypography.caption.copyWith(
                               color: AppColors.inkSoft,
                             ),
@@ -405,28 +406,28 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                                   ),
                                   const SizedBox(height: 10),
                                   Text(
-                                    hasActiveFilters
+                                    tx(hasActiveFilters
                                         ? 'No matching medicines found'
-                                        : 'No medicines in catalogue',
+                                        : 'No medicines in catalogue'),
                                     style: AppTypography.bodyStrong,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    hasActiveFilters
+                                    tx(hasActiveFilters
                                         ? 'Try checking spelling or resetting your filters.'
-                                        : 'Add products to start building your catalogue.',
+                                        : 'Add products to start building your catalogue.'),
                                     style: AppTypography.caption,
                                   ),
                                   const SizedBox(height: 14),
                                   if (hasActiveFilters)
                                     OutlinedButton(
                                       onPressed: _clearFilters,
-                                      child: Text(strings.clearFilters),
+                                      child: Text(tx(strings.clearFilters)),
                                     )
                                   else
                                     ElevatedButton.icon(
                                       icon: const Icon(Icons.add, size: 16),
-                                      label: const Text('Add Medicine'),
+                                      label: Text(tx('Add Medicine')),
                                       onPressed: () {
                                         Navigator.of(context).push(
                                           MaterialPageRoute(
@@ -505,7 +506,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
-                        med.productId,
+                        tx(med.productId),
                         style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
@@ -523,7 +524,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${med.category} • Form: ${med.form} • 1 ${med.packUnit} = ${med.unitsPerPack} ${med.saleUnit}s',
+                  tx('${med.category} • Form: ${med.form} • 1 ${med.packUnit} = ${med.unitsPerPack} ${med.saleUnit}s'),
                   style: const TextStyle(
                     fontSize: 10.5,
                     color: AppColors.inkSoft,
@@ -584,8 +585,8 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                   ),
                 );
               },
-              child: const Text(
-                'View Details',
+              child: Text(
+                tx('View Details'),
                 style: TextStyle(fontSize: 12),
               ),
             ),
@@ -604,8 +605,8 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                   ),
                 );
               },
-              child: const Text(
-                'Edit Medicine',
+              child: Text(
+                tx('Edit Medicine'),
                 style: TextStyle(fontSize: 12),
               ),
             ),
@@ -619,8 +620,8 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
               onPressed: () {
                 StockCountSheet.show(context, medicine: med);
               },
-              child: const Text(
-                'Count Stock',
+              child: Text(
+                tx('Count Stock'),
                 style: TextStyle(fontSize: 12),
               ),
             ),

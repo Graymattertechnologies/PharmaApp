@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/brand_colors.dart';
 import '../models/audit_model.dart';
 import '../services/inventory_service.dart';
+import '../../../l10n/catalog.dart';
 
 class AuditSessionDialog extends StatefulWidget {
   final InventoryService service;
@@ -27,7 +28,7 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
   void initState() {
     super.initState();
     final now = DateTime.now();
-    _titleController.text = 'Cycle Count ${now.day}/${now.month}/${now.year}';
+    _titleController.text = tx('Cycle Count ${now.day}/${now.month}/${now.year}');
   }
 
   @override
@@ -72,14 +73,14 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Initiate Physical Stock Audit',
+                            tx('Initiate Physical Stock Audit'),
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               fontSize: 18,
                             ),
                           ),
                           Text(
-                            'Freeze stock snapshot and begin blind physical counts',
+                            tx('Freeze stock snapshot and begin blind physical counts'),
                             style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
                           ),
                         ],
@@ -99,9 +100,9 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                       // Audit Title
                       TextFormField(
                         controller: _titleController,
-                        decoration: const InputDecoration(
-                          labelText: 'Audit Session Title *',
-                          hintText: 'e.g. Q4 Antibiotics Cycle Count',
+                        decoration: InputDecoration(
+                          labelText: tx('Audit Session Title *'),
+                          hintText: tx('e.g. Q4 Antibiotics Cycle Count'),
                           prefixIcon: Icon(Icons.edit_note),
                           border: OutlineInputBorder(),
                         ),
@@ -116,8 +117,8 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                       // Audit Type Selector
                       DropdownButtonFormField<AuditTypeEnum>(
                         value: _selectedType,
-                        decoration: const InputDecoration(
-                          labelText: 'Audit Procedure Type *',
+                        decoration: InputDecoration(
+                          labelText: tx('Audit Procedure Type *'),
                           prefixIcon: Icon(Icons.tune),
                           border: OutlineInputBorder(),
                         ),
@@ -128,7 +129,7 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                               children: [
                                 Icon(t.icon, size: 18, color: BrandColors.primary),
                                 const SizedBox(width: 8),
-                                Text(t.label),
+                                Text(tx(t.label)),
                               ],
                             ),
                           );
@@ -142,7 +143,7 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                       // Scope Product Filter (If targeted)
                       if (_selectedType != AuditTypeEnum.fullAudit) ...[
                         Text(
-                          'Select Products in Scope (${_selectedProductIds.length} selected):',
+                          tx('Select Products in Scope (${_selectedProductIds.length} selected):'),
                           style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 6),
@@ -162,7 +163,7 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
 
                               return CheckboxListTile(
                                 dense: true,
-                                title: Text(pname, style: const TextStyle(fontSize: 13)),
+                                title: Text(tx(pname), style: const TextStyle(fontSize: 13)),
                                 subtitle: Text('ID: $pid', style: TextStyle(fontSize: 11, color: Colors.grey[600])),
                                 value: isSelected,
                                 onChanged: (checked) {
@@ -184,9 +185,9 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                       // Auditor Assignment
                       TextFormField(
                         controller: _assignedController,
-                        decoration: const InputDecoration(
-                          labelText: 'Assigned Auditor / Pharmacist',
-                          hintText: 'e.g. Pharmacist Rahul or AUDITOR-01',
+                        decoration: InputDecoration(
+                          labelText: tx('Assigned Auditor / Pharmacist'),
+                          hintText: tx('e.g. Pharmacist Rahul or AUDITOR-01'),
                           prefixIcon: Icon(Icons.person_outline),
                           border: OutlineInputBorder(),
                         ),
@@ -197,9 +198,9 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                       TextFormField(
                         controller: _notesController,
                         maxLines: 2,
-                        decoration: const InputDecoration(
-                          labelText: 'Instructions / Notes',
-                          hintText: 'e.g. Count all top shelf lots first',
+                        decoration: InputDecoration(
+                          labelText: tx('Instructions / Notes'),
+                          hintText: tx('e.g. Count all top shelf lots first'),
                           prefixIcon: Icon(Icons.notes),
                           border: OutlineInputBorder(),
                         ),
@@ -214,7 +215,7 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                   children: [
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Cancel'),
+                      child: Text(tx('Cancel')),
                     ),
                     const SizedBox(width: 12),
                     ElevatedButton.icon(
@@ -226,7 +227,7 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                       icon: _isSubmitting
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                           : const Icon(Icons.play_arrow, size: 18),
-                      label: Text(_isSubmitting ? 'Starting...' : 'Start Audit Session'),
+                      label: Text(tx(_isSubmitting ? 'Starting...' : 'Start Audit Session')),
                       onPressed: _isSubmitting
                           ? null
                           : () async {
@@ -251,14 +252,14 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                                   Navigator.of(context).pop(res);
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text('Audit session "${res.title}" started successfully!'),
+                                      content: Text(tx('Audit session "${res.title}" started successfully!')),
                                       backgroundColor: Colors.green,
                                     ),
                                   );
                                 } else {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Failed to initiate audit session'),
+                                    SnackBar(
+                                      content: Text(tx('Failed to initiate audit session')),
                                       backgroundColor: Colors.red,
                                     ),
                                   );

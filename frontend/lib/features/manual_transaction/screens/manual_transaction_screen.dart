@@ -11,6 +11,7 @@ import '../../../core/theme/text_styles.dart';
 import '../../sales/models/sales_report.dart';
 import '../../sales/services/mock_sales_ocr_adapter.dart';
 import '../../../core/stock_store.dart';
+import '../../../l10n/catalog.dart';
 
 /// Manual stock-out workflow: catalogue selection -> quantities -> review.
 /// Selection is keyed by the catalogue product ID, never by the display name.
@@ -91,7 +92,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
     setState(() {
       _quantities[medicine.productId] = total;
       if (total > medicine.currentStock) {
-        _error = 'Requested $total ${medicine.saleUnit}s exceeds available stock of ${medicine.currentStock} for ${medicine.name}.';
+        _error = tx('Requested $total ${medicine.saleUnit}s exceeds available stock of ${medicine.currentStock} for ${medicine.name}.');
       } else {
         _error = null;
       }
@@ -118,11 +119,11 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
       for (final medicine in _selected) {
         final total = _quantities[medicine.productId] ?? 0;
         if (total <= 0) {
-          setState(() => _error = 'Enter a valid quantity greater than 0 for ${medicine.name}.');
+          setState(() => _error = tx('Enter a valid quantity greater than 0 for ${medicine.name}.'));
           return;
         }
         if (total > medicine.currentStock) {
-          setState(() => _error = 'Requested $total ${medicine.saleUnit}s exceeds available stock (${medicine.currentStock}) for ${medicine.name}.');
+          setState(() => _error = tx('Requested $total ${medicine.saleUnit}s exceeds available stock (${medicine.currentStock}) for ${medicine.name}.'));
           return;
         }
       }
@@ -233,18 +234,18 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Confirm Manual Stock Out'),
+        title: Text(tx('Confirm Manual Stock Out')),
         content: Text(
           'Record a stock-out transaction for ${_selected.length} medicine ${_selected.length == 1 ? 'entry' : 'entries'}?',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(tx('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm'),
+            child: Text(tx('Confirm')),
           ),
         ],
       ),
@@ -318,7 +319,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (error) {
-      if (mounted) setState(() => _error = 'Transaction failed: $error');
+      if (mounted) setState(() => _error = tx('Transaction failed: $error'));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -357,13 +358,13 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
         title: Text(
-          _step == 0
+          tx(_step == 0
               ? 'Select Medicines'
               : _step == 1
               ? 'Enter Quantities'
               : _step == 2
               ? 'Review Transaction'
-              : 'Transaction Posted',
+              : 'Transaction Posted'),
         ),
         backgroundColor: BrandColors.header,
         foregroundColor: Colors.white,
@@ -398,7 +399,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
             onChanged: (v) => setState(() => _query = v),
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search),
-              hintText: 'Search medicine, generic, ID or strength',
+              hintText: tx('Search medicine, generic, ID or strength'),
               filled: true,
               fillColor: AppColors.surface,
               border: OutlineInputBorder(
@@ -413,14 +414,14 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              '${_selected.length} selected',
+              tx('${_selected.length} selected'),
               style: AppTypography.bodyStrong,
             ),
           ),
         ),
         Expanded(
           child: _filtered.isEmpty
-              ? const Center(child: Text('No medicines found.'))
+              ? Center(child: Text(tx('No medicines found.')))
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: _filtered.length,
@@ -442,7 +443,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                           '1 ${m.packUnit} = ${m.unitsPerPack} ${m.saleUnit}s',
                         ),
                         secondary: Text(
-                          m.productId,
+                          tx(m.productId),
                           style: const TextStyle(fontSize: 10),
                         ),
                       ),
@@ -502,7 +503,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                       ),
                     ),
                     Text(
-                      'Adjust strips and tablets to deduct from inventory',
+                      tx('Adjust strips and tablets to deduct from inventory'),
                       style: TextStyle(
                         fontSize: 11,
                         color: AppColors.inkSoft.withValues(alpha: 0.8),
@@ -584,7 +585,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
-                  label,
+                  tx(label),
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -685,7 +686,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
           const SizedBox(height: 2),
           Center(
             child: Text(
-              unitLabel,
+              tx(unitLabel),
               style: const TextStyle(
                 fontSize: 10,
                 color: AppColors.inkSoft,
@@ -765,7 +766,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      m.name,
+                      tx(m.name),
                       style: AppTypography.bodyStrong.copyWith(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -812,7 +813,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                 color: AppColors.dangerFg.withValues(alpha: 0.08),
                 shape: const CircleBorder(),
                 child: Tooltip(
-                  message: 'Remove',
+                  message: tx('Remove'),
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: () {
@@ -908,13 +909,13 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    isExceeded
+                    tx(isExceeded
                         ? 'Total: $total $saleLabel${total == 1 ? '' : 's'} (Exceeds stock of ${m.currentStock})'
                         : isZero
                             ? 'Enter strips or tablets (Current total: 0)'
                             : stripsVal > 0 && tabletsVal > 0
                                 ? 'Total: ($stripsVal × $factor) + $tabletsVal = $total $saleLabel${total == 1 ? '' : 's'}'
-                                : 'Total: $total $saleLabel${total == 1 ? '' : 's'}',
+                                : 'Total: $total $saleLabel${total == 1 ? '' : 's'}'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -934,7 +935,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      '${m.currentStock - total} left',
+                      tx('${m.currentStock - total} left'),
                       style: const TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w600,
@@ -967,32 +968,32 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
               Card(
                 color: AppColors.surface,
                 child: ListTile(
-                  title: const Text(
-                    'Stock Out',
+                  title: Text(
+                    tx('Stock Out'),
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(
-                    'Date: ${MaterialLocalizations.of(context).formatMediumDate(DateTime.now())}',
+                    tx('Date: ${MaterialLocalizations.of(context).formatMediumDate(DateTime.now())}'),
                   ),
                 ),
               ),
               const SizedBox(height: 8),
               ..._selected.map(
                 (m) => ListTile(
-                  title: Text(m.name),
+                  title: Text(tx(m.name)),
                   subtitle: Text(
                     '${m.strength} • ${_quantities[m.productId]} ${m.saleUnit}s',
                   ),
-                  trailing: Text('Stock ${m.currentStock}'),
+                  trailing: Text(tx('Stock ${m.currentStock}')),
                 ),
               ),
               const Divider(),
               Text(
-                'Distinct medicines: ${_selected.length}',
+                tx('Distinct medicines: ${_selected.length}'),
                 style: AppTypography.bodyStrong,
               ),
               ...totalByUnit.entries.map(
-                (e) => Text('Total ${e.key}s: ${e.value}'),
+                (e) => Text(tx('Total ${e.key}s: ${e.value}')),
               ),
             ],
           ),
@@ -1003,7 +1004,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
             Expanded(
               child: OutlinedButton(
                 onPressed: () => setState(() => _step = 1),
-                child: const Text('Edit Quantities'),
+                child: Text(tx('Edit Quantities')),
               ),
             ),
             const SizedBox(width: 8),
@@ -1016,7 +1017,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Confirm Transaction'),
+                    : Text(tx('Confirm Transaction')),
               ),
             ),
           ],
@@ -1069,7 +1070,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Manual Counter Sale',
+                          Text(tx('Manual Counter Sale'),
                               style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13,
@@ -1085,12 +1086,12 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
               const SizedBox(height: 14),
               Row(
                 children: [
-                  Text('Medicines', style: AppTypography.section.copyWith(fontSize: 15)),
+                  Text(tx('Medicines'), style: AppTypography.section.copyWith(fontSize: 15)),
                   const Spacer(),
                   TextButton.icon(
                     onPressed: () => setState(() => _step = 1),
                     icon: const Icon(Icons.edit_outlined, size: 14),
-                    label: const Text('Edit', style: TextStyle(fontSize: 12)),
+                    label: Text(tx('Edit'), style: TextStyle(fontSize: 12)),
                     style: TextButton.styleFrom(minimumSize: const Size(0, 32), padding: EdgeInsets.zero),
                   ),
                 ],
@@ -1112,7 +1113,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Stock will be reduced on confirmation. Please verify quantities.',
+                      tx('Stock will be reduced on confirmation. Please verify quantities.'),
                       style: AppTypography.caption.copyWith(color: AppColors.carob),
                     ),
                   ),
@@ -1131,7 +1132,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _submitting ? null : () => setState(() => _step = 1),
                   icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Edit'),
+                  label: Text(tx('Edit')),
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 ),
               ),
@@ -1146,7 +1147,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                           child: CircularProgressIndicator(
                               strokeWidth: 2, color: Colors.white))
                       : const Icon(Icons.check_rounded, size: 18),
-                  label: Text(_submitting ? 'Posting…' : 'Confirm Stock Out'),
+                  label: Text(tx(_submitting ? 'Posting…' : 'Confirm Stock Out')),
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 ),
               ),
@@ -1174,7 +1175,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(medicine.name,
+                Text(tx(medicine.name),
                     style: AppTypography.bodyStrong.copyWith(fontSize: 14),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis),
@@ -1187,7 +1188,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text('Remaining after: $remaining ${medicine.saleUnit}',
+                Text(tx('Remaining after: $remaining ${medicine.saleUnit}'),
                     style: AppTypography.caption.copyWith(
                         color: remaining < 5
                             ? AppColors.dangerFg
@@ -1221,7 +1222,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
           color: color,
           borderRadius: BorderRadius.circular(6),
         ),
-        child: Text(label,
+        child: Text(tx(label),
             style: const TextStyle(
                 fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.carob)),
       );
@@ -1235,17 +1236,17 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
           const Icon(Icons.check_circle, color: AppColors.successFg, size: 64),
           const SizedBox(height: 12),
           Text(
-            'Transaction posted successfully',
+            tx('Transaction posted successfully'),
             style: AppTypography.screenTitle,
           ),
           const SizedBox(height: 8),
           Text(
-            '${_selected.length} medicine entries were recorded in the stock ledger.',
+            tx('${_selected.length} medicine entries were recorded in the stock ledger.'),
           ),
           const SizedBox(height: 20),
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Done'),
+            child: Text(tx('Done')),
           ),
         ],
       ),
@@ -1253,7 +1254,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
   );
   Widget _errorBanner() => Padding(
     padding: const EdgeInsets.all(16),
-    child: Text(_error!, style: const TextStyle(color: AppColors.dangerFg)),
+    child: Text(tx(_error!), style: const TextStyle(color: AppColors.dangerFg)),
   );
   Widget _bottomButton(String label, VoidCallback? onPressed) => Container(
     decoration: BoxDecoration(
@@ -1289,7 +1290,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                label,
+                tx(label),
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,

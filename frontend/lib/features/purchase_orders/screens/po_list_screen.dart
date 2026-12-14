@@ -22,6 +22,7 @@ import '../../../modules/customer_order_notifications/theme.dart';
 import '../../../reminders/reminder_helpers.dart';
 import 'create_po_screen.dart';
 import 'po_detail_screen.dart';
+import '../../../l10n/catalog.dart';
 
 enum POFilter { all, pending, draft, received, cancelled }
 
@@ -293,7 +294,7 @@ class _POListScreenState extends State<POListScreen> {
                   ),
                   children: [
                     SearchField(
-                      hintText: 'Search by PO number, supplier, or customer…',
+                      hintText: tx('Search by PO number, supplier, or customer…'),
                       onChanged: (q) => setState(() => _searchQuery = q),
                     ),
                     const SizedBox(height: 10),
@@ -336,7 +337,7 @@ class _POListScreenState extends State<POListScreen> {
                           ),
                           icon: const Icon(Icons.add, size: 18),
                           label: Text(
-                            newPoButtonLabel,
+                            tx(newPoButtonLabel),
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
@@ -393,7 +394,7 @@ class _POListScreenState extends State<POListScreen> {
                             ),
                             icon: const Icon(Icons.add, size: 18),
                             label: Text(
-                              newPoButtonLabel,
+                              tx(newPoButtonLabel),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
@@ -443,7 +444,7 @@ class _POListScreenState extends State<POListScreen> {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  _getSortLabel(_currentSort),
+                                  tx(_getSortLabel(_currentSort)),
                                   style: AppTypography.caption.copyWith(
                                     color: AppColors.ink,
                                     fontWeight: FontWeight.w600,
@@ -458,21 +459,21 @@ class _POListScreenState extends State<POListScreen> {
                             ),
                           ),
                           itemBuilder: (context) => [
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: POSort.dateDesc,
-                              child: Text('Date: Newest first'),
+                              child: Text(tx('Date: Newest first')),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: POSort.dateAsc,
-                              child: Text('Date: Oldest first'),
+                              child: Text(tx('Date: Oldest first')),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: POSort.amountDesc,
-                              child: Text('Amount: High to Low'),
+                              child: Text(tx('Amount: High to Low')),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: POSort.amountAsc,
-                              child: Text('Amount: Low to High'),
+                              child: Text(tx('Amount: Low to High')),
                             ),
                           ],
                         ),
@@ -493,7 +494,7 @@ class _POListScreenState extends State<POListScreen> {
                               color: AppColors.inkSoft,
                             ),
                             label: Text(
-                              strings.clearFilters,
+                              tx(strings.clearFilters),
                               style: AppTypography.caption.copyWith(
                                 color: AppColors.matchaDeep,
                                 fontWeight: FontWeight.w600,
@@ -503,7 +504,7 @@ class _POListScreenState extends State<POListScreen> {
                           )
                         else
                           Text(
-                            '$totalVisibleOrders orders',
+                            tx('$totalVisibleOrders orders'),
                             style: AppTypography.caption.copyWith(
                               color: AppColors.inkSoft,
                             ),
@@ -551,8 +552,8 @@ class _POListScreenState extends State<POListScreen> {
                               leftAccentColor: isPending ? AppColors.chai : null,
                               subtitle1: po.supplierName,
                               subtitle2: isPending
-                                  ? 'Awaiting delivery • Outstanding: ${po.totalRemainingQuantity} units'
-                                  : '${po.orderDate.day}/${po.orderDate.month}/${po.orderDate.year} • ${po.items.length} lines',
+                                  ? tx('Awaiting delivery • Outstanding: ${po.totalRemainingQuantity} units')
+                                  : tx('${po.orderDate.day}/${po.orderDate.month}/${po.orderDate.year} • ${po.items.length} lines'),
                               trailing: ConstrainedBox(
                                 constraints: const BoxConstraints(maxWidth: 130),
                                 child: Column(
@@ -581,7 +582,7 @@ class _POListScreenState extends State<POListScreen> {
                         Padding(
                           padding: const EdgeInsets.only(top: 4, bottom: 6),
                           child: Text(
-                            'Customer Special Orders (${filteredSpecial.length})',
+                            tx('Customer Special Orders (${filteredSpecial.length})'),
                             style: AppTypography.bodyStrong.copyWith(
                               fontSize: 13,
                             ),
@@ -610,7 +611,7 @@ class _POListScreenState extends State<POListScreen> {
                                     ? medSummary
                                     : 'Customer medicine order',
                                 subtitle2: dateStr.isNotEmpty
-                                    ? 'Ordered $dateStr'
+                                    ? tx('Ordered $dateStr')
                                     : 'Tap to view & notify on WhatsApp',
                                 trailing: StatusChip(
                                   status: _mapSpecialOrderStatus(so.status),

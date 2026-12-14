@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../../../api_session.dart';
 import '../../../app_config.dart';
 import 'inward_bills_register_screen.dart';
+import '../../../l10n/catalog.dart';
 
 /// Bottom sheet displaying the full individual invoice details and inward medicines
 /// matching Reference Photo 2.
@@ -86,7 +87,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
           }
           return;
         }
-        lastError = 'Could not load details (${response.statusCode})';
+        lastError = tx('Could not load details (${response.statusCode})');
       } catch (e) {
         lastError = e.toString();
       }
@@ -189,7 +190,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      summary.invoiceNumber,
+                                      tx(summary.invoiceNumber),
                                       style: const TextStyle(
                                         fontSize: 18,
                                         fontWeight: FontWeight.bold,
@@ -198,7 +199,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      summary.supplierName,
+                                      tx(summary.supplierName),
                                       style: const TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w500,
@@ -217,8 +218,8 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                                   color: const Color(0xFFE6F4EA),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: const Text(
-                                  '✓ Confirmed',
+                                child: Text(
+                                  tx('✓ Confirmed'),
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
@@ -235,8 +236,8 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'Invoice Date',
+                                  Text(
+                                    tx('Invoice Date'),
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: Color(0xFF64748B),
@@ -244,9 +245,9 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    summary.invoiceDate.isNotEmpty
+                                    tx(summary.invoiceDate.isNotEmpty
                                         ? summary.invoiceDate
-                                        : '—',
+                                        : '—'),
                                     style: const TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w600,
@@ -258,8 +259,8 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  const Text(
-                                    'Grand Total',
+                                  Text(
+                                    tx('Grand Total'),
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: Color(0xFF64748B),
@@ -288,7 +289,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Inward Medicines (${items.isNotEmpty ? items.length : summary.totalItems})',
+                          tx('Inward Medicines (${items.isNotEmpty ? items.length : summary.totalItems})'),
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -304,8 +305,8 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                             color: const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text(
-                            'FEFO Recorded',
+                          child: Text(
+                            tx('FEFO Recorded'),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
@@ -337,8 +338,8 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                         ),
                         child: Center(
                           child: Text(
-                            _errorMessage ??
-                                'No line items recorded for this invoice.',
+                            tx(_errorMessage ??
+                                'No line items recorded for this invoice.'),
                             style: const TextStyle(
                               fontSize: 13,
                               color: Color(0xFF64748B),
@@ -401,7 +402,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
             children: [
               Expanded(
                 child: Text(
-                  name,
+                  tx(name),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
@@ -432,7 +433,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  'Batch: $batch',
+                  tx('Batch: $batch'),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
@@ -464,7 +465,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
           Row(
             children: [
               Text(
-                'Qty: $qty $unit',
+                tx('Qty: $qty $unit'),
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
@@ -473,7 +474,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
               ),
               const SizedBox(width: 14),
               Text(
-                'Rate: ₹${rate.toStringAsFixed(2)}',
+                tx('Rate: ₹${rate.toStringAsFixed(2)}'),
                 style: const TextStyle(
                   fontSize: 12,
                   color: Color(0xFF64748B),

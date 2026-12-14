@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/low_stock_alert_model.dart';
 import '../models/stock_balance_model.dart';
+import '../../../l10n/catalog.dart';
 
 class StockBalanceCard extends StatelessWidget {
   final StockBalanceItem item;
@@ -80,7 +81,7 @@ class StockBalanceCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.productName,
+                      tx(item.productName),
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -89,7 +90,7 @@ class StockBalanceCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'ID: ${item.productId} • Base: ${item.baseUnit}',
+                      tx('ID: ${item.productId} • Base: ${item.baseUnit}'),
                       style: const TextStyle(
                         fontSize: 11,
                         color: AppTheme.slateMuted,
@@ -117,7 +118,7 @@ class StockBalanceCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Reorder Point: ${item.reorderThreshold.toStringAsFixed(0)}',
+                    tx('Reorder Point: ${item.reorderThreshold.toStringAsFixed(0)}'),
                     style: const TextStyle(
                       fontSize: 10,
                       color: AppTheme.slateMuted,
@@ -149,7 +150,7 @@ class StockBalanceCard extends StatelessWidget {
                     const Icon(Icons.layers, size: 12, color: AppTheme.slateMuted),
                     const SizedBox(width: 4),
                     Text(
-                      '${item.activeBatchCount} batches',
+                      tx('${item.activeBatchCount} batches'),
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
@@ -168,7 +169,7 @@ class StockBalanceCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  severityLabel,
+                  tx(severityLabel),
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -184,8 +185,8 @@ class StockBalanceCard extends StatelessWidget {
                     color: AppTheme.roseLight,
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: const Text(
-                    'Expired Lot',
+                  child: Text(
+                    tx('Expired Lot'),
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
@@ -206,13 +207,13 @@ class StockBalanceCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: AppTheme.slateBorder),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.tune, size: 12, color: AppTheme.slateHeading),
                         SizedBox(width: 4),
                         Text(
-                          'Threshold',
+                          tx('Threshold'),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -234,13 +235,13 @@ class StockBalanceCard extends StatelessWidget {
                     color: AppTheme.tealSurface,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.swap_horiz, size: 13, color: AppTheme.primaryTealDark),
                       SizedBox(width: 4),
                       Text(
-                        'Movement',
+                        tx('Movement'),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,

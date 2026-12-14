@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../l10n/catalog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
@@ -43,7 +44,7 @@ class _TourScreenState extends ConsumerState<TourScreen> {
     await ref.read(tourProvider.notifier).record(index, TourStatus.skipped);
     if (!mounted) return;
     Navigator.of(context).maybePop();
-    messenger.showSnackBar(SnackBar(content: Text(tr('tour.skipped'))));
+    messenger.showSnackBar(SnackBar(content: Text(tx(tr('tour.skipped')))));
   }
 
   @override
@@ -52,7 +53,7 @@ class _TourScreenState extends ConsumerState<TourScreen> {
     return async.when(
       loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (_, _) => Scaffold(
-        appBar: AppBar(title: Text(tr('tour.title'))),
+        appBar: AppBar(title: Text(tx(tr('tour.title')))),
         body: StateMessage(icon: Icons.tour_rounded, title: tr('tour.title'), body: ''),
       ),
       data: (tour) {
@@ -75,9 +76,9 @@ class _TourScreenState extends ConsumerState<TourScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('tour.title')),
+        title: Text(tx(tr('tour.title'))),
         actions: [
-          if (!last && index > 0) TextButton(onPressed: () => _skip(index), child: Text(tr('tour.skip'))),
+          if (!last && index > 0) TextButton(onPressed: () => _skip(index), child: Text(tx(tr('tour.skip')))),
           const SizedBox(width: 8),
         ],
       ),
@@ -95,10 +96,10 @@ class _TourScreenState extends ConsumerState<TourScreen> {
                     const SizedBox(height: 20),
                     Semantics(
                       header: true,
-                      child: Text(tr(step.titleKey), style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+                      child: Text(tx(tr(step.titleKey)), style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
                     ),
                     const SizedBox(height: 12),
-                    if (step.bodyKey != null) Text(tr(step.bodyKey!), style: t.bodyLarge),
+                    if (step.bodyKey != null) Text(tx(tr(step.bodyKey!)), style: t.bodyLarge),
                     if (step.type == TourStepType.syncStates) ...[
                       const SizedBox(height: 8),
                       for (final item in step.items) _SyncStateRow(item: item),
@@ -133,7 +134,7 @@ class _TourScreenState extends ConsumerState<TourScreen> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        Text(stepText, style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                        Text(tx(stepText), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
                       ],
                     ),
                   ),
@@ -147,14 +148,14 @@ class _TourScreenState extends ConsumerState<TourScreen> {
                             (0, _) => () => _skip(index),
                             _ => () => _go(tour, index - 1),
                           },
-                          child: Text(last ? tr('tour.restart') : index == 0 ? tr('tour.skip') : tr('tour.back'), textAlign: TextAlign.center),
+                          child: Text(tx(last ? tr('tour.restart') : index == 0 ? tr('tour.skip') : tr('tour.back')), textAlign: TextAlign.center),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: FilledButton(
                           onPressed: last ? () => Navigator.of(context).maybePop() : () => _go(tour, index + 1),
-                          child: Text(last ? tr('tour.finishButton') : tr('tour.next'), textAlign: TextAlign.center),
+                          child: Text(tx(last ? tr('tour.finishButton') : tr('tour.next')), textAlign: TextAlign.center),
                         ),
                       ),
                     ],
@@ -194,13 +195,13 @@ class _SyncStateRow extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 96),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-            child: Text(tr(item.labelKey), style: t.labelLarge?.copyWith(color: fg, fontWeight: FontWeight.w600)),
+            child: Text(tx(tr(item.labelKey)), style: t.labelLarge?.copyWith(color: fg, fontWeight: FontWeight.w600)),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(tr(item.descriptionKey), style: t.bodyMedium),
+              child: Text(tx(tr(item.descriptionKey)), style: t.bodyMedium),
             ),
           ),
         ],

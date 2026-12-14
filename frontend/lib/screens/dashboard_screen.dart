@@ -14,8 +14,10 @@ import '../utils/report_exporter.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/needs_attention_section.dart';
 import '../widgets/stock_health_card.dart';
+import '../widgets/billing_card.dart';
 import '../widgets/today_reports_card.dart';
 import 'shop_details_screen.dart';
+import '../l10n/catalog.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -32,6 +34,8 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  // Home's billing card; refreshed with the rest of Home.
+  final GlobalKey<BillingCardState> _billingKey = GlobalKey<BillingCardState>();
   static const String _apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'http://127.0.0.1:8000',
@@ -57,6 +61,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _loadOwnerStats() async {
+    _billingKey.currentState?.reload();
     setState(() {
       _isLoading = true;
       _error = null;
@@ -180,7 +185,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         await ReportExporter.exportPdfWithMessenger(
           messenger,
           fileName: 'shops-report',
-          title: 'Shops Report (${shops.length} shops)',
+          title: tx('Shops Report (${shops.length} shops)'),
           headers: headers,
           rows: rows,
         );
@@ -200,7 +205,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (mounted) {
         AppToast.show(context, tr('reportFailed'), success: false);
       } else {
-        messenger.showSnackBar(SnackBar(content: Text(tr('reportFailed'))));
+        messenger.showSnackBar(SnackBar(content: Text(tx(tr('reportFailed')))));
       }
     }
   }
@@ -226,7 +231,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (mounted) AppToast.show(context, tr('reportBuilt'));
     } catch (error) {
       debugPrint('Database export failed: $error');
-      messenger.showSnackBar(SnackBar(content: Text(tr('reportFailed'))));
+      messenger.showSnackBar(SnackBar(content: Text(tx(tr('reportFailed')))));
     }
   }
 
@@ -304,7 +309,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ? FloatingActionButton(
               key: const Key('home_help'),
               heroTag: 'home_help',
-              tooltip: 'Help & Support',
+              tooltip: tx('Help & Support'),
               backgroundColor: const Color(0xFF0B4F3A),
               foregroundColor: Colors.white,
               shape: const CircleBorder(),
@@ -322,12 +327,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(_error!, textAlign: TextAlign.center),
+                  Text(tx(_error!), textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _loadDashboard,
                     icon: const Icon(Icons.refresh),
-                    label: Text(tr('retry')),
+                    label: Text(tx(tr('retry'))),
                   ),
                 ],
               ),
@@ -363,10 +368,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
         children: [
           Text(
-            _ownerShopName ?? widget.userName,
+            tx(_ownerShopName ?? widget.userName),
             style: Theme.of(context).textTheme.headlineSmall
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
+          const SizedBox(height: 16),
+          // Billing first: selling is what the counter does most.
+          BillingCard(key: _billingKey),
           const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -437,7 +445,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: 24),
           Text(
-            tr('stockHealth'),
+            tx(tr('stockHealth')),
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
@@ -456,8 +464,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               key: const Key('home_sales_reports'),
               onPressed: () => Navigator.of(context).pushNamed('/sales-hub'),
               icon: const Icon(Icons.analytics_outlined),
-              label: const Text(
-                'Sales & Reports',
+              label: Text(
+                tx('Sales & Reports'),
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
               style: OutlinedButton.styleFrom(
@@ -489,7 +497,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 _loadDashboard();
               },
               icon: const Icon(Icons.add),
-              label: Text(tr('addNewShop')),
+              label: Text(tx(tr('addNewShop'))),
             ),
           ),
           const SizedBox(height: 16),
@@ -538,7 +546,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: 24),
           Text(
-            tr('shopStatusCharts'),
+            tx(tr('shopStatusCharts')),
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
@@ -562,7 +570,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Expanded(
                 child: FilledButton.tonalIcon(
                   icon: const Icon(Icons.picture_as_pdf_rounded),
-                  label: Text(tr('exportPdf')),
+                  label: Text(tx(tr('exportPdf'))),
                   onPressed: () => _exportShopsReport(true),
                 ),
               ),
@@ -570,7 +578,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Expanded(
                 child: FilledButton.tonalIcon(
                   icon: const Icon(Icons.table_view_rounded),
-                  label: Text(tr('exportExcel')),
+                  label: Text(tx(tr('exportExcel'))),
                   onPressed: () => _exportShopsReport(false),
                 ),
               ),
@@ -579,7 +587,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 8),
           FilledButton.tonalIcon(
             icon: const Icon(Icons.data_object_rounded),
-            label: Text(tr('exportJson')),
+            label: Text(tx(tr('exportJson'))),
             onPressed: _exportDatabaseJson,
           ),
           const SizedBox(height: 12),
@@ -590,34 +598,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Icons.fact_check_outlined,
                 color: Color(0xFF0B4F3A),
               ),
-              title: const Text(
-                'Issue reports',
+              title: Text(
+                tx('Issue reports'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
-              subtitle: const Text('Monitor and resolve owner-reported issues'),
+              subtitle: Text(tx('Monitor and resolve owner-reported issues')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).pushNamed('/admin-issues'),
             ),
           ),
           const SizedBox(height: 24),
           Text(
-            tr('recentShops'),
+            tx(tr('recentShops')),
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           if (_recentShops.isEmpty)
-            ListTile(title: Text(tr('noShopsFound')))
+            ListTile(title: Text(tx(tr('noShopsFound'))))
           else
             for (final shop in _recentShops)
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.storefront_rounded),
                   title: Text(
-                    shop['shopName']?.toString() ?? tr('medicalShop'),
+                    tx(shop['shopName']?.toString() ?? tr('medicalShop')),
                   ),
                   subtitle: Text(
-                    shop['status']?.toString() ?? 'Status unavailable',
+                    tx(shop['status']?.toString() ?? 'Status unavailable'),
                   ),
                   onTap: () => _openShopDetails(shop),
                 ),
@@ -725,9 +733,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               getTitlesWidget: (value, meta) => Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  value.toInt() >= 0 && value.toInt() < sections.length
+                  tx(value.toInt() >= 0 && value.toInt() < sections.length
                       ? sections[value.toInt()].$1
-                      : '',
+                      : ''),
                   style: const TextStyle(fontSize: 11),
                 ),
               ),
@@ -769,7 +777,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    label,
+                    tx(label),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12),
@@ -778,7 +786,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      value,
+                      tx(value),
                       maxLines: 1,
                       style: TextStyle(
                         fontSize: 20,
@@ -830,7 +838,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  value,
+                  tx(value),
                   maxLines: 1,
                   style: TextStyle(
                     fontSize: 24,
@@ -841,7 +849,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 2),
               Text(
-                label,
+                tx(label),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -879,7 +887,7 @@ class _Legend extends StatelessWidget {
         const SizedBox(width: 6),
         Flexible(
           child: Text(
-            label,
+            tx(label),
             style: const TextStyle(fontSize: 11),
             overflow: TextOverflow.ellipsis,
           ),

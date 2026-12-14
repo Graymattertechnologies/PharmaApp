@@ -180,6 +180,17 @@ class InventoryService:
                 return found["product_id"]
         return product_id
 
+    async def _is_shop_product(self, store_id: str, product_id: str | None) -> bool:
+        """True when product_id is a medicine in this shop's stock list."""
+        if not (self._live and store_id and product_id and product_id.strip()):
+            return False
+        try:
+            pool = stock.pool_of(self.db)
+            async with pool.acquire() as conn:
+                return await stock.find_product(conn, store_id, product_id=product_id.strip()) is not None
+        except Exception:
+            return False
+
     async def _resolve_product(self, product_id: str) -> dict:
         """Find authoritative product definition in PostgreSQL or fallback catalogue."""
         norm_id = _normalize_id(product_id)
@@ -701,7 +712,12 @@ class InventoryService:
         # 2. Phase A: Calculate required base units and verify stock sufficiency for ALL lines
         prepared_lines = []
         for idx, item in enumerate(request.items, start=1):
-            if item.generic_name and item.generic_name.strip():
+            # A line that already points at one of this shop's own medicines
+            # (matched when the register was scanned) is taken from that
+            # medicine. Grouping by name is only for lines without one, so
+            # "Pan D" written by hand still comes out of "Pan-D 40mg".
+            exact_shop_product = await self._is_shop_product(store_id, item.product_id)
+            if item.generic_name and item.generic_name.strip() and not exact_shop_product:
                 generic_key = item.generic_name.strip()
                 group_prods = await self._resolve_products_by_generic(generic_key, store_id)
                 if not group_prods and item.product_id and item.product_id.strip():

@@ -9,6 +9,7 @@ import 'services/catalogue_service.dart';
 import 'widgets/add_edit_medicine_dialog.dart';
 import 'widgets/medicine_detail_sheet.dart';
 import 'widgets/pack_unit_converter_card.dart';
+import '../../l10n/catalog.dart';
 
 /// Screen for Module 2: Medicine Catalogue, Search & Units.
 /// Authoritatively handles:
@@ -97,22 +98,22 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
             titleSpacing: Navigator.of(context).canPop() ? 0 : 16,
             leading: Navigator.of(context).canPop()
                 ? IconButton(
-                    tooltip: 'Back',
+                    tooltip: tx('Back'),
                     icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                     onPressed: () => Navigator.of(context).maybePop(),
                   )
                 : null,
             automaticallyImplyLeading: false,
-            title: const Column(
+            title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Medicines',
+                  tx('Medicines'),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  'Catalogue, search & units',
+                  tx('Catalogue, search & units'),
                   style: TextStyle(fontSize: 12, color: Colors.white70),
                 ),
               ],
@@ -126,7 +127,7 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
                     : const Icon(Icons.sync_rounded, size: 20, color: Colors.white),
-                tooltip: 'Sync Catalogue with Backend',
+                tooltip: tx('Sync Catalogue with Backend'),
                 onPressed: _service.isLoading ? null : () => _service.syncFromBackend(),
               ),
               const SizedBox(width: 8),
@@ -152,17 +153,17 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                         children: [
                           const Icon(Icons.medication_outlined, size: 16),
                           const SizedBox(width: 6),
-                          Text('Catalogue (${filteredMeds.length})'),
+                          Text(tx('Catalogue (${filteredMeds.length})')),
                         ],
                       ),
                     ),
-                    const Tab(
+                    Tab(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.swap_horiz_rounded, size: 16),
                           SizedBox(width: 6),
-                          Text('Unit Converter'),
+                          Text(tx('Unit Converter')),
                         ],
                       ),
                     ),
@@ -181,13 +182,36 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
               _buildConverterTab(),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            backgroundColor: AppTheme.primaryTeal,
-            foregroundColor: Colors.white,
-            elevation: 2,
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Add Medicine', style: TextStyle(fontWeight: FontWeight.bold)),
-            onPressed: _openAddMedicineModal,
+          floatingActionButton: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              // Pick from the 2.5 lakh-product master catalogue instead of typing.
+              FloatingActionButton.extended(
+                key: const Key('catalogue_from_master'),
+                heroTag: 'from_master',
+                backgroundColor: Colors.white,
+                foregroundColor: AppTheme.primaryTeal,
+                elevation: 2,
+                icon: const Icon(Icons.library_books_rounded),
+                label: Text(tx('From master catalogue'),
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                onPressed: () async {
+                  await Navigator.of(context).pushNamed('/master-catalogue');
+                  _service.syncFromBackend();
+                },
+              ),
+              const SizedBox(height: 10),
+              FloatingActionButton.extended(
+                heroTag: 'add_medicine',
+                backgroundColor: AppTheme.primaryTeal,
+                foregroundColor: Colors.white,
+                elevation: 2,
+                icon: const Icon(Icons.add_rounded),
+                label: Text(tx('Add Medicine'), style: TextStyle(fontWeight: FontWeight.bold)),
+                onPressed: _openAddMedicineModal,
+              ),
+            ],
           ),
         );
       },
@@ -222,7 +246,7 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
           child: TextField(
             controller: _searchController,
             decoration: InputDecoration(
-              hintText: 'Search by Brand, Composition, ID, Manufacturer...',
+              hintText: tx('Search by Brand, Composition, ID, Manufacturer...'),
               prefixIcon: const Icon(Icons.search, color: AppTheme.primaryTeal, size: 20),
               suffixIcon: _searchController.text.isNotEmpty
                   ? IconButton(
@@ -283,20 +307,20 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                       const Icon(Icons.medication_liquid_outlined, size: 48, color: AppTheme.slateMuted),
                       const SizedBox(height: 12),
                       Text(
-                        _searchController.text.isNotEmpty
+                        tx(_searchController.text.isNotEmpty
                             ? 'No medicines match "${_searchController.text}"'
                             : _service.lastError != null
                                 ? 'Could not load your medicines'
-                                : 'No medicines in catalogue',
+                                : 'No medicines in catalogue'),
                         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.slateDark),
                       ),
                       const SizedBox(height: 6),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         child: Text(
-                          _searchController.text.isEmpty && _service.lastError != null
+                          tx(_searchController.text.isEmpty && _service.lastError != null
                               ? _service.lastError!
-                              : 'Try clearing search filters or add a new medicine.',
+                              : 'Try clearing search filters or add a new medicine.'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
                         ),
@@ -307,7 +331,7 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                           key: const Key('catalogue_retry'),
                           onPressed: _service.syncFromBackend,
                           icon: const Icon(Icons.refresh_rounded, size: 18),
-                          label: const Text('Try again'),
+                          label: Text(tx('Try again')),
                         ),
                       ],
                     ],
@@ -357,7 +381,7 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                         border: Border.all(color: AppTheme.primaryTeal.withValues(alpha: 0.3)),
                       ),
                       child: Text(
-                        med.productId,
+                        tx(med.productId),
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -373,7 +397,7 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
-                        med.category,
+                        tx(med.category),
                         style: const TextStyle(fontSize: 10, color: AppTheme.slateMuted),
                       ),
                     ),
@@ -397,8 +421,8 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                           color: AppTheme.amberLight,
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text(
-                          'LOW STOCK',
+                        child: Text(
+                          tx('LOW STOCK'),
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.amberWarning),
                         ),
                       )
@@ -409,8 +433,8 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                           color: AppTheme.slateBorder.withValues(alpha: 0.5),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text(
-                          'NOT STOCKED YET',
+                        child: Text(
+                          tx('NOT STOCKED YET'),
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.slateDark),
                         ),
                       ),
@@ -428,7 +452,7 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            med.name,
+                            tx(med.name),
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
@@ -438,7 +462,7 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                           if (med.genericName.isNotEmpty) ...[
                             const SizedBox(height: 2),
                             Text(
-                              med.genericName,
+                              tx(med.genericName),
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontStyle: FontStyle.italic,
@@ -459,7 +483,7 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                         border: Border.all(color: AppTheme.slateBorder),
                       ),
                       child: Text(
-                        med.strength,
+                        tx(med.strength),
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -487,7 +511,7 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                         const Icon(Icons.swap_horiz_rounded, size: 14, color: AppTheme.primaryTeal),
                         const SizedBox(width: 4),
                         Text(
-                          med.unitsPerPack > 1 ? '1 ${med.packUnit} = ${med.unitsPerPack} ${med.saleUnit}s' : 'Pack size not set',
+                          tx(med.unitsPerPack > 1 ? '1 ${med.packUnit} = ${med.unitsPerPack} ${med.saleUnit}s' : 'Pack size not set'),
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.primaryTealDark),
                         ),
                       ],
@@ -537,9 +561,9 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: color)),
+                  Text(tx(value), style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: color)),
                   Text(
-                    title,
+                    tx(title),
                     style: const TextStyle(fontSize: 10, color: AppTheme.slateMuted),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
@@ -557,7 +581,7 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: FilterChip(
-        label: Text(label, style: TextStyle(fontSize: 11, color: isSelected ? Colors.white : AppTheme.slateDark)),
+        label: Text(tx(label), style: TextStyle(fontSize: 11, color: isSelected ? Colors.white : AppTheme.slateDark)),
         selected: isSelected,
         selectedColor: AppTheme.primaryTeal,
         backgroundColor: AppTheme.surfaceCard,
@@ -590,13 +614,13 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
         const SizedBox(height: 20),
 
         // Quick conversion test for existing catalogue items
-        const Text(
-          'Quick Medicine Ratio Check',
+        Text(
+          tx('Quick Medicine Ratio Check'),
           style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.slateDark),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'Tap any medicine to test its pack-to-loose conversion factor.',
+        Text(
+          tx('Tap any medicine to test its pack-to-loose conversion factor.'),
           style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
         ),
         const SizedBox(height: 12),

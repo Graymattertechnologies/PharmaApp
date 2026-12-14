@@ -11,6 +11,7 @@ import '../core/widgets/module_drawer.dart';
 import '../l10n/strings.dart';
 import '../utils/app_sounds.dart';
 import 'record_action_sheet.dart';
+import '../l10n/catalog.dart';
 
 /// Tab indexes shared by every screen that uses [AppShell].
 ///
@@ -120,7 +121,7 @@ class _AppShellState extends State<AppShell> {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(tr('newAlerts')),
+                content: Text(tx(tr('newAlerts'))),
                 action: SnackBarAction(
                   label: tr('navAlerts'),
                   onPressed: _openNotifications,
@@ -167,7 +168,7 @@ class _AppShellState extends State<AppShell> {
     if (!ApiSession.notificationsEnabled) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(tr('notificationsOff')),
+          content: Text(tx(tr('notificationsOff'))),
           action: SnackBarAction(
             label: tr('navSettings'),
             onPressed: _openSettings,
@@ -344,7 +345,7 @@ class _AppShellState extends State<AppShell> {
                 Builder(
                   builder: (ctx) => IconButton(
                     visualDensity: VisualDensity.compact,
-                    tooltip: 'All Modules',
+                    tooltip: tx('All Modules'),
                     icon: const Icon(Icons.apps_rounded, color: Colors.white),
                     onPressed: () => Scaffold.of(ctx).openDrawer(),
                   ),
@@ -354,7 +355,7 @@ class _AppShellState extends State<AppShell> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  tr('appTitle'),
+                  tx(tr('appTitle')),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -375,9 +376,9 @@ class _AppShellState extends State<AppShell> {
                       key: const Key('header_sync'),
                       visualDensity: VisualDensity.compact,
                       tooltip: !sync.isOnline
-                          ? 'Offline · $waiting waiting'
+                          ? tx('Offline · $waiting waiting')
                           : waiting > 0
-                              ? '$waiting waiting to sync'
+                              ? tx('$waiting waiting to sync')
                               : tr('navSync'),
                       icon: Badge.count(
                         isLabelVisible: waiting > 0,

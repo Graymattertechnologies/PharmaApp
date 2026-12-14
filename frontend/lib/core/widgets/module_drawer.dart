@@ -16,6 +16,7 @@ import '../../screens/prescriptions_screen.dart';
 import '../../screens/new_bill_screen.dart';
 import '../../api_session.dart';
 import '../../main.dart' show Module5InventoryScreen;
+import '../../l10n/catalog.dart';
 
 class ModuleDrawer extends StatelessWidget {
   final int activeModuleNumber;
@@ -35,7 +36,7 @@ class ModuleDrawer extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(20),
               color: AppTheme.primaryTeal,
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(Icons.local_pharmacy, color: Colors.white, size: 32),
                   SizedBox(width: 12),
@@ -44,7 +45,7 @@ class ModuleDrawer extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Pharmacy Store',
+                          tx('Pharmacy Store'),
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
@@ -52,7 +53,7 @@ class ModuleDrawer extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'All 12 Modules Navigation',
+                          tx('All 12 Modules Navigation'),
                           style: TextStyle(fontSize: 11, color: Colors.white70),
                         ),
                       ],
@@ -65,10 +66,10 @@ class ModuleDrawer extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                     child: Text(
-                      'ALL PHARMACY MODULES',
+                      tx('ALL PHARMACY MODULES'),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
@@ -80,7 +81,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 1,
-                    title: 'Dashboard & Store Setup',
+                    title: tx('Dashboard & Store Setup'),
                     member: 'M1 • Auth, Shops & Profile',
                     icon: Icons.admin_panel_settings_outlined,
                     isActive: activeModuleNumber == 1,
@@ -92,7 +93,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 2,
-                    title: 'Catalogue, Search & Units',
+                    title: tx('Catalogue, Search & Units'),
                     member: 'M2 • Medicine Catalogue & Packs',
                     icon: Icons.search_rounded,
                     isActive: activeModuleNumber == 2,
@@ -107,7 +108,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 3,
-                    title: 'Suppliers & Purchase Orders',
+                    title: tx('Suppliers & Purchase Orders'),
                     member: 'M3 • Vendors, POs & Receipts',
                     icon: Icons.local_shipping_outlined,
                     isActive: activeModuleNumber == 3,
@@ -116,7 +117,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 4,
-                    title: 'Purchase Invoice Scanning (OCR)',
+                    title: tx('Purchase Invoice Scanning (OCR)'),
                     member: 'M4 • Inward Bill Upload & Review',
                     icon: Icons.document_scanner_outlined,
                     isActive: activeModuleNumber == 4,
@@ -125,7 +126,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 5,
-                    title: 'Inventory, Batches & Stock Ledger',
+                    title: tx('Inventory, Batches & Stock Ledger'),
                     member: 'M5 • Batches & Stock Movements',
                     icon: Icons.inventory_2_rounded,
                     isActive: activeModuleNumber == 5,
@@ -140,7 +141,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 6,
-                    title: 'Expiry Alerts',
+                    title: tx('Expiry Alerts'),
                     member: 'M6 • Near-Expiry Batch Tracking',
                     icon: Icons.event_busy_rounded,
                     isActive: activeModuleNumber == 6,
@@ -149,7 +150,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 6,
-                    title: 'Low Stock & Reconciliation',
+                    title: tx('Low Stock & Reconciliation'),
                     member: 'M6 • Thresholds & Stock Audits',
                     icon: Icons.warning_amber_rounded,
                     isActive: false,
@@ -158,7 +159,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 6,
-                    title: 'Stock Reconciliation Counts',
+                    title: tx('Stock Reconciliation Counts'),
                     member: 'M6 • Physical Audit Sessions',
                     icon: Icons.fact_check_outlined,
                     isActive: false,
@@ -167,7 +168,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 7,
-                    title: 'Outward Sales Scanning (OCR)',
+                    title: tx('Outward Sales Scanning (OCR)'),
                     member: 'M7 • Sales Register & Stock Out',
                     icon: Icons.point_of_sale_rounded,
                     isActive: activeModuleNumber == 7,
@@ -176,7 +177,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 7,
-                    title: 'Create Customer Bill',
+                    title: tx('Create Customer Bill'),
                     member: 'M7 • Fast POS Billing',
                     icon: Icons.receipt_rounded,
                     isActive: false,
@@ -185,7 +186,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 8,
-                    title: 'Customers & Refills',
+                    title: tx('Customers & Refills'),
                     member: 'M8 • Patient Profiles & Refills',
                     icon: Icons.people_outline_rounded,
                     isActive: activeModuleNumber == 8,
@@ -194,7 +195,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 8,
-                    title: 'Prescriptions Register',
+                    title: tx('Prescriptions Register'),
                     member: 'M8 • Prescription Tracking',
                     icon: Icons.medical_services_outlined,
                     isActive: false,
@@ -206,7 +207,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 9,
-                    title: 'Udhaar / Credit & Payments',
+                    title: tx('Udhaar / Credit & Payments'),
                     member: 'M9 • Customer Credit Ledger',
                     icon: Icons.account_balance_wallet_outlined,
                     isActive: activeModuleNumber == 9,
@@ -215,7 +216,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 10,
-                    title: 'WhatsApp & Notifications',
+                    title: tx('WhatsApp & Notifications'),
                     member: 'M10 • Reminders & Alerts',
                     icon: Icons.chat_bubble_outline_rounded,
                     isActive: activeModuleNumber == 10,
@@ -224,7 +225,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 11,
-                    title: 'Sales & Today Reports',
+                    title: tx('Sales & Today Reports'),
                     member: 'M11 • Daily KPIs & Revenue',
                     icon: Icons.analytics_outlined,
                     isActive: activeModuleNumber == 11,
@@ -233,7 +234,7 @@ class ModuleDrawer extends StatelessWidget {
                   _buildModuleItem(
                     context: context,
                     moduleNumber: 12,
-                    title: 'Offline Sync & Reliability',
+                    title: tx('Offline Sync & Reliability'),
                     member: 'M12 • Outbox Sync & Health',
                     icon: Icons.sync_rounded,
                     isActive: activeModuleNumber == 12,
@@ -290,7 +291,7 @@ class ModuleDrawer extends StatelessWidget {
           ),
         ),
         subtitle: Text(
-          member,
+          tx(member),
           style: TextStyle(
             fontSize: 10,
             color: isActive ? AppTheme.primaryTeal : AppTheme.slateMuted,

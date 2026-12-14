@@ -3,8 +3,10 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/colors.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/utils/scan_document_picker.dart';
 import '../../invoices/screens/invoice_scan_screen.dart';
 import '../../sales/screens/sales_report_scan_screen.dart';
+import '../../../l10n/catalog.dart';
 
 enum DocumentScanType { invoice, salesReport }
 
@@ -57,17 +59,18 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
       return;
     }
 
-    XFile? image;
+    PickedScanDocument? picked;
     try {
-      image = await ImagePicker().pickImage(
-        source: source,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 75,
-      );
+      picked = source == ImageSource.camera
+          ? await captureScanPhoto()
+          : await pickScanFile(
+              dialogTitle: widget.scanType == DocumentScanType.invoice
+                  ? 'Pick a photo or PDF of the supplier bill'
+                  : 'Pick a photo or PDF of the sales register',
+            );
     } catch (_) {}
 
-    if (image == null) return;
+    if (picked == null) return;
 
     setState(() {
       _isProcessing = true;
@@ -78,24 +81,10 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     setState(() => _isFlashing = false);
 
     try {
-      final bytes = await image.readAsBytes();
-
-      String mime = image.mimeType ?? '';
-      if (mime.isEmpty || mime == 'application/octet-stream') {
-        final ext = image.name.split('.').last.toLowerCase();
-        if (ext == 'png') {
-          mime = 'image/png';
-        } else if (ext == 'webp') {
-          mime = 'image/webp';
-        } else {
-          mime = 'image/jpeg';
-        }
-      }
-
       final response = await ApiClient().scanDocumentImage(
-        imageBytes: bytes,
-        fileName: image.name,
-        mimeType: mime,
+        imageBytes: picked.bytes,
+        fileName: picked.name,
+        mimeType: picked.mimeType,
         documentType: widget.scanType == DocumentScanType.invoice
             ? 'invoice'
             : 'sales_report',
@@ -105,8 +94,8 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
       if (response == null) {
         setState(() => _isProcessing = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gemini extraction returned no data. Check backend and API key.'),
+          SnackBar(
+            content: Text(tx('Could not read this document. Try a clearer photo or the PDF.')),
             backgroundColor: AppColors.dangerFg,
           ),
         );
@@ -139,9 +128,9 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
         showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Extraction Error'),
+            title: Text(tx('Extraction Error')),
             content: Text(
-              '${e.message}\n\nPlease verify that the backend is running and the GEMINI_API_KEY is configured.',
+              tx('${e.message}\n\nPlease verify that the backend is running and the GEMINI_API_KEY is configured.'),
             ),
             actions: [
               TextButton(
@@ -157,7 +146,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
         setState(() => _isProcessing = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error uploading image: $e'),
+            content: Text(tx('Error uploading image: $e')),
             backgroundColor: AppColors.dangerFg,
           ),
         );
@@ -201,7 +190,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                                   color: Colors.white,
                                   size: 26,
                                 ),
-                                tooltip: 'Close camera',
+                                tooltip: tx('Close camera'),
                                 onPressed: () =>
                                     Navigator.of(context).maybePop(),
                               ),
@@ -232,9 +221,9 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                                       const SizedBox(width: 4),
                                       Flexible(
                                         child: Text(
-                                          isInvoice
+                                          tx(isInvoice
                                               ? 'Invoice Scanner'
-                                              : 'Sales Scanner',
+                                              : 'Sales Scanner'),
                                           style: const TextStyle(
                                             color: Colors.white,
                                             fontSize: 11,
@@ -272,7 +261,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                                       color: Colors.white70,
                                       size: 20,
                                     ),
-                                    tooltip: 'Toggle Grid',
+                                    tooltip: tx('Toggle Grid'),
                                     onPressed: () {},
                                   ),
                                 ],
@@ -376,9 +365,9 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                                                   children: [
                                                     Expanded(
                                                       child: Text(
-                                                        isInvoice
+                                                        tx(isInvoice
                                                             ? 'TAX INVOICE / CHALLAN'
-                                                            : 'DAILY SALES REGISTER (POS)',
+                                                            : 'DAILY SALES REGISTER (POS)'),
                                                         style: const TextStyle(
                                                           color: Colors.black87,
                                                           fontWeight:
@@ -391,9 +380,9 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                                                     ),
                                                     const SizedBox(width: 4),
                                                     Text(
-                                                      isInvoice
+                                                      tx(isInvoice
                                                           ? 'INV-9032'
-                                                          : 'SR-1012',
+                                                          : 'SR-1012'),
                                                       style: TextStyle(
                                                         color: Colors
                                                             .grey
@@ -465,9 +454,9 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                                                   ),
                                                   child: Row(
                                                     children: [
-                                                      const Expanded(
+                                                      Expanded(
                                                         child: Text(
-                                                          'TOTAL VALUE',
+                                                          tx('TOTAL VALUE'),
                                                           style: TextStyle(
                                                             fontWeight:
                                                                 FontWeight.w800,
@@ -480,9 +469,9 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                                                       ),
                                                       const SizedBox(width: 4),
                                                       Text(
-                                                        isInvoice
+                                                        tx(isInvoice
                                                             ? '₹14,250.00'
-                                                            : '22 units sold',
+                                                            : '22 units sold'),
                                                         style: const TextStyle(
                                                           fontWeight:
                                                               FontWeight.w800,
@@ -517,8 +506,8 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                                               borderRadius:
                                                   BorderRadius.circular(20),
                                             ),
-                                            child: const Text(
-                                              'Position the document within the frame',
+                                            child: Text(
+                                              tx('Position the document within the frame'),
                                               style: TextStyle(
                                                 color: Colors.white,
                                                 fontSize: 11.5,
@@ -599,7 +588,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                                 borderRadius: BorderRadius.circular(8),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
-                                  children: const [
+                                  children: [
                                     Icon(
                                       Icons.upload_rounded,
                                       color: Colors.white,
@@ -607,7 +596,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                                     ),
                                     SizedBox(height: 3),
                                     Text(
-                                      'Upload',
+                                      tx('Upload'),
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontSize: 11,
@@ -662,9 +651,9 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                             ),
                             const SizedBox(height: 20),
                             Text(
-                              isInvoice
-                                  ? 'Analyzing Invoice with Gemini OCR...'
-                                  : 'Analyzing Sales Report with Gemini OCR...',
+                              tx(isInvoice
+                                  ? 'Reading the supplier bill...'
+                                  : 'Reading the sales register...'),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
@@ -672,8 +661,8 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            const Text(
-                              'Extracting medicine lines, units & matching catalogue',
+                            Text(
+                              tx('Extracting medicine lines, units & matching catalogue'),
                               style: TextStyle(
                                 color: Colors.white70,
                                 fontSize: 12,
@@ -700,7 +689,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
         children: [
           Expanded(
             child: Text(
-              title,
+              tx(title),
               style: const TextStyle(
                 fontSize: 7.5,
                 color: Colors.black87,
@@ -710,7 +699,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
             ),
           ),
           Text(
-            qty,
+            tx(qty),
             style: TextStyle(fontSize: 7.5, color: Colors.grey.shade700),
           ),
         ],

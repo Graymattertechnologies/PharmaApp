@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/services/po_pdf_service.dart';
 import '../../../core/theme/colors.dart';
+import '../../../l10n/catalog.dart';
 
 /// In-app official Purchase Order A4 PDF preview dialog with direct Download
 /// and Regenerate actions. Displays the exact saved [GeneratedPoPdf] metadata
@@ -69,7 +70,7 @@ class PoPdfPreviewDialog extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  activePdf.fileName,
+                                  tx(activePdf.fileName),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -93,7 +94,7 @@ class PoPdfPreviewDialog extends StatelessWidget {
                           if (onRegenerate != null)
                             IconButton(
                               key: const Key('po_pdf_dialog_regenerate_btn'),
-                              tooltip: 'Regenerate PDF',
+                              tooltip: tx('Regenerate PDF'),
                               icon: const Icon(
                                 Icons.refresh_rounded,
                                 color: Colors.white,
@@ -117,7 +118,7 @@ class PoPdfPreviewDialog extends StatelessWidget {
                             ),
                           IconButton(
                             key: const Key('po_pdf_dialog_close_btn'),
-                            tooltip: 'Close Preview',
+                            tooltip: tx('Close Preview'),
                             icon: const Icon(Icons.close, color: Colors.white),
                             onPressed: () => Navigator.of(dialogCtx).pop(),
                           ),
@@ -143,7 +144,7 @@ class PoPdfPreviewDialog extends StatelessWidget {
                         children: [
                           TextButton(
                             onPressed: () => Navigator.of(dialogCtx).pop(),
-                            child: const Text('Close'),
+                            child: Text(tx('Close')),
                           ),
                           const SizedBox(width: 8),
                           FilledButton.icon(
@@ -152,7 +153,7 @@ class PoPdfPreviewDialog extends StatelessWidget {
                               backgroundColor: AppColors.matchaDeep,
                             ),
                             icon: const Icon(Icons.download_rounded, size: 18),
-                            label: Text('Download ${activePdf.fileName}'),
+                            label: Text(tx('Download ${activePdf.fileName}')),
                             onPressed: busy
                                 ? null
                                 : () => onDownload(activePdf),
@@ -225,7 +226,7 @@ class _A4DocumentSheet extends StatelessWidget {
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            d.pharmacy.name,
+                            tx(d.pharmacy.name),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 15,
@@ -239,7 +240,7 @@ class _A4DocumentSheet extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
-                          d.pharmacy.address!,
+                          tx(d.pharmacy.address!),
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 11,
@@ -259,8 +260,8 @@ class _A4DocumentSheet extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text(
-                      'PURCHASE ORDER',
+                    Text(
+                      tx('PURCHASE ORDER'),
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
@@ -269,7 +270,7 @@ class _A4DocumentSheet extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      d.poNumber,
+                      tx(d.poNumber),
                       style: const TextStyle(
                         color: Color(0xFFD1FAE5),
                         fontWeight: FontWeight.w700,
@@ -318,8 +319,8 @@ class _A4DocumentSheet extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'SUPPLIER / DISTRIBUTOR',
+                      Text(
+                        tx('SUPPLIER / DISTRIBUTOR'),
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
@@ -328,7 +329,7 @@ class _A4DocumentSheet extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        d.supplierName,
+                        tx(d.supplierName),
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
@@ -336,12 +337,12 @@ class _A4DocumentSheet extends StatelessWidget {
                       ),
                       if (d.supplierContactPerson != null)
                         Text(
-                          'Attn: ${d.supplierContactPerson}',
+                          tx('Attn: ${d.supplierContactPerson}'),
                           style: const TextStyle(fontSize: 11),
                         ),
                       if (d.supplierAddress != null)
                         Text(
-                          d.supplierAddress!,
+                          tx(d.supplierAddress!),
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFF475569),
@@ -349,7 +350,7 @@ class _A4DocumentSheet extends StatelessWidget {
                         ),
                       if (d.supplierPhone != null)
                         Text(
-                          'Phone: ${d.supplierPhone}',
+                          tx('Phone: ${d.supplierPhone}'),
                           style: const TextStyle(fontSize: 11),
                         ),
                     ],
@@ -367,8 +368,8 @@ class _A4DocumentSheet extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'ORDER DETAILS',
+                      Text(
+                        tx('ORDER DETAILS'),
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
@@ -377,20 +378,20 @@ class _A4DocumentSheet extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'PO Number: ${d.poNumber}',
+                        tx('PO Number: ${d.poNumber}'),
                         style: const TextStyle(fontSize: 11),
                       ),
                       Text(
-                        'Order Date: ${PurchaseOrderPdfService.formatDate(d.orderDate)}',
+                        tx('Order Date: ${PurchaseOrderPdfService.formatDate(d.orderDate)}'),
                         style: const TextStyle(fontSize: 11),
                       ),
                       if (d.expectedDeliveryDate != null)
                         Text(
-                          'Expected Delivery: ${PurchaseOrderPdfService.formatDate(d.expectedDeliveryDate!)}',
+                          tx('Expected Delivery: ${PurchaseOrderPdfService.formatDate(d.expectedDeliveryDate!)}'),
                           style: const TextStyle(fontSize: 11),
                         ),
                       Text(
-                        'Status: ${d.statusLabel}',
+                        tx('Status: ${d.statusLabel}'),
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -398,7 +399,7 @@ class _A4DocumentSheet extends StatelessWidget {
                       ),
                       if (d.paymentTerms != null)
                         Text(
-                          'Payment Terms: ${d.paymentTerms}',
+                          tx('Payment Terms: ${d.paymentTerms}'),
                           style: const TextStyle(fontSize: 11),
                         ),
                     ],
@@ -429,36 +430,36 @@ class _A4DocumentSheet extends StatelessWidget {
                 color: Color(0xFF0F172A),
                 fontSize: 11,
               ),
-              columns: const [
+              columns: [
                 DataColumn(label: Text('#')),
-                DataColumn(label: Text('Medicine')),
+                DataColumn(label: Text(tx('Medicine'))),
                 DataColumn(label: Text('SKU')),
-                DataColumn(label: Text('Qty'), numeric: true),
-                DataColumn(label: Text('Unit')),
-                DataColumn(label: Text('Rate'), numeric: true),
-                DataColumn(label: Text('Total'), numeric: true),
+                DataColumn(label: Text(tx('Qty')), numeric: true),
+                DataColumn(label: Text(tx('Unit'))),
+                DataColumn(label: Text(tx('Rate')), numeric: true),
+                DataColumn(label: Text(tx('Total')), numeric: true),
               ],
               rows: [
                 for (final item in d.items)
                   DataRow(
                     cells: [
                       DataCell(Text('${item.serialNumber}')),
-                      DataCell(Text(item.productName)),
-                      DataCell(Text(item.productCode ?? '-')),
+                      DataCell(Text(tx(item.productName))),
+                      DataCell(Text(tx(item.productCode ?? '-'))),
                       DataCell(Text('${item.orderedQuantity}')),
-                      DataCell(Text(item.unit)),
+                      DataCell(Text(tx(item.unit))),
                       DataCell(
                         Text(
-                          PurchaseOrderPdfService.formatCurrency(
+                          tx(PurchaseOrderPdfService.formatCurrency(
                             item.unitRateRupees,
-                          ),
+                          )),
                         ),
                       ),
                       DataCell(
                         Text(
-                          PurchaseOrderPdfService.formatCurrency(
+                          tx(PurchaseOrderPdfService.formatCurrency(
                             item.lineTotalRupees,
-                          ),
+                          )),
                         ),
                       ),
                     ],
@@ -479,16 +480,16 @@ class _A4DocumentSheet extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  'Total Ordered Quantity: ${d.totalOrderedUnits} units',
+                  tx('Total Ordered Quantity: ${d.totalOrderedUnits} units'),
                   style: const TextStyle(fontSize: 11),
                 ),
                 Text(
-                  'Subtotal: ${PurchaseOrderPdfService.formatCurrency(d.subtotalRupees)}',
+                  tx('Subtotal: ${PurchaseOrderPdfService.formatCurrency(d.subtotalRupees)}'),
                   style: const TextStyle(fontSize: 11),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Grand Total: ${PurchaseOrderPdfService.formatCurrency(d.grandTotalRupees)}',
+                  tx('Grand Total: ${PurchaseOrderPdfService.formatCurrency(d.grandTotalRupees)}'),
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
@@ -501,7 +502,7 @@ class _A4DocumentSheet extends StatelessWidget {
           if (d.notes != null) ...[
             const SizedBox(height: 10),
             Text(
-              'Purchase Notes: ${d.notes}',
+              tx('Purchase Notes: ${d.notes}'),
               style: const TextStyle(fontSize: 11, color: Color(0xFF334155)),
             ),
           ],
@@ -517,8 +518,8 @@ class _A4DocumentSheet extends StatelessWidget {
                   color: const Color(0xFFCBD5E1),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Authorized Signatory',
+                Text(
+                  tx('Authorized Signatory'),
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                 ),
                 Text(

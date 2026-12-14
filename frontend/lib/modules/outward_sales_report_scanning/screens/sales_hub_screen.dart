@@ -16,6 +16,7 @@ import '../models/sales_report.dart';
 import '../services/mock_sales_ocr_adapter.dart';
 import 'sales_report_scan_screen.dart';
 import 'sales_report_detail_screen.dart';
+import '../../../l10n/catalog.dart';
 
 /// Screen 5: SALES HUB & REPORT HISTORY SCREEN per Section 9.
 /// Displays previously imported reports with search, status filtering,
@@ -240,7 +241,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Rule G4: Scanning proposes, staff verifies. Stock deducts only upon explicit confirmation.',
+                      tx('Rule G4: Scanning proposes, staff verifies. Stock deducts only upon explicit confirmation.'),
                       style: AppTypography.caption.copyWith(
                         color: AppColors.carob,
                         fontSize: 10.5,
@@ -258,21 +259,21 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
               children: [
                 _buildMetricCard(
                   title: '$postedCount',
-                  subtitle: 'Posted',
+                  subtitle: tx('Posted'),
                   icon: Icons.check_circle_outline_rounded,
                   accentColor: AppColors.matchaDeep,
                 ),
                 const SizedBox(width: 6),
                 _buildMetricCard(
                   title: '${history.length - postedCount}',
-                  subtitle: 'Pending',
+                  subtitle: tx('Pending'),
                   icon: Icons.schedule_rounded,
                   accentColor: AppColors.carob,
                 ),
                 const SizedBox(width: 6),
                 _buildMetricCard(
                   title: '$totalUnitsDeducted',
-                  subtitle: 'Units Sold',
+                  subtitle: tx('Units Sold'),
                   icon: Icons.medication_outlined,
                   accentColor: AppColors.matchaDeep,
                 ),
@@ -283,21 +284,21 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
               children: [
                 _buildMetricCard(
                   title: '₹${_udhaarCollected.toStringAsFixed(0)}',
-                  subtitle: 'Udhaar Paid',
+                  subtitle: tx('Udhaar Paid'),
                   icon: Icons.account_balance_wallet_outlined,
                   accentColor: AppColors.matchaDeep,
                 ),
                 const SizedBox(width: 6),
                 _buildMetricCard(
                   title: '₹${_totalPaid.toStringAsFixed(0)}',
-                  subtitle: 'Total Paid',
+                  subtitle: tx('Total Paid'),
                   icon: Icons.payments_outlined,
                   accentColor: AppColors.matchaDeep,
                 ),
                 const SizedBox(width: 6),
                 _buildMetricCard(
                   title: '₹${_udhaarOutstanding.toStringAsFixed(0)}',
-                  subtitle: 'Udhaar Due',
+                  subtitle: tx('Udhaar Due'),
                   icon: Icons.handshake_outlined,
                   accentColor: AppColors.carob,
                 ),
@@ -317,8 +318,8 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                       border: Border.all(color: AppColors.outline),
                     ),
                     child: TextField(
-                      decoration: const InputDecoration(
-                        hintText: 'Search report reference, authorizer...',
+                      decoration: InputDecoration(
+                        hintText: tx('Search report reference, authorizer...'),
                         hintStyle: TextStyle(fontSize: 12, color: AppColors.inkSoft),
                         prefixIcon: Icon(Icons.search_rounded, size: 18, color: AppColors.inkSoft),
                         border: InputBorder.none,
@@ -341,8 +342,8 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                     minimumSize: const Size(0, 40),
                   ),
                   icon: const Icon(Icons.document_scanner_rounded, size: 16),
-                  label: const Text(
-                    '+ Scan',
+                  label: Text(
+                    tx('+ Scan'),
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                   ),
                   onPressed: () {
@@ -363,12 +364,12 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
               child: Row(
                 children: [
                   _buildFilterChip(
-                    'All (${history.length})',
+                    tx('All (${history.length})'),
                     _statusFilter == null,
                     () => setState(() => _statusFilter = null),
                   ),
                   _buildFilterChip(
-                    'Posted ($postedCount)',
+                    tx('Posted ($postedCount)'),
                     _statusFilter == SalesReportStatus.posted,
                     () => setState(() => _statusFilter = SalesReportStatus.posted),
                   ),
@@ -391,7 +392,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                         });
                       },
                       child: Text(
-                        strings.clearFilters,
+                        tx(strings.clearFilters),
                         style: const TextStyle(fontSize: 11, color: AppColors.matchaDeep),
                       ),
                     ),
@@ -407,7 +408,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                 child: Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
+                    children: [
                       Icon(
                         Icons.receipt_long_outlined,
                         size: 42,
@@ -415,13 +416,13 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                       ),
                       SizedBox(height: 10),
                       Text(
-                        'No sales reports match your search or filters.',
+                        tx('No sales reports match your search or filters.'),
                         style: AppTypography.bodyStrong,
                         textAlign: TextAlign.center,
                       ),
                       SizedBox(height: 4),
                       Text(
-                        'Pull down to refresh or register a new counter sale.',
+                        tx('Pull down to refresh or register a new counter sale.'),
                         style: AppTypography.caption,
                         textAlign: TextAlign.center,
                       ),
@@ -434,7 +435,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(
-                    'Udhaar Payments Received (${filteredPayments.length})',
+                    tx('Udhaar Payments Received (${filteredPayments.length})'),
                     style: AppTypography.bodyStrong.copyWith(fontSize: 13),
                   ),
                 ),
@@ -504,7 +505,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    title,
+                    tx(title),
                     style: AppTypography.tabularNumbers.copyWith(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
@@ -514,7 +515,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    subtitle,
+                    tx(subtitle),
                     style: AppTypography.caption.copyWith(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
@@ -537,7 +538,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: FilterChip(
-        label: Text(label),
+        label: Text(tx(label)),
         selected: isSelected,
         onSelected: (_) => onTap(),
         visualDensity: VisualDensity.compact,
@@ -607,7 +608,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      report.isCounterSale ? 'Counter Sale' : 'Register Scan',
+                      tx(report.isCounterSale ? 'Counter Sale' : 'Register Scan'),
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
@@ -618,7 +619,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      report.reportReference,
+                      tx(report.reportReference),
                       style: AppTypography.bodyStrong.copyWith(
                         color: AppColors.carob,
                         fontSize: 11.5,
@@ -629,7 +630,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    dateStr,
+                    tx(dateStr),
                     style: AppTypography.caption.copyWith(fontSize: 10.5),
                   ),
                   const SizedBox(width: 6),
@@ -650,7 +651,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${report.lines.length} items • $units units deducted',
+                      tx('${report.lines.length} items • $units units deducted'),
                       style: AppTypography.bodyStrong.copyWith(fontSize: 13),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -679,7 +680,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
-                    '${report.unresolvedLinesCount} item(s) require manual match',
+                    tx('${report.unresolvedLinesCount} item(s) require manual match'),
                     style: AppTypography.caption.copyWith(
                       color: AppColors.dangerFg,
                       fontWeight: FontWeight.w700,
@@ -708,11 +709,11 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            isPosted
+                            tx(isPosted
                                 ? (report.transactionReference != null
-                                    ? 'Txn: ${report.transactionReference}'
+                                    ? tx('Txn: ${report.transactionReference}')
                                     : 'Stock Deducted • Posted')
-                                : 'Draft (No stock deducted yet)',
+                                : 'Draft (No stock deducted yet)'),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: isPosted ? FontWeight.w700 : FontWeight.w500,
@@ -730,7 +731,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        isPosted ? 'View Details' : 'Resume Review',
+                        tx(isPosted ? 'View Details' : 'Resume Review'),
                         style: AppTypography.caption.copyWith(
                           fontWeight: FontWeight.w800,
                           color: AppColors.matchaDeep,

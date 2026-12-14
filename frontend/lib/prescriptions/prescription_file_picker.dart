@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'prescription_image_file.dart';
+import '../l10n/catalog.dart';
 
 Future<PrescriptionImageFile?> pickPrescriptionImage([BuildContext? context]) async {
   final source = kIsWeb
@@ -11,8 +12,8 @@ Future<PrescriptionImageFile?> pickPrescriptionImage([BuildContext? context]) as
           context: context!,
           builder: (sheetContext) => SafeArea(
             child: Wrap(children: [
-              ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Camera'), onTap: () => Navigator.pop(sheetContext, ImageSource.camera)),
-              ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Gallery'), onTap: () => Navigator.pop(sheetContext, ImageSource.gallery)),
+              ListTile(leading: const Icon(Icons.photo_camera_outlined), title: Text(tx('Camera')), onTap: () => Navigator.pop(sheetContext, ImageSource.camera)),
+              ListTile(leading: const Icon(Icons.photo_library_outlined), title: Text(tx('Gallery')), onTap: () => Navigator.pop(sheetContext, ImageSource.gallery)),
             ]),
           ),
         );

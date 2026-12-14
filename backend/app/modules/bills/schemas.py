@@ -5,6 +5,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.common.identity import normalize_phone
 
+PaymentMode = Literal["CASH", "UPI", "CARD", "BANK", "OTHER", "ONLINE"]
+
 
 class BillItemIn(BaseModel):
     inventoryItemId: str | None = None
@@ -32,7 +34,19 @@ class CreateBillIn(BaseModel):
     discount: float = Field(default=0, ge=0)
     taxPercent: float = Field(default=0, ge=0, le=100)
     paymentStatus: Literal["PAID", "PARTIAL", "CREDIT"] = "PAID"
-    paymentMethod: Literal["CASH", "ONLINE"] = "CASH"
+    paymentMethod: PaymentMode = "CASH"
     paidAmount: float | None = Field(default=None, ge=0)
     notes: str | None = Field(default=None, max_length=500)
     storeId: str | None = None
+
+
+class BillPaymentIn(BaseModel):
+    amount: float = Field(gt=0)
+    mode: PaymentMode = "CASH"
+    reference: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=300)
+    idempotencyKey: str | None = Field(default=None, max_length=120)
+
+
+class ReversalIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)

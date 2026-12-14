@@ -7,6 +7,8 @@ from app.modules.ai_document_scanning.router import router as ai_document_scanni
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.bills.router import router as bills_router
+from app.modules.barcode.router import router as barcode_router
+from app.modules.catalog.router import router as catalog_router
 from app.modules.catalogue_search_units.router import router as catalogue_router
 from app.modules.customer_order_notifications.router import (
     router as customer_order_notifications_router,
@@ -35,6 +37,8 @@ from app.modules.purchase_invoice_scanning.router import router as invoice_scann
 from app.modules.reports.router import router as reports_router
 from app.modules.shops.router import router as shops_router
 from app.modules.suppliers.router import router as suppliers_router
+from app.modules.supplier_ledger.router import router as supplier_ledger_router
+from app.modules.stock_import.router import router as stock_import_router
 from app.modules.suppliers_purchase_orders.router import (
     router as suppliers_purchase_orders_router,
 )
@@ -55,6 +59,8 @@ api_router.include_router(auth_router)
 api_router.include_router(users_router)
 api_router.include_router(shops_router)
 api_router.include_router(suppliers_router)
+api_router.include_router(supplier_ledger_router)
+api_router.include_router(stock_import_router)
 api_router.include_router(suppliers_purchase_orders_router, tags=["Suppliers & Purchase Orders (Module 4)"])
 api_router.include_router(catalogue_router, tags=["Medicine Catalogue (Module 3)"])
 api_router.include_router(invoice_scanning_router, tags=["Purchase Invoices & Inward (Stock In)"])
@@ -80,6 +86,8 @@ api_router.include_router(udhaar_credit_payments_router, tags=["Udhaar / Credit 
 api_router.include_router(whatsapp_notifications_router, tags=["WhatsApp & Notifications"])
 api_router.include_router(customer_order_notifications_router, tags=["Customer Order Notifications"])
 api_router.include_router(bills_router)
+api_router.include_router(catalog_router)
+api_router.include_router(barcode_router)
 api_router.include_router(reports_router)
 api_router.include_router(prescriptions_router)
 api_router.include_router(email_router)

@@ -10,6 +10,7 @@ import '../providers/supplier_po_provider.dart';
 import '../widgets/add_item_dialog.dart';
 import '../widgets/po_line_item_card.dart';
 import '../widgets/supplier_picker_sheet.dart';
+import '../../../l10n/catalog.dart';
 
 class CreatePOScreen extends StatefulWidget {
   final PurchaseOrder? editPO;
@@ -92,14 +93,14 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
   Future<void> _submitPO({bool sendImmediately = false}) async {
     if (_selectedSupplier == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a supplier for the purchase order')),
+        SnackBar(content: Text(tx('Please select a supplier for the purchase order'))),
       );
       return;
     }
 
     if (_items.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please add at least one medicine item to order')),
+        SnackBar(content: Text(tx('Please add at least one medicine item to order'))),
       );
       return;
     }
@@ -213,9 +214,9 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                sendImmediately
-                    ? 'Purchase Order ${result.poNumber} Sent & opened in WhatsApp!'
-                    : 'Purchase Order ${result.poNumber} saved as Draft!',
+                tx(sendImmediately
+                    ? tx('Purchase Order ${result.poNumber} Sent & opened in WhatsApp!')
+                    : tx('Purchase Order ${result.poNumber} saved as Draft!')),
               ),
               backgroundColor: AppColors.matchaDeep,
             ),
@@ -224,7 +225,7 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(_provider.errorMessage ?? 'Failed to save purchase order'),
+              content: Text(tx(_provider.errorMessage ?? 'Failed to save purchase order')),
               backgroundColor: AppColors.crimson,
             ),
           );
@@ -242,7 +243,7 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        title: Text(isEditing ? 'Edit Purchase Order' : 'Create Purchase Order'),
+        title: Text(tx(isEditing ? 'Edit Purchase Order' : 'Create Purchase Order')),
         elevation: 0,
         backgroundColor: AppColors.matchaDeep,
         foregroundColor: Colors.white,
@@ -253,7 +254,7 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Section 1: Supplier Selector
-            const Text('Supplier Information', style: AppTypography.section),
+            Text(tx('Supplier Information'), style: AppTypography.section),
             const SizedBox(height: 8),
             Material(
               color: AppColors.surface,
@@ -272,13 +273,13 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
                   child: const Icon(Icons.storefront_rounded, color: AppColors.matchaDeep),
                 ),
                 title: Text(
-                  _selectedSupplier?.name ?? 'Select Supplier',
+                  tx(_selectedSupplier?.name ?? 'Select Supplier'),
                   style: AppTypography.bodyStrong,
                 ),
                 subtitle: Text(
-                  _selectedSupplier != null
-                      ? '${_selectedSupplier!.code} • Terms: ${_selectedSupplier!.paymentTerms}'
-                      : 'Tap to choose medicine distributor',
+                  tx(_selectedSupplier != null
+                      ? tx('${_selectedSupplier!.code} • Terms: ${_selectedSupplier!.paymentTerms}')
+                      : 'Tap to choose medicine distributor'),
                   style: AppTypography.caption.copyWith(color: AppColors.inkSoft),
                 ),
                 trailing: const Icon(Icons.keyboard_arrow_right_rounded, color: AppColors.inkSoft),
@@ -294,14 +295,14 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Order Items (${_items.length})', style: AppTypography.section),
-                    Text('Total: $_totalUnits units • ₹${_totalRupees.toStringAsFixed(2)}',
+                    Text(tx('Order Items (${_items.length})'), style: AppTypography.section),
+                    Text(tx('Total: $_totalUnits units • ₹${_totalRupees.toStringAsFixed(2)}'),
                         style: AppTypography.caption.copyWith(color: AppColors.inkSoft)),
                   ],
                 ),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Add Item'),
+                  label: Text(tx('Add Item')),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.matchaDeep,
                     side: const BorderSide(color: AppColors.matchaDeep),
@@ -322,14 +323,14 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.outline, style: BorderStyle.solid),
                 ),
-                child: const Column(
+                child: Column(
                   children: [
                     Icon(Icons.medication_outlined, size: 40, color: AppColors.inkSoft),
                     SizedBox(height: 10),
-                    Text('No items added yet', style: TextStyle(fontWeight: FontWeight.w600)),
+                    Text(tx('No items added yet'), style: TextStyle(fontWeight: FontWeight.w600)),
                     SizedBox(height: 4),
                     Text(
-                      'Tap "+ Add Item" above to add medicines with quantities and expected rates.',
+                      tx('Tap "+ Add Item" above to add medicines with quantities and expected rates.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
                     ),
@@ -353,13 +354,13 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
             const SizedBox(height: 20),
 
             // Section 3: Notes
-            const Text('Order Notes / Refill Instructions', style: AppTypography.section),
+            Text(tx('Order Notes / Refill Instructions'), style: AppTypography.section),
             const SizedBox(height: 8),
             TextField(
               controller: _notesCtrl,
               maxLines: 3,
               decoration: InputDecoration(
-                hintText: 'e.g. Urgent seasonal refill, delivery expected by tomorrow evening...',
+                hintText: tx('e.g. Urgent seasonal refill, delivery expected by tomorrow evening...'),
                 filled: true,
                 fillColor: AppColors.surface,
                 border: OutlineInputBorder(
@@ -383,7 +384,7 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Total Ordered Units:', style: TextStyle(fontWeight: FontWeight.w600)),
+                      Text(tx('Total Ordered Units:'), style: TextStyle(fontWeight: FontWeight.w600)),
                       Text('$_totalUnits units', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                     ],
                   ),
@@ -393,7 +394,7 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Estimated Order Value:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                      Text(tx('Estimated Order Value:'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                       Text(
                         '₹${_totalRupees.toStringAsFixed(2)}',
                         style: const TextStyle(
@@ -423,7 +424,7 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
                         side: const BorderSide(color: AppColors.outline),
                       ),
                       onPressed: () => _submitPO(sendImmediately: false),
-                      child: const Text('Save as Draft', style: TextStyle(color: AppColors.ink)),
+                      child: Text(tx('Save as Draft'), style: TextStyle(color: AppColors.ink)),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -436,7 +437,7 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: () => _submitPO(sendImmediately: true),
-                      child: const Text('Send Order', style: TextStyle(fontWeight: FontWeight.w700)),
+                      child: Text(tx('Send Order'), style: TextStyle(fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/medicine_model.dart';
 import '../services/catalogue_service.dart';
+import '../../../l10n/catalog.dart';
 
 /// Modal dialog for adding a new medicine or editing an existing catalogue record.
 class AddEditMedicineDialog extends StatefulWidget {
@@ -215,7 +216,7 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isEdit ? 'Edit Medicine Catalogue Item' : 'New Medicine Catalogue Record',
+                            tx(isEdit ? 'Edit Medicine Catalogue Item' : 'New Medicine Catalogue Record'),
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -223,9 +224,9 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                             ),
                           ),
                           Text(
-                            isEdit
-                                ? 'Product ID: ${widget.medicine!.productId} (Immutable)'
-                                : 'Assigns stable authoritative MED-XXXXXX ID',
+                            tx(isEdit
+                                ? tx('Product ID: ${widget.medicine!.productId} (Immutable)')
+                                : 'Assigns stable authoritative MED-XXXXXX ID'),
                             style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
                           ),
                         ],
@@ -260,7 +261,7 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                _duplicateWarning!,
+                                tx(_duplicateWarning!),
                                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateDark),
                               ),
                             ),
@@ -284,7 +285,7 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                _errorMessage!,
+                                tx(_errorMessage!),
                                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.roseDanger),
                               ),
                             ),
@@ -300,21 +301,21 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Brand Name
-                          const Text('Brand / Trade Name *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
+                          Text(tx('Brand / Trade Name *'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
                           const SizedBox(height: 6),
                           TextFormField(
                             controller: _nameController,
-                            decoration: const InputDecoration(hintText: 'e.g. Dolo 650, Azithral 500'),
+                            decoration: InputDecoration(hintText: tx('e.g. Dolo 650, Azithral 500')),
                             validator: (v) => v == null || v.trim().isEmpty ? 'Brand name is required' : null,
                           ),
                           const SizedBox(height: 16),
 
                           // Generic Name
-                          const Text('Generic Name / Active Composition', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
+                          Text(tx('Generic Name / Active Composition'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
                           const SizedBox(height: 6),
                           TextFormField(
                             controller: _genericController,
-                            decoration: const InputDecoration(hintText: 'e.g. Paracetamol, Azithromycin'),
+                            decoration: InputDecoration(hintText: tx('e.g. Paracetamol, Azithromycin')),
                           ),
                           const SizedBox(height: 16),
 
@@ -325,11 +326,11 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('Strength *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
+                                    Text(tx('Strength *'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
                                     const SizedBox(height: 6),
                                     TextFormField(
                                       controller: _strengthController,
-                                      decoration: const InputDecoration(hintText: 'e.g. 650 mg, 500 mg, 5%'),
+                                      decoration: InputDecoration(hintText: tx('e.g. 650 mg, 500 mg, 5%')),
                                       validator: (v) => v == null || v.trim().isEmpty ? 'Strength is required' : null,
                                     ),
                                   ],
@@ -340,11 +341,11 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('Manufacturer', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
+                                    Text(tx('Manufacturer'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
                                     const SizedBox(height: 6),
                                     TextFormField(
                                       controller: _manufacturerController,
-                                      decoration: const InputDecoration(hintText: 'e.g. Micro Labs, GSK'),
+                                      decoration: InputDecoration(hintText: tx('e.g. Micro Labs, GSK')),
                                     ),
                                   ],
                                 ),
@@ -360,11 +361,11 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('Dosage Form *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
+                                    Text(tx('Dosage Form *'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
                                     const SizedBox(height: 6),
                                     DropdownButtonFormField<String>(
                                       initialValue: _selectedForm,
-                                      items: MedicineForms.all.map((f) => DropdownMenuItem(value: f, child: Text(f, style: const TextStyle(fontSize: 13)))).toList(),
+                                      items: MedicineForms.all.map((f) => DropdownMenuItem(value: f, child: Text(tx(f), style: const TextStyle(fontSize: 13)))).toList(),
                                       onChanged: (v) {
                                         if (v != null) {
                                           // Pick the unit stock is counted in for this form:
@@ -388,11 +389,11 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('Category *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
+                                    Text(tx('Category *'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
                                     const SizedBox(height: 6),
                                     DropdownButtonFormField<String>(
                                       initialValue: _selectedCategory,
-                                      items: MedicineCategories.all.map((c) => DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis))).toList(),
+                                      items: MedicineCategories.all.map((c) => DropdownMenuItem(value: c, child: Text(tx(c), style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis))).toList(),
                                       onChanged: (v) {
                                         if (v != null) setState(() => _selectedCategory = v);
                                       },
@@ -416,15 +417,15 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  children: const [
+                                  children: [
                                     Icon(Icons.swap_horiz_rounded, size: 18, color: AppTheme.primaryTeal),
                                     SizedBox(width: 8),
-                                    Text('Pack & Base Unit Conversion Rule', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
+                                    Text(tx('Pack & Base Unit Conversion Rule'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
                                   ],
                                 ),
                                 const SizedBox(height: 4),
-                                const Text(
-                                  'Defines how bulk packs convert into loose dispensing units.',
+                                Text(
+                                  tx('Defines how bulk packs convert into loose dispensing units.'),
                                   style: TextStyle(fontSize: 11, color: AppTheme.slateMuted),
                                 ),
                                 const SizedBox(height: 14),
@@ -435,11 +436,11 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          const Text('Pack Unit', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.slateDark)),
+                                          Text(tx('Pack Unit'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.slateDark)),
                                           const SizedBox(height: 4),
                                           TextFormField(
                                             controller: _packUnitController,
-                                            decoration: const InputDecoration(hintText: 'e.g. strip, box'),
+                                            decoration: InputDecoration(hintText: tx('e.g. strip, box')),
                                           ),
                                         ],
                                       ),
@@ -449,12 +450,12 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          const Text('Units / Pack (Factor) *', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.slateDark)),
+                                          Text(tx('Units / Pack (Factor) *'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.slateDark)),
                                           const SizedBox(height: 4),
                                           TextFormField(
                                             controller: _factorController,
                                             keyboardType: TextInputType.number,
-                                            decoration: const InputDecoration(hintText: 'e.g. 10, 15'),
+                                            decoration: InputDecoration(hintText: tx('e.g. 10, 15')),
                                             validator: (v) {
                                               final n = int.tryParse(v ?? '');
                                               return n == null || n < 1 ? '>= 1' : null;
@@ -468,14 +469,14 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          const Text('Base / Sale Unit', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.slateDark)),
+                                          Text(tx('Base / Sale Unit'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.slateDark)),
                                           const SizedBox(height: 4),
                                           DropdownButtonFormField<String>(
                                             key: ValueKey('sale_unit_${_saleUnitController.text}'),
                                             initialValue: _saleUnitController.text,
                                             isExpanded: true,
                                             items: MedicineForms.saleUnits
-                                                .map((u) => DropdownMenuItem(value: u, child: Text(u, style: const TextStyle(fontSize: 13))))
+                                                .map((u) => DropdownMenuItem(value: u, child: Text(tx(u), style: const TextStyle(fontSize: 13))))
                                                 .toList(),
                                             onChanged: (v) {
                                               if (v != null) setState(() => _saleUnitController.text = v);
@@ -499,7 +500,7 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('Current Stock (Base Units)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
+                                    Text(tx('Current Stock (Base Units)'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
                                     const SizedBox(height: 6),
                                     TextFormField(
                                       key: const Key('medicine_stock_field'),
@@ -525,7 +526,7 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('Low Stock Alert Threshold', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
+                                    Text(tx('Low Stock Alert Threshold'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark)),
                                     const SizedBox(height: 6),
                                     TextFormField(
                                       controller: _thresholdController,
@@ -549,7 +550,7 @@ class _AddEditMedicineDialogState extends State<AddEditMedicineDialog> {
                               child: _isSaving
                                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                                   : Text(
-                                      isEdit ? 'Save Changes' : 'Create Catalogue Item',
+                                      tx(isEdit ? 'Save Changes' : 'Create Catalogue Item'),
                                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                                     ),
                             ),

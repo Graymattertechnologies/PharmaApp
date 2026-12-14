@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 import '../theme/text_styles.dart';
@@ -68,7 +69,7 @@ class InlineBanner extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              message,
+              tx(message),
               style: AppTypography.caption.copyWith(
                 color: fg,
                 fontWeight: FontWeight.w600,
@@ -85,7 +86,7 @@ class InlineBanner extends StatelessWidget {
               ),
               onPressed: onRetry,
               child: Text(
-                retryLabel ?? 'Retry',
+                tx(retryLabel ?? 'Retry'),
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 12,

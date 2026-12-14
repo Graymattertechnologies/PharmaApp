@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../l10n/catalog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -39,11 +40,11 @@ class _ConflictResolutionScreenState extends ConsumerState<ConflictResolutionScr
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
+        title: Text(tx(title)),
+        content: Text(tx(body)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(SyncStrings.cancel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(SyncStrings.confirm)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx(SyncStrings.cancel))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tx(SyncStrings.confirm))),
         ],
       ),
     );
@@ -70,14 +71,14 @@ class _ConflictResolutionScreenState extends ConsumerState<ConflictResolutionScr
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: Text(tx(text))));
   }
 
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(operationProvider(widget.operationId));
     return Scaffold(
-      appBar: AppBar(title: Text(SyncStrings.resolveConflict)),
+      appBar: AppBar(title: Text(tx(SyncStrings.resolveConflict))),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => StateMessage(
@@ -125,7 +126,7 @@ class _ConflictResolutionScreenState extends ConsumerState<ConflictResolutionScr
 
     Widget cell(String s, {bool muted = false, bool differs = false}) => Expanded(
           child: Text(
-            s,
+            tx(s),
             style: t.bodyMedium?.copyWith(
               color: muted ? scheme.onSurfaceVariant : null,
               fontWeight: differs ? FontWeight.w600 : null,
@@ -173,7 +174,7 @@ class _ConflictResolutionScreenState extends ConsumerState<ConflictResolutionScr
                   ),
                 ),
               const SizedBox(height: 8),
-              Text(SyncStrings.chooseVersion, style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              Text(tx(SyncStrings.chooseVersion), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
               if (!online) ...[
                 const SizedBox(height: 12),
                 StatusBanner(
@@ -185,13 +186,13 @@ class _ConflictResolutionScreenState extends ConsumerState<ConflictResolutionScr
               const SizedBox(height: 16),
               OutlinedButton(
                 onPressed: _busy || !online ? null : () => _resolve(op, conflict, _Choice.server),
-                child: Text(SyncStrings.keepServer),
+                child: Text(tx(SyncStrings.keepServer)),
               ),
               const SizedBox(height: 12),
               if (allowDevice) ...[
                 OutlinedButton(
                   onPressed: _busy ? null : () => _resolve(op, conflict, _Choice.device),
-                  child: Text(SyncStrings.keepDevice),
+                  child: Text(tx(SyncStrings.keepDevice)),
                 ),
                 const SizedBox(height: 12),
               ],
@@ -202,7 +203,7 @@ class _ConflictResolutionScreenState extends ConsumerState<ConflictResolutionScr
                         _snack(tr('sync.conflict.leftForReview'));
                         context.pop();
                       },
-                child: Text(SyncStrings.reviewManually),
+                child: Text(tx(SyncStrings.reviewManually)),
               ),
               if (_busy) const Padding(padding: EdgeInsets.only(top: 16), child: LinearProgressIndicator()),
             ],
@@ -262,29 +263,29 @@ class _ConflictResolutionScreenState extends ConsumerState<ConflictResolutionScr
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(op.label, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                      Text(tx(op.label), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                       const SizedBox(height: 6),
-                      Text(body, style: t.bodyMedium),
+                      Text(tx(body), style: t.bodyMedium),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              Text(tr('sync.conflict.otherWaiting', {'count': pending}), style: t.bodyMedium),
+              Text(tx(tr('sync.conflict.otherWaiting', {'count': pending})), style: t.bodyMedium),
               const SizedBox(height: 16),
               if (resolution?.state == OpState.conflict)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: FilledButton(
                     onPressed: () => context.pushReplacement('/sync/conflicts/${resolution!.clientOperationId}'),
-                    child: Text(SyncStrings.review),
+                    child: Text(tx(SyncStrings.review)),
                   ),
                 ),
-              FilledButton(onPressed: () => context.go('/sync'), child: Text(SyncStrings.backToSyncStatus)),
+              FilledButton(onPressed: () => context.go('/sync'), child: Text(tx(SyncStrings.backToSyncStatus))),
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: () => context.go('/sync/pending'),
-                child: Text(SyncStrings.viewPending),
+                child: Text(tx(SyncStrings.viewPending)),
               ),
             ],
           ),

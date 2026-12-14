@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/catalog.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/enums.dart';
 
@@ -63,7 +64,7 @@ class MovementBadge extends StatelessWidget {
           Icon(icon, size: 13, color: fg),
           const SizedBox(width: 4),
           Text(
-            movementType.label,
+            tx(movementType.label),
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,

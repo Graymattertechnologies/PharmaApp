@@ -12,6 +12,7 @@ import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_preview_d
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_upload_models.dart';
 import 'package:pharmacy_app/theme/pharmacy_theme.dart';
 import '../../core/stock_store.dart';
+import '../../l10n/catalog.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Per-line controllers for the Manual Entry form
@@ -242,7 +243,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
           if (!['jpg', 'jpeg', 'png'].contains(ext)) {
             setState(
               () => _uploadError =
-                  'Unsupported format .$ext — use JPG, JPEG, or PNG.',
+                  tx('Unsupported format .$ext — use JPG, JPEG, or PNG.'),
             );
             return;
           }
@@ -297,7 +298,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
         _showPreview(selectedImage, reselect: _pickImage);
       }
     } catch (e) {
-      setState(() => _uploadError = 'Could not open image picker: $e');
+      setState(() => _uploadError = tx('Could not open image picker: $e'));
     } finally {
       if (mounted) setState(() => _isSelecting = false);
     }
@@ -351,7 +352,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
         _showPreview(selectedPdf, reselect: _pickPdf);
       }
     } catch (e) {
-      setState(() => _uploadError = 'Could not open PDF picker: $e');
+      setState(() => _uploadError = tx('Could not open PDF picker: $e'));
     } finally {
       if (mounted) setState(() => _isSelecting = false);
     }
@@ -411,7 +412,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
       final msg = result.errorMessage ?? 'Upload failed';
       setState(() {
         _isUploading = false;
-        _uploadError = 'Upload failed: $msg';
+        _uploadError = tx('Upload failed: $msg');
         _selectedFile = item.copyWith(
           status: InvoiceUploadStatus.error,
           errorMessage: msg,
@@ -538,10 +539,10 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
     if (result.success) {
       setState(() {
         _manualSuccess =
-            'Invoice draft saved successfully to PostgreSQL (ID: ${result.invoiceId}). Stock unchanged until confirmed.';
+            tx('Invoice draft saved successfully to PostgreSQL (ID: ${result.invoiceId}). Stock unchanged until confirmed.');
         _manualError = null;
       });
-      _showNotice('Manual invoice saved to PostgreSQL (ID: ${result.invoiceId})');
+      _showNotice(tx('Manual invoice saved to PostgreSQL (ID: ${result.invoiceId})'));
     } else {
       setState(
         () => _manualError = result.errorMessage ?? 'Failed to save draft.',
@@ -583,15 +584,15 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
         title: Column(
           children: [
             Text(
-              _appBarTitle(),
+              tx(_appBarTitle()),
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
               ),
             ),
-            const Text(
-              'Supplier bills',
+            Text(
+              tx('Supplier bills'),
               style: TextStyle(fontSize: 11, color: Colors.white70),
             ),
           ],
@@ -643,8 +644,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 8),
-          const Text(
-            'Choose an option to begin',
+          Text(
+            tx('Choose an option to begin'),
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
@@ -652,16 +653,16 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Upload a scanned invoice document or enter purchase details manually.',
+          Text(
+            tx('Upload a scanned invoice document or enter purchase details manually.'),
             style: TextStyle(fontSize: 13, color: CareStockColors.muted),
           ),
           const SizedBox(height: 28),
           _homeOptionCard(
             key: const Key('option_upload_invoice'),
             icon: Icons.upload_file_rounded,
-            title: 'Upload Invoice',
-            subtitle: 'Capture a photo, upload an image, or attach a PDF of the supplier invoice.',
+            title: tx('Upload Invoice'),
+            subtitle: tx('Capture a photo, upload an image, or attach a PDF of the supplier invoice.'),
             onTap: () => setState(() {
               _view = _View.upload;
               _uploadError = null;
@@ -672,8 +673,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
           _homeOptionCard(
             key: const Key('option_manual_entry'),
             icon: Icons.edit_note_rounded,
-            title: 'Manual Entry',
-            subtitle: 'Enter supplier details, medicine line items, and totals directly.',
+            title: tx('Manual Entry'),
+            subtitle: tx('Enter supplier details, medicine line items, and totals directly.'),
             onTap: () => setState(() {
               _view = _View.manual;
               _manualError = null;
@@ -724,7 +725,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
+                      tx(title),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -733,7 +734,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      subtitle,
+                      tx(subtitle),
                       style: const TextStyle(
                         fontSize: 12.5,
                         color: CareStockColors.muted,
@@ -792,8 +793,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Choose upload source',
+          Text(
+            tx('Choose upload source'),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
@@ -801,8 +802,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Accepted formats: JPG, JPEG, PNG, PDF — up to 10 MB.',
+          Text(
+            tx('Accepted formats: JPG, JPEG, PNG, PDF — up to 10 MB.'),
             style: TextStyle(fontSize: 12.5, color: CareStockColors.muted),
           ),
           const SizedBox(height: 24),
@@ -814,7 +815,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 child: _uploadSourceCard(
                   key: const Key('action_camera_capture'),
                   icon: Icons.camera_alt_outlined,
-                  label: 'Take Photo',
+                  label: tx('Take Photo'),
                   sublabel: 'Camera',
                   onTap: _openCamera,
                 ),
@@ -824,7 +825,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 child: _uploadSourceCard(
                   key: const Key('action_gallery_upload'),
                   icon: Icons.image_outlined,
-                  label: 'Upload Image',
+                  label: tx('Upload Image'),
                   sublabel: 'JPG / PNG',
                   onTap: _pickImage,
                 ),
@@ -834,7 +835,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 child: _uploadSourceCard(
                   key: const Key('action_pdf_upload'),
                   icon: Icons.picture_as_pdf_outlined,
-                  label: 'Upload PDF',
+                  label: tx('Upload PDF'),
                   sublabel: 'PDF document',
                   onTap: _pickPdf,
                 ),
@@ -862,7 +863,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: CareStockColors.line),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(
                     Icons.info_outline_rounded,
@@ -871,7 +872,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                   ),
                   SizedBox(width: 10),
                   Text(
-                    'No file selected',
+                    tx('No file selected'),
                     style: TextStyle(
                       fontSize: 13,
                       color: CareStockColors.muted,
@@ -893,8 +894,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Uploading… please wait.',
+            Text(
+              tx('Uploading… please wait.'),
               style: TextStyle(fontSize: 12, color: CareStockColors.muted),
             ),
           ],
@@ -908,7 +909,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 if (_selectedFile != null) _startUpload(_selectedFile!);
               },
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry upload'),
+              label: Text(tx('Retry upload')),
               style: OutlinedButton.styleFrom(
                 foregroundColor: CareStockColors.matcha,
                 side: const BorderSide(color: CareStockColors.matcha),
@@ -952,7 +953,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               Icon(icon, size: 30, color: CareStockColors.matcha),
               const SizedBox(height: 10),
               Text(
-                label,
+                tx(label),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 13,
@@ -962,7 +963,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               ),
               const SizedBox(height: 3),
               Text(
-                sublabel,
+                tx(sublabel),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 11,
@@ -1021,7 +1022,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.fileName,
+                      tx(item.fileName),
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -1038,7 +1039,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     ),
                     if (item.errorMessage != null)
                       Text(
-                        item.errorMessage!,
+                        tx(item.errorMessage!),
                         style: const TextStyle(
                           fontSize: 11,
                           color: CareStockColors.danger,
@@ -1076,7 +1077,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: CareStockColors.line),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   SizedBox(
                     width: 16,
@@ -1086,7 +1087,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Extracting invoice text with OCR & AI Vision (NVIDIA / Tesseract / OpenAI)...',
+                      tx('Extracting invoice text with OCR & AI Vision (NVIDIA / Tesseract / OpenAI)...'),
                       style: TextStyle(fontSize: 12, color: CareStockColors.ink, fontWeight: FontWeight.w500),
                     ),
                   ),
@@ -1104,19 +1105,19 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
+                  Row(
                     children: [
                       Icon(Icons.warning_amber_rounded, color: CareStockColors.danger, size: 20),
                       SizedBox(width: 8),
                       Text(
-                        'Unreadable Invoice Document',
+                        tx('Unreadable Invoice Document'),
                         style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: CareStockColors.danger),
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'The uploaded image is blank, dark, or too blurry to extract readable text. Please re-upload a clear photo or enter purchase details manually.',
+                  Text(
+                    tx('The uploaded image is blank, dark, or too blurry to extract readable text. Please re-upload a clear photo or enter purchase details manually.'),
                     style: TextStyle(fontSize: 11.5, color: CareStockColors.ink, height: 1.3),
                   ),
                   const SizedBox(height: 12),
@@ -1133,7 +1134,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                             });
                           },
                           icon: const Icon(Icons.refresh_rounded, size: 16, color: CareStockColors.danger),
-                          label: const Text('Re-upload Image', style: TextStyle(fontSize: 11.5, color: CareStockColors.danger, fontWeight: FontWeight.bold)),
+                          label: Text(tx('Re-upload Image'), style: TextStyle(fontSize: 11.5, color: CareStockColors.danger, fontWeight: FontWeight.bold)),
                           style: OutlinedButton.styleFrom(
                             side: const BorderSide(color: CareStockColors.danger),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1146,7 +1147,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                           key: const Key('switch_to_manual_entry_button'),
                           onPressed: () => setState(() => _view = _View.manual),
                           icon: const Icon(Icons.edit_note_rounded, size: 16, color: Colors.white),
-                          label: const Text('Manual Entry', style: TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.bold)),
+                          label: Text(tx('Manual Entry'), style: TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: CareStockColors.matcha,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1169,8 +1170,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 key: const Key('review_extracted_invoice_btn'),
                 onPressed: () => _startOcrProcessing(item.invoiceId ?? ''),
                 icon: const Icon(Icons.rate_review_rounded, size: 18, color: Colors.white),
-                label: const Text(
-                  'Review & Edit Invoice (ఇన్వాయిస్ సమీక్షించండి)',
+                label: Text(
+                  tx('Review & Edit Invoice (ఇన్వాయిస్ సమీక్షించండి)'),
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
                 ),
                 style: ElevatedButton.styleFrom(
@@ -1299,12 +1300,12 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Review Extracted Invoice (ఇన్వాయిస్ సమీక్ష)',
+                          Text(
+                            tx('Review Extracted Invoice (ఇన్వాయిస్ సమీక్ష)'),
                             style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: CareStockColors.ink),
                           ),
-                          const Text(
-                            'Status: Review & Verification Required',
+                          Text(
+                            tx('Status: Review & Verification Required'),
                             style: TextStyle(fontSize: 11, color: CareStockColors.muted),
                           ),
                           if (_extractedByProvider != null && _extractedByProvider!.isNotEmpty) ...[
@@ -1322,7 +1323,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                                   const Icon(Icons.bolt, size: 12, color: CareStockColors.matcha),
                                   const SizedBox(width: 4),
                                   Text(
-                                    'Extracted via: ${_extractedByProvider!.toUpperCase()}',
+                                    tx('Extracted via: ${_extractedByProvider!.toUpperCase()}'),
                                     style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: CareStockColors.matcha),
                                   ),
                                 ],
@@ -1349,12 +1350,12 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
                           Icon(Icons.error_outline_rounded, color: CareStockColors.danger, size: 18),
                           SizedBox(width: 6),
                           Text(
-                            'Please correct the following errors before confirming:',
+                            tx('Please correct the following errors before confirming:'),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: CareStockColors.danger),
                           ),
                         ],
@@ -1371,17 +1372,17 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 const SizedBox(height: 16),
               ],
 
-              const Text('Supplier Details', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: CareStockColors.muted)),
+              Text(tx('Supplier Details'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: CareStockColors.muted)),
               const SizedBox(height: 12),
               _field(
                 key: const Key('review_supplier_name'),
                 controller: _reviewSupplierCtrl,
-                label: 'Supplier / Distributor Name *',
-                hint: 'e.g. Apollo Pharma Distributors',
+                label: tx('Supplier / Distributor Name *'),
+                hint: tx('e.g. Apollo Pharma Distributors'),
               ),
               const SizedBox(height: 20),
 
-              const Text('Invoice Details', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: CareStockColors.muted)),
+              Text(tx('Invoice Details'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: CareStockColors.muted)),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -1389,8 +1390,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     child: _field(
                       key: const Key('review_invoice_number'),
                       controller: _reviewInvoiceNumCtrl,
-                      label: 'Invoice Number *',
-                      hint: 'e.g. INV-2026-0042',
+                      label: tx('Invoice Number *'),
+                      hint: tx('e.g. INV-2026-0042'),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1398,7 +1399,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     child: _field(
                       key: const Key('review_invoice_date'),
                       controller: _reviewInvoiceDateCtrl,
-                      label: 'Invoice Date *',
+                      label: tx('Invoice Date *'),
                       hint: 'YYYY-MM-DD',
                     ),
                   ),
@@ -1408,7 +1409,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               _field(
                 key: const Key('review_grand_total'),
                 controller: _reviewGrandTotalCtrl,
-                label: 'Grand Total (₹) *',
+                label: tx('Grand Total (₹) *'),
                 hint: '0.00',
                 keyboard: const TextInputType.numberWithOptions(decimal: true),
                 onChanged: (_) => _recalculateReviewTotals(),
@@ -1417,9 +1418,9 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
 
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Medicine Items *',
+                      tx('Medicine Items *'),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -1431,8 +1432,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     key: const Key('review_add_line_button'),
                     onPressed: _addReviewLine,
                     icon: const Icon(Icons.add, size: 16, color: CareStockColors.matcha),
-                    label: const Text(
-                      'Add Item',
+                    label: Text(
+                      tx('Add Item'),
                       style: TextStyle(fontSize: 12, color: CareStockColors.matcha, fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -1465,7 +1466,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                         side: const BorderSide(color: CareStockColors.danger),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      child: const Text('Discard', style: TextStyle(fontWeight: FontWeight.bold, color: CareStockColors.danger)),
+                      child: Text(tx('Discard'), style: TextStyle(fontWeight: FontWeight.bold, color: CareStockColors.danger)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1478,7 +1479,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                         side: const BorderSide(color: CareStockColors.matcha),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      child: const Text('Save Draft', style: TextStyle(fontWeight: FontWeight.bold, color: CareStockColors.matcha)),
+                      child: Text(tx('Save Draft'), style: TextStyle(fontWeight: FontWeight.bold, color: CareStockColors.matcha)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1495,7 +1496,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                       ),
                       child: _isConfirming
                           ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation(Colors.white)))
-                          : const Text('Save Invoice (Confirm)', style: TextStyle(fontWeight: FontWeight.bold)),
+                          : Text(tx('Save Invoice (Confirm)'), style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
@@ -1525,11 +1526,11 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
     } else {
       for (int i = 0; i < _reviewLines.length; i++) {
         final l = _reviewLines[i];
-        if (l.medicineName.text.trim().isEmpty) errors.add('Item ${i + 1}: Medicine name is required.');
-        if (l.batchNumber.text.trim().isEmpty) errors.add('Item ${i + 1}: Batch number is required.');
-        if (l.expiryDate.text.trim().isEmpty) errors.add('Item ${i + 1}: Expiry date is required.');
+        if (l.medicineName.text.trim().isEmpty) errors.add(tx('Item ${i + 1}: Medicine name is required.'));
+        if (l.batchNumber.text.trim().isEmpty) errors.add(tx('Item ${i + 1}: Batch number is required.'));
+        if (l.expiryDate.text.trim().isEmpty) errors.add(tx('Item ${i + 1}: Expiry date is required.'));
         final qty = double.tryParse(l.receivedQty.text) ?? 0;
-        if (qty <= 0) errors.add('Item ${i + 1}: Quantity must be greater than zero.');
+        if (qty <= 0) errors.add(tx('Item ${i + 1}: Quantity must be greater than zero.'));
       }
     }
 
@@ -1596,11 +1597,11 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
         showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Row(
+            title: Row(
               children: [
                 Icon(Icons.check_circle_rounded, color: CareStockColors.matcha),
                 SizedBox(width: 8),
-                Text('Invoice Confirmed', style: TextStyle(fontSize: 16)),
+                Text(tx('Invoice Confirmed'), style: TextStyle(fontSize: 16)),
               ],
             ),
             content: Text(
@@ -1617,7 +1618,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     _selectedFile = null;
                   });
                 },
-                child: const Text('Done Later'),
+                child: Text(tx('Done Later')),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: CareStockColors.matcha),
@@ -1628,7 +1629,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                   if (!mounted) return;
                   if (postRes.success) {
                     _showNotice(
-                      'Stock Inward posted: ${postRes.itemsAdded} items (+${postRes.totalBaseUnitsAdded} base units).',
+                      tx('Stock Inward posted: ${postRes.itemsAdded} items (+${postRes.totalBaseUnitsAdded} base units).'),
                     );
                     setState(() {
                       _view = _View.home;
@@ -1638,7 +1639,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     _showNotice(postRes.errorMessage ?? 'Failed to post stock inward');
                   }
                 },
-                child: const Text('Post Stock Inward'),
+                child: Text(tx('Post Stock Inward')),
               ),
             ],
           ),
@@ -1726,7 +1727,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _selectedFile!.fileName,
+                  tx(_selectedFile!.fileName),
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -1735,7 +1736,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  '${_selectedFile!.formattedSize} · Uploaded Document Preview',
+                  tx('${_selectedFile!.formattedSize} · Uploaded Document Preview'),
                   style: const TextStyle(fontSize: 11, color: CareStockColors.muted),
                 ),
               ],
@@ -1749,7 +1750,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               }
             },
             icon: const Icon(Icons.visibility_outlined, size: 16),
-            label: const Text('View Document', style: TextStyle(fontSize: 12)),
+            label: Text(tx('View Document'), style: TextStyle(fontSize: 12)),
             style: OutlinedButton.styleFrom(
               foregroundColor: CareStockColors.matcha,
               side: const BorderSide(color: CareStockColors.matcha),
@@ -1783,7 +1784,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              message,
+              tx(message),
               style: const TextStyle(
                 fontSize: 12.5,
                 color: CareStockColors.danger,
@@ -1808,8 +1809,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Supplier Details',
+              Text(
+                tx('Supplier Details'),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -1820,8 +1821,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               _field(
                 key: const Key('manual_supplier_name'),
                 controller: _manualSupplierCtrl,
-                label: 'Supplier / Distributor Name *',
-                hint: 'e.g. Sunrise Distributors',
+                label: tx('Supplier / Distributor Name *'),
+                hint: tx('e.g. Sunrise Distributors'),
                 validator: (v) => (v == null || v.trim().isEmpty)
                     ? 'Supplier name is required'
                     : null,
@@ -1830,13 +1831,13 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               _field(
                 key: const Key('manual_supplier_gstin'),
                 controller: _manualGstinCtrl,
-                label: 'Supplier GSTIN (optional)',
-                hint: 'e.g. 36ABCDE1234F1Z5',
+                label: tx('Supplier GSTIN (optional)'),
+                hint: tx('e.g. 36ABCDE1234F1Z5'),
               ),
 
               const SizedBox(height: 24),
-              const Text(
-                'Invoice Details',
+              Text(
+                tx('Invoice Details'),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -1850,8 +1851,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     child: _field(
                       key: const Key('manual_invoice_number'),
                       controller: _manualInvoiceNumCtrl,
-                      label: 'Invoice Number *',
-                      hint: 'e.g. INV-2024-0042',
+                      label: tx('Invoice Number *'),
+                      hint: tx('e.g. INV-2024-0042'),
                       validator: (v) => (v == null || v.trim().isEmpty)
                           ? 'Invoice number is required'
                           : null,
@@ -1862,7 +1863,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     child: _field(
                       key: const Key('manual_invoice_date'),
                       controller: _manualInvoiceDateCtrl,
-                      label: 'Invoice Date',
+                      label: tx('Invoice Date'),
                       hint: 'YYYY-MM-DD',
                       keyboard: TextInputType.datetime,
                     ),
@@ -1873,16 +1874,16 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               _field(
                 key: const Key('manual_po_ref'),
                 controller: _manualPoRefCtrl,
-                label: 'Purchase Order Reference (optional)',
-                hint: 'PO number if applicable',
+                label: tx('Purchase Order Reference (optional)'),
+                hint: tx('PO number if applicable'),
               ),
 
               const SizedBox(height: 24),
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Medicine / Product Line Items',
+                      tx('Medicine / Product Line Items'),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -1894,7 +1895,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     key: const Key('add_manual_invoice_line'),
                     onPressed: _addManualLine,
                     icon: const Icon(Icons.add_circle_outline, size: 18),
-                    label: const Text('Add Item'),
+                    label: Text(tx('Add Item')),
                     style: TextButton.styleFrom(
                       foregroundColor: CareStockColors.matcha,
                     ),
@@ -1911,8 +1912,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               }),
 
               const SizedBox(height: 24),
-              const Text(
-                'Invoice Totals',
+              Text(
+                tx('Invoice Totals'),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -1926,7 +1927,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     child: _field(
                       key: const Key('manual_subtotal'),
                       controller: _manualSubtotalCtrl,
-                      label: 'Subtotal (₹)',
+                      label: tx('Subtotal (₹)'),
                       hint: '0.00',
                       keyboard: const TextInputType.numberWithOptions(
                         decimal: true,
@@ -1938,7 +1939,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     child: _field(
                       key: const Key('manual_tax_total'),
                       controller: _manualTaxTotalCtrl,
-                      label: 'Tax Amount (₹)',
+                      label: tx('Tax Amount (₹)'),
                       hint: '0.00',
                       keyboard: const TextInputType.numberWithOptions(
                         decimal: true,
@@ -1954,7 +1955,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     child: _field(
                       key: const Key('manual_round_off'),
                       controller: _manualRoundOffCtrl,
-                      label: 'Round Off (₹)',
+                      label: tx('Round Off (₹)'),
                       hint: '0.00',
                       keyboard: const TextInputType.numberWithOptions(
                         decimal: true,
@@ -1967,7 +1968,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     child: _field(
                       key: const Key('manual_grand_total'),
                       controller: _manualGrandTotalCtrl,
-                      label: 'Grand Total (₹)',
+                      label: tx('Grand Total (₹)'),
                       hint: '0.00',
                       keyboard: const TextInputType.numberWithOptions(
                         decimal: true,
@@ -1980,8 +1981,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               _field(
                 key: const Key('manual_notes'),
                 controller: _manualNotesCtrl,
-                label: 'Notes (optional)',
-                hint: 'Any additional remarks',
+                label: tx('Notes (optional)'),
+                hint: tx('Any additional remarks'),
                 maxLines: 2,
               ),
 
@@ -2010,7 +2011,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          _manualSuccess!,
+                          tx(_manualSuccess!),
                           style: const TextStyle(
                             fontSize: 12.5,
                             color: CareStockColors.ink,
@@ -2045,8 +2046,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                             valueColor: AlwaysStoppedAnimation(Colors.white),
                           ),
                         )
-                      : const Text(
-                          'Save Invoice',
+                      : Text(
+                          tx('Save Invoice'),
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                 ),
@@ -2077,7 +2078,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
           Row(
             children: [
               Text(
-                'Item ${idx + 1}',
+                tx('Item ${idx + 1}'),
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -2094,7 +2095,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     color: CareStockColors.danger,
                     size: 20,
                   ),
-                  tooltip: 'Remove item',
+                  tooltip: tx('Remove item'),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                 ),
@@ -2105,8 +2106,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
           _field(
             key: Key('manual_line_${idx}_medicine'),
             controller: l.medicineName,
-            label: 'Medicine Name *',
-            hint: 'e.g. Paracetamol 500 mg',
+            label: tx('Medicine Name *'),
+            hint: tx('e.g. Paracetamol 500 mg'),
             validator: (v) =>
                 (v == null || v.trim().isEmpty) ? 'Required' : null,
           ),
@@ -2118,7 +2119,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 child: _field(
                   key: Key('manual_line_${idx}_quantity'),
                   controller: l.receivedQty,
-                  label: 'Quantity *',
+                  label: tx('Quantity *'),
                   hint: '0',
                   keyboard: const TextInputType.numberWithOptions(
                     decimal: true,
@@ -2141,8 +2142,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 child: _field(
                   key: Key('manual_line_${idx}_expiry'),
                   controller: l.expiryDate,
-                  label: 'Expiry Date *',
-                  hint: 'YYYY-MM or YYYY-MM-DD',
+                  label: tx('Expiry Date *'),
+                  hint: tx('YYYY-MM or YYYY-MM-DD'),
                   validator: (v) =>
                       (v == null || v.trim().isEmpty) ? 'Required' : null,
                 ),
@@ -2157,8 +2158,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 child: _field(
                   key: Key('manual_line_${idx}_batch'),
                   controller: l.batchNumber,
-                  label: 'Batch Number *',
-                  hint: 'e.g. B2024001',
+                  label: tx('Batch Number *'),
+                  hint: tx('e.g. B2024001'),
                   validator: (v) =>
                       (v == null || v.trim().isEmpty) ? 'Required' : null,
                 ),
@@ -2169,7 +2170,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 child: _field(
                   key: Key('manual_line_${idx}_unit_price'),
                   controller: l.purchaseRate,
-                  label: 'Purchase Rate (₹) *',
+                  label: tx('Purchase Rate (₹) *'),
                   hint: '0.00',
                   keyboard: const TextInputType.numberWithOptions(
                     decimal: true,
@@ -2192,7 +2193,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 child: _field(
                   key: Key('manual_line_${idx}_mrp'),
                   controller: l.mrp,
-                  label: 'MRP (₹)',
+                  label: tx('MRP (₹)'),
                   hint: '0.00',
                   keyboard: const TextInputType.numberWithOptions(decimal: true),
                 ),
@@ -2203,7 +2204,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 child: _field(
                   key: Key('manual_line_${idx}_line_total'),
                   controller: l.lineTotal,
-                  label: 'Line Total (₹) *',
+                  label: tx('Line Total (₹) *'),
                   hint: '0.00',
                   keyboard: const TextInputType.numberWithOptions(decimal: true),
                   onChanged: (_) => isReview ? _recalculateReviewTotals() : _recalculateManualTotals(),
@@ -2290,7 +2291,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              _notice!,
+              tx(_notice!),
               style: const TextStyle(
                 fontSize: 12.5,
                 color: Color(0xFF0B4F3A),

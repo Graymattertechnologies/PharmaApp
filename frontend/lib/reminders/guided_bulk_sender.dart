@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../l10n/catalog.dart';
 
 import 'package:flutter/material.dart';
 
@@ -153,13 +154,13 @@ class _GuidedSendingScreenState extends State<GuidedSendingScreen>
       }
       Navigator.of(context).pop();
       messenger.showSnackBar(
-        SnackBar(content: Text(strings.remindersRecorded(customers.length))),
+        SnackBar(content: Text(tx(strings.remindersRecorded(customers.length)))),
       );
     } catch (_) {
       if (mounted) {
         setState(() => _confirming = false);
         messenger.showSnackBar(
-          SnackBar(content: Text(strings.couldNotSaveReminder)),
+          SnackBar(content: Text(tx(strings.couldNotSaveReminder))),
         );
       }
     }
@@ -175,7 +176,7 @@ class _GuidedSendingScreenState extends State<GuidedSendingScreen>
         foregroundColor: Colors.white,
         titleSpacing: 12,
         title: Text(
-          _showingSummary ? strings.confirmSentThese : strings.sendingReminders,
+          tx(_showingSummary ? strings.confirmSentThese : strings.sendingReminders),
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
         actions: _showingSummary
@@ -185,10 +186,10 @@ class _GuidedSendingScreenState extends State<GuidedSendingScreen>
                   padding: const EdgeInsets.only(right: 12),
                   child: Center(
                     child: Text(
-                      strings.progressOf(
+                      tx(strings.progressOf(
                         _queue.position + 1,
                         _queue.recipients.length,
-                      ),
+                      )),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
@@ -249,7 +250,7 @@ class _GuidedSendingScreenState extends State<GuidedSendingScreen>
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
-              current.message(widget.settings),
+              tx(current.message(widget.settings)),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -257,14 +258,14 @@ class _GuidedSendingScreenState extends State<GuidedSendingScreen>
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                strings.skippedCustomersLabel + ' ' +
+                tx(strings.skippedCustomersLabel + ' ' +
                     widget.skipped
                         .map((entry) =>
                             entry.customer.name +
                             ' (' +
                             strings.skippedReason(entry.reason) +
                             ')')
-                        .join(', '),
+                        .join(', ')),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -286,7 +287,7 @@ class _GuidedSendingScreenState extends State<GuidedSendingScreen>
               icon: const Icon(Icons.chat_outlined, size: 18),
               label: _opening
                   ? const CircularProgressIndicator()
-                  : Text(strings.openWhatsApp),
+                  : Text(tx(strings.openWhatsApp)),
             ),
           ),
           TextButton(
@@ -294,7 +295,7 @@ class _GuidedSendingScreenState extends State<GuidedSendingScreen>
               textStyle: const TextStyle(decoration: TextDecoration.underline),
             ),
             onPressed: _opening ? null : _skipCurrent,
-            child: Text(strings.skipCustomer),
+            child: Text(tx(strings.skipCustomer)),
           ),
         ],
       ),
@@ -339,7 +340,7 @@ class _GuidedSendingScreenState extends State<GuidedSendingScreen>
                   controlAffinity: ListTileControlAffinity.leading,
                   value: _confirmed.contains(entry.customer.id),
                   title: Text(
-                    entry.customer.name,
+                    tx(entry.customer.name),
                     style: const TextStyle(fontSize: 13),
                   ),
                   onChanged: (checked) => setState(() {
@@ -382,7 +383,7 @@ class _GuidedSendingScreenState extends State<GuidedSendingScreen>
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          child: Text(strings.confirm),
+                          child: Text(tx(strings.confirm)),
                         ),
                       ),
                     ),
@@ -407,7 +408,7 @@ class _GuidedSendingScreenState extends State<GuidedSendingScreen>
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          child: Text(strings.back),
+                          child: Text(tx(strings.back)),
                         ),
                       ),
                     ),
@@ -415,7 +416,7 @@ class _GuidedSendingScreenState extends State<GuidedSendingScreen>
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  strings.thenRemindersRecorded(_confirmed.length),
+                  tx(strings.thenRemindersRecorded(_confirmed.length)),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

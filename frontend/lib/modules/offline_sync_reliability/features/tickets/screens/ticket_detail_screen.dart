@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../l10n/catalog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
@@ -26,12 +27,12 @@ class TicketDetailScreen extends ConsumerWidget {
     final ticket = async.value;
     return Scaffold(
       appBar: AppBar(
-        title: Text(ticket?.ticketNumber ?? TicketStrings.fallbackTitle),
+        title: Text(tx(ticket?.ticketNumber ?? TicketStrings.fallbackTitle)),
         actions: [
           if (ticket != null && ticket.canClose)
             PopupMenuButton<String>(
               onSelected: (_) => _close(context, ref),
-              itemBuilder: (_) => [PopupMenuItem(value: 'close', child: Text(TicketStrings.closeTicket))],
+              itemBuilder: (_) => [PopupMenuItem(value: 'close', child: Text(tx(TicketStrings.closeTicket)))],
             ),
         ],
       ),
@@ -67,11 +68,11 @@ class TicketDetailScreen extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(TicketStrings.closeTitle),
-        content: Text(TicketStrings.closeBody),
+        title: Text(tx(TicketStrings.closeTitle)),
+        content: Text(tx(TicketStrings.closeBody)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(SyncStrings.cancel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(TicketStrings.closeTicket)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx(SyncStrings.cancel))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tx(TicketStrings.closeTicket))),
         ],
       ),
     );
@@ -80,7 +81,7 @@ class TicketDetailScreen extends ConsumerWidget {
       await ref.read(ticketDetailProvider(ticketId).notifier).close();
       ref.invalidate(ticketListProvider);
     } on ApiException catch (e) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx(e.message))));
     }
   }
 }
@@ -106,10 +107,10 @@ class _Timeline extends ConsumerWidget {
           StatusBanner(text: TicketStrings.waitingBanner, tone: BannerTone.warning, icon: Icons.reply_rounded),
           const SizedBox(height: 12),
         ],
-        Text(ticket.subject, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+        Text(tx(ticket.subject), style: t.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         Text(
-          TicketStrings.detailMeta(ticket, DateTime.now()),
+          tx(TicketStrings.detailMeta(ticket, DateTime.now())),
           style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 12),
@@ -164,7 +165,7 @@ class _Steps extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                TicketStrings.stepLabel(s),
+                tx(TicketStrings.stepLabel(s)),
                 style: t.labelSmall?.copyWith(
                   color: s == current ? scheme.onPrimary : scheme.onSurfaceVariant,
                   fontWeight: s == current ? FontWeight.w700 : null,
@@ -204,7 +205,7 @@ class _RelatedOperationLink extends ConsumerWidget {
               Icon(Icons.link_rounded, size: 18, color: context.status.offlineFg),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(TicketStrings.related(text), style: TextStyle(color: context.status.offlineFg)),
+                child: Text(tx(TicketStrings.related(text)), style: TextStyle(color: context.status.offlineFg)),
               ),
               if (op != null) Icon(Icons.chevron_right_rounded, color: context.status.offlineFg),
             ],
@@ -271,7 +272,7 @@ class _EventTile extends StatelessWidget {
               children: [
                 Text('$author · $time', style: t.labelMedium?.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
-                Text(body, style: t.bodyMedium),
+                Text(tx(body), style: t.bodyMedium),
               ],
             ),
           ),
@@ -315,7 +316,7 @@ class _ComposerState extends ConsumerState<_Composer> {
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e is ApiNetworkException ? TicketStrings.sendFailed : e.message),
+          content: Text(tx(e is ApiNetworkException ? TicketStrings.sendFailed : e.message)),
         ));
       }
     } finally {
@@ -338,11 +339,11 @@ class _ComposerState extends ConsumerState<_Composer> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(TicketStrings.closedNote, style: Theme.of(context).textTheme.bodyMedium),
+              Text(tx(TicketStrings.closedNote), style: Theme.of(context).textTheme.bodyMedium),
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: () => context.push('/support/new'),
-                child: Text(TicketStrings.createTicket),
+                child: Text(tx(TicketStrings.createTicket)),
               ),
             ],
           ),
@@ -380,7 +381,7 @@ class _ComposerState extends ConsumerState<_Composer> {
             const SizedBox(width: 8),
             FilledButton(
               onPressed: online && !_sending && _text.text.trim().isNotEmpty ? _send : null,
-              child: Text(_sending ? '…' : TicketStrings.send),
+              child: Text(tx(_sending ? '…' : TicketStrings.send)),
             ),
           ],
         ),

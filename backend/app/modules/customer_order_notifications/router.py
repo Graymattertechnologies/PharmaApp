@@ -326,7 +326,9 @@ async def preview_special_order_message(
     order = await _load_order(storage, context.store_id, order_id)
     customer = await _load_customer(repo, context.store_id, order["customer_id"])
     # Default to the customer's preferred language; the pharmacist can switch it in the app.
-    chosen = language or ("en" if customer.get("reminder_language") == "en" else "te")
+    # Special-order texts exist in Telugu and English; other languages get English.
+    preferred = customer.get("reminder_language") or "te"
+    chosen = language or (preferred if preferred in ("te", "en") else "en")
     blocked = _blocked_reason(kind, order, customer)
     text = templates.render(
         kind,

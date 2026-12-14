@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../models/expiry.dart';
 import 'status_chip.dart';
+import '../l10n/catalog.dart';
 
 class BatchCard extends StatelessWidget {
   const BatchCard({super.key, required this.batch, required this.onDispose});
@@ -46,7 +47,7 @@ class BatchCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    batch.productName,
+                    tx(batch.productName),
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -55,10 +56,10 @@ class BatchCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Text('Batch ${batch.batchNumber}   $_expiryText', style: theme.textTheme.bodyMedium),
+            Text(tx('Batch ${batch.batchNumber}   $_expiryText'), style: theme.textTheme.bodyMedium),
             const SizedBox(height: 2),
             Text(
-              _daysText,
+              tx(_daysText),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: batch.status.color,
                 fontWeight: FontWeight.w600,
@@ -67,9 +68,9 @@ class BatchCard extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                Expanded(child: Text('Remaining: $qty', style: theme.textTheme.bodyMedium)),
+                Expanded(child: Text(tx('Remaining: $qty'), style: theme.textTheme.bodyMedium)),
                 if (batch.status.canDispose)
-                  FilledButton.tonal(onPressed: onDispose, child: const Text('Dispose')),
+                  FilledButton.tonal(onPressed: onDispose, child: Text(tx('Dispose'))),
               ],
             ),
           ],

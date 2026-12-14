@@ -7,6 +7,7 @@ import '../core/app_config.dart';
 import '../data/expiry_repository.dart';
 import '../models/expiry.dart';
 import '../widgets/status_chip.dart';
+import '../l10n/catalog.dart';
 
 class BatchDisposalScreen extends StatefulWidget {
   const BatchDisposalScreen({super.key, required this.batch});
@@ -40,7 +41,7 @@ class _BatchDisposalScreenState extends State<BatchDisposalScreen> {
   String? _validateQty(String? v) {
     final n = double.tryParse((v ?? '').trim());
     if (n == null || n <= 0) return 'Enter a quantity greater than 0';
-    if (n > _b.quantityBase) return 'Only ${_b.quantityLabel} remaining';
+    if (n > _b.quantityBase) return tx('Only ${_b.quantityLabel} remaining');
     return null;
   }
 
@@ -71,7 +72,7 @@ class _BatchDisposalScreenState extends State<BatchDisposalScreen> {
       if (!mounted) return;
       setState(() {
         _error = _savedRequest != null && approve
-            ? 'The request was saved but not posted. ${e.message}'
+            ? tx('The request was saved but not posted. ${e.message}')
             : e.message;
       });
     } finally {
@@ -83,15 +84,15 @@ class _BatchDisposalScreenState extends State<BatchDisposalScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Post this disposal?'),
+        title: Text(tx('Post this disposal?')),
         content: Text(
           'Stock for ${_b.productName} (batch ${_b.batchNumber}) will drop by '
           '${_qty.text.trim()} ${_b.baseUnit}. This is recorded in the stock ledger '
           'and cannot be undone.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Approve & post')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tx('Approve & post'))),
         ],
       ),
     );
@@ -109,14 +110,14 @@ class _BatchDisposalScreenState extends State<BatchDisposalScreen> {
           color: posted ? Colors.green : Colors.orange,
           size: 40,
         ),
-        title: Text(posted ? 'Disposal posted' : 'Sent for approval'),
+        title: Text(tx(posted ? 'Disposal posted' : 'Sent for approval')),
         content: Text(
-          posted
+          tx(posted
               ? 'Remaining stock for this batch: ${formatQty(d.newBalanceBase ?? 0)} ${_b.baseUnit}.\n'
                   'Ledger entry: ${d.transactionId}'
-              : 'An owner or manager needs to approve it before stock changes.',
+              : 'An owner or manager needs to approve it before stock changes.'),
         ),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done'))],
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tx('Done')))],
       ),
     );
   }
@@ -128,7 +129,7 @@ class _BatchDisposalScreenState extends State<BatchDisposalScreen> {
     final qtyNow = double.tryParse(_qty.text.trim());
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Dispose batch')),
+      appBar: AppBar(title: Text(tx('Dispose batch'))),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -146,7 +147,7 @@ class _BatchDisposalScreenState extends State<BatchDisposalScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(_b.productName, style: theme.textTheme.titleMedium),
+                            child: Text(tx(_b.productName), style: theme.textTheme.titleMedium),
                           ),
                           StatusChip(_b.status),
                         ],
@@ -162,12 +163,12 @@ class _BatchDisposalScreenState extends State<BatchDisposalScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              Text('What happened to this stock?', style: theme.textTheme.titleSmall),
+              Text(tx('What happened to this stock?'), style: theme.textTheme.titleSmall),
               const SizedBox(height: 8),
               SegmentedButton<DisposalType>(
                 segments: [
                   for (final t in DisposalType.values)
-                    ButtonSegment(value: t, label: Text(t.label, textAlign: TextAlign.center)),
+                    ButtonSegment(value: t, label: Text(tx(t.label), textAlign: TextAlign.center)),
                 ],
                 selected: {_type},
                 onSelectionChanged: _busy ? null : (s) => setState(() => _type = s.first),
@@ -180,9 +181,9 @@ class _BatchDisposalScreenState extends State<BatchDisposalScreen> {
                 validator: _validateQty,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  labelText: 'Quantity to dispose',
+                  labelText: tx('Quantity to dispose'),
                   suffixText: _b.baseUnit,
-                  helperText: 'Defaults to everything remaining',
+                  helperText: tx('Defaults to everything remaining'),
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -192,9 +193,9 @@ class _BatchDisposalScreenState extends State<BatchDisposalScreen> {
                 enabled: !_busy,
                 maxLength: 500,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  hintText: 'e.g. Returned to Sun Distributors',
+                decoration: InputDecoration(
+                  labelText: tx('Note (optional)'),
+                  hintText: tx('e.g. Returned to Sun Distributors'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -215,28 +216,28 @@ class _BatchDisposalScreenState extends State<BatchDisposalScreen> {
                     color: theme.colorScheme.errorContainer,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(_error!, style: TextStyle(color: theme.colorScheme.onErrorContainer)),
+                  child: Text(tx(_error!), style: TextStyle(color: theme.colorScheme.onErrorContainer)),
                 ),
               const SizedBox(height: 12),
               if (AppConfig.canApprove) ...[
                 FilledButton(
                   onPressed: _busy ? null : () => _submit(approve: true),
-                  child: _busy ? const _Spinner() : const Text('Approve & post'),
+                  child: _busy ? const _Spinner() : Text(tx('Approve & post')),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: _busy || _savedRequest != null ? null : () => _submit(approve: false),
-                  child: const Text('Send for approval instead'),
+                  child: Text(tx('Send for approval instead')),
                 ),
               ] else
                 FilledButton(
                   onPressed: _busy ? null : () => _submit(approve: false),
-                  child: _busy ? const _Spinner() : const Text('Send for approval'),
+                  child: _busy ? const _Spinner() : Text(tx('Send for approval')),
                 ),
               const SizedBox(height: 8),
               TextButton(
                 onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-                child: const Text('Cancel'),
+                child: Text(tx('Cancel')),
               ),
             ],
           ),
@@ -250,8 +251,8 @@ class _BatchDisposalScreenState extends State<BatchDisposalScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(width: 90, child: Text(label)),
-            Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600))),
+            SizedBox(width: 90, child: Text(tx(label))),
+            Expanded(child: Text(tx(value), style: const TextStyle(fontWeight: FontWeight.w600))),
           ],
         ),
       );

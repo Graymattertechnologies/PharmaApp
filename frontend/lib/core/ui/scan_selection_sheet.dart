@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 import '../theme/text_styles.dart';
@@ -60,12 +61,12 @@ class ScanSelectionSheet extends StatelessWidget {
 
               // Sheet title & subtitle per Section 4.3
               Text(
-                strings.whatWouldYouLikeToScan,
+                tx(strings.whatWouldYouLikeToScan),
                 style: AppTypography.screenTitle,
               ),
               const SizedBox(height: 4),
               Text(
-                strings.chooseDocumentType,
+                tx(strings.chooseDocumentType),
                 style: AppTypography.caption.copyWith(
                   color: AppColors.inkSoft,
                 ),
@@ -202,7 +203,7 @@ class ScanSelectionSheet extends StatelessWidget {
                       runSpacing: 4,
                       children: [
                         Text(
-                          title,
+                          tx(title),
                           style: AppTypography.bodyStrong.copyWith(
                             fontSize: 16,
                           ),
@@ -222,7 +223,7 @@ class ScanSelectionSheet extends StatelessWidget {
                             ),
                           ),
                           child: Text(
-                            badgeLabel,
+                            tx(badgeLabel),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -234,7 +235,7 @@ class ScanSelectionSheet extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      subtitle,
+                      tx(subtitle),
                       style: AppTypography.caption.copyWith(
                         color: AppColors.inkSoft,
                         height: 1.35,

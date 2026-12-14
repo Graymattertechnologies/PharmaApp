@@ -7,6 +7,7 @@ import '../../../core/services/mock_data_service.dart';
 import '../../../core/ui/money_text.dart';
 import '../../../core/ui/confirm_sheet.dart';
 import '../../../core/ui/inline_banner.dart';
+import '../../../l10n/catalog.dart';
 
 /// Interactive Payment Entry Sheet - Section 13
 /// Validates payment limits, prevents duplicate submissions, and updates derived balance.
@@ -56,7 +57,7 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
         _enteredPaise = (parsedRupees * 100).round();
         if (_enteredPaise > widget.customer.balancePaise) {
           _validationError =
-              'Payment cannot exceed the outstanding balance of ₹${(widget.customer.balancePaise / 100).toStringAsFixed(2)}';
+              tx('Payment cannot exceed the outstanding balance of ₹${(widget.customer.balancePaise / 100).toStringAsFixed(2)}');
         } else {
           _validationError = null;
         }
@@ -76,7 +77,7 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _validationError ?? 'Please enter a valid payment amount.',
+            tx(_validationError ?? 'Please enter a valid payment amount.'),
           ),
         ),
       );
@@ -85,10 +86,10 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
 
     final confirmed = await ConfirmSheet.show(
       context,
-      title: 'Confirm Payment Collection?',
+      title: tx('Confirm Payment Collection?'),
       message:
-          'Record ₹${(_enteredPaise / 100).toStringAsFixed(2)} via $_selectedPaymentMethod for ${widget.customer.name}? This will add an immutable payment transaction to their Udhaar ledger.',
-      confirmLabel: 'Confirm & Post Payment',
+          tx('Record ₹${(_enteredPaise / 100).toStringAsFixed(2)} via $_selectedPaymentMethod for ${widget.customer.name}? This will add an immutable payment transaction to their Udhaar ledger.'),
+      confirmLabel: tx('Confirm & Post Payment'),
     );
 
     if (confirmed == true) {
@@ -109,7 +110,7 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Payment failed: ${e.toString()}')),
+            SnackBar(content: Text(tx('Payment failed: ${e.toString()}'))),
           );
         }
       }
@@ -154,7 +155,7 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Record Customer Payment',
+                      tx('Record Customer Payment'),
                       style: AppTypography.title.copyWith(fontSize: 17),
                     ),
                     Text(
@@ -185,8 +186,8 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Current Outstanding Balance',
+                      Text(
+                        tx('Current Outstanding Balance'),
                         style: TextStyle(
                           fontSize: 11,
                           color: AppColors.inkSoft,
@@ -211,8 +212,8 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
                     ),
                     onPressed: () =>
                         _onQuickAmountSelected(widget.customer.balancePaise),
-                    child: const Text(
-                      'Pay Full',
+                    child: Text(
+                      tx('Pay Full'),
                       style: TextStyle(fontSize: 11),
                     ),
                   ),
@@ -222,7 +223,7 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
             const SizedBox(height: 14),
 
             // Amount input
-            Text('Enter Payment Amount (₹):', style: AppTypography.label),
+            Text(tx('Enter Payment Amount (₹):'), style: AppTypography.label),
             const SizedBox(height: 6),
             TextField(
               controller: _amountController,
@@ -245,7 +246,7 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
             const SizedBox(height: 12),
 
             // Payment method selector chips
-            Text('Payment Method:', style: AppTypography.label),
+            Text(tx('Payment Method:'), style: AppTypography.label),
             const SizedBox(height: 6),
             Row(
               children: [
@@ -271,8 +272,8 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Payment Amount:',
+                      Text(
+                        tx('Payment Amount:'),
                         style: TextStyle(fontSize: 12),
                       ),
                       Text(
@@ -288,8 +289,8 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Remaining Balance After Payment:',
+                      Text(
+                        tx('Remaining Balance After Payment:'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -313,9 +314,9 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
 
             TextField(
               controller: _notesController,
-              decoration: const InputDecoration(
-                labelText: 'Payment Note (Optional)',
-                hintText: 'e.g. GPay / Cash counter receipt #881',
+              decoration: InputDecoration(
+                labelText: tx('Payment Note (Optional)'),
+                hintText: tx('e.g. GPay / Cash counter receipt #881'),
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(
                   horizontal: 10,
@@ -336,7 +337,7 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
+                    child: Text(tx('Cancel')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -344,7 +345,7 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
                   flex: 2,
                   child: ElevatedButton.icon(
                     icon: const Icon(Icons.check_circle_outline, size: 16),
-                    label: const Text('Confirm Payment'),
+                    label: Text(tx('Confirm Payment')),
                     onPressed: (_enteredPaise > 0 && _validationError == null)
                         ? _onConfirmPayment
                         : null,
@@ -366,7 +367,7 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
         size: 14,
         color: isSelected ? AppColors.onMatcha : AppColors.inkSoft,
       ),
-      label: Text(method),
+      label: Text(tx(method)),
       selected: isSelected,
       selectedColor: AppColors.matcha,
       labelStyle: TextStyle(

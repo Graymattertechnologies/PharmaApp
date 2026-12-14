@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../l10n/catalog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
@@ -18,7 +19,7 @@ class IntegrationHealthScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(integrationHealthProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(HealthStrings.title)),
+      appBar: AppBar(title: Text(tx(HealthStrings.title))),
       body: async.when(
         skipLoadingOnRefresh: true,
         skipLoadingOnReload: true,
@@ -71,9 +72,9 @@ class _Body extends ConsumerWidget {
           const SizedBox(height: 12),
         ],
         Text(
-          problems.isEmpty && !view.stale
+          tx(problems.isEmpty && !view.stale
               ? HealthStrings.lastCheckedAuto(checked, refreshMin)
-              : HealthStrings.lastChecked(checked),
+              : HealthStrings.lastChecked(checked)),
           style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 12),
@@ -83,7 +84,7 @@ class _Body extends ConsumerWidget {
         ],
         if (problems.isNotEmpty) ...[
           const SizedBox(height: 4),
-          Text(HealthStrings.otherModules, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+          Text(tx(HealthStrings.otherModules), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
         ],
         Card(
@@ -129,7 +130,7 @@ class _ProblemCardState extends ConsumerState<_ProblemCard> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: Text(tx(text))));
   }
 
   @override
@@ -172,13 +173,13 @@ class _ProblemCardState extends ConsumerState<_ProblemCard> {
             for (final d in details)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text(d, style: t.bodyMedium?.copyWith(color: fg)),
+                child: Text(tx(d), style: t.bodyMedium?.copyWith(color: fg)),
               ),
             const SizedBox(height: 6),
             OutlinedButton(
               style: OutlinedButton.styleFrom(foregroundColor: fg, side: BorderSide(color: fg.withValues(alpha: 0.6))),
               onPressed: widget.canRetry && !_checking ? _retry : null,
-              child: Text(_checking ? HealthStrings.checking : HealthStrings.retryCheck),
+              child: Text(tx(_checking ? HealthStrings.checking : HealthStrings.retryCheck)),
             ),
           ],
         ),
@@ -215,9 +216,9 @@ class _ModuleRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(HealthStrings.moduleLabel(module), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+                  Text(tx(HealthStrings.moduleLabel(module)), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  Text(tx(subtitle), style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                 ],
               ),
             ),
@@ -229,7 +230,7 @@ class _ModuleRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                ok ? HealthStrings.ok : HealthStrings.notSetUp,
+                tx(ok ? HealthStrings.ok : HealthStrings.notSetUp),
                 style: t.labelMedium?.copyWith(color: ok ? c.onlineFg : c.offlineFg, fontWeight: FontWeight.w600),
               ),
             ),

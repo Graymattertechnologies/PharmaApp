@@ -5,6 +5,7 @@ import '../../../core/theme/text_styles.dart';
 import '../models/goods_receipt.dart';
 import '../models/purchase_order.dart';
 import '../providers/supplier_po_provider.dart';
+import '../../../l10n/catalog.dart';
 
 class GoodsReceiptFlowScreen extends StatefulWidget {
   final PurchaseOrder po;
@@ -103,7 +104,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
 
     if (_verifiedByCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pharmacist physical verification name is mandatory')),
+        SnackBar(content: Text(tx('Pharmacist physical verification name is mandatory'))),
       );
       return;
     }
@@ -115,7 +116,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
 
       if (line.damaged > line.receivedNow) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Damaged units cannot exceed received units for ${line.poItem.productName}')),
+          SnackBar(content: Text(tx('Damaged units cannot exceed received units for ${line.poItem.productName}'))),
         );
         return;
       }
@@ -123,7 +124,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
       final batch = line.batchCtrl.text.trim();
       if (batch.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Physical batch number is required for ${line.poItem.productName}')),
+          SnackBar(content: Text(tx('Physical batch number is required for ${line.poItem.productName}'))),
         );
         return;
       }
@@ -131,7 +132,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
       final expiry = line.expiryCtrl.text.trim();
       if (expiry.isEmpty || _isDateExpired(expiry)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Valid non-expired expiry date is required for ${line.poItem.productName}')),
+          SnackBar(content: Text(tx('Valid non-expired expiry date is required for ${line.poItem.productName}'))),
         );
         return;
       }
@@ -152,7 +153,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
 
     if (itemsToPost.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter at least one line with quantity received > 0')),
+        SnackBar(content: Text(tx('Please enter at least one line with quantity received > 0'))),
       );
       return;
     }
@@ -175,7 +176,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
         if (receipt != null) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Goods Receipt Note ${receipt.receiptNumber} posted! Inventory incremented.'),
+              content: Text(tx('Goods Receipt Note ${receipt.receiptNumber} posted! Inventory incremented.')),
               backgroundColor: AppColors.matchaDeep,
             ),
           );
@@ -183,7 +184,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(_provider.errorMessage ?? 'Failed to record receipt'),
+              content: Text(tx(_provider.errorMessage ?? 'Failed to record receipt')),
               backgroundColor: AppColors.crimson,
             ),
           );
@@ -199,7 +200,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        title: const Text('Record Goods Receipt (GRN)'),
+        title: Text(tx('Record Goods Receipt (GRN)')),
         backgroundColor: AppColors.matchaDeep,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -222,16 +223,16 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Order: ${widget.po.poNumber}', style: AppTypography.bodyStrong.copyWith(fontSize: 16)),
+                    Text(tx('Order: ${widget.po.poNumber}'), style: AppTypography.bodyStrong.copyWith(fontSize: 16)),
                     const SizedBox(height: 4),
-                    Text('Supplier: ${widget.po.supplierName}', style: AppTypography.caption.copyWith(color: AppColors.inkSoft)),
+                    Text(tx('Supplier: ${widget.po.supplierName}'), style: AppTypography.caption.copyWith(color: AppColors.inkSoft)),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
 
               // Verification & Invoice Details
-              const Text('Shipment & Pharmacist Verification', style: AppTypography.section),
+              Text(tx('Shipment & Pharmacist Verification'), style: AppTypography.section),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(14),
@@ -244,8 +245,8 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                   children: [
                     TextFormField(
                       controller: _verifiedByCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Verified by (Pharmacist Name) *',
+                      decoration: InputDecoration(
+                        labelText: tx('Verified by (Pharmacist Name) *'),
                         prefixIcon: Icon(Icons.person_outline, size: 20),
                         border: OutlineInputBorder(),
                       ),
@@ -254,9 +255,9 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _invoiceNumCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Supplier Tax Invoice # (Optional)',
-                        hintText: 'e.g. INV-2026-9912',
+                      decoration: InputDecoration(
+                        labelText: tx('Supplier Tax Invoice # (Optional)'),
+                        hintText: tx('e.g. INV-2026-9912'),
                         prefixIcon: Icon(Icons.receipt_outlined, size: 20),
                         border: OutlineInputBorder(),
                       ),
@@ -270,9 +271,9 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Line Items Physical Count', style: AppTypography.section),
+                  Text(tx('Line Items Physical Count'), style: AppTypography.section),
                   Text(
-                    'Accepted: $_totalAccepted units',
+                    tx('Accepted: $_totalAccepted units'),
                     style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.matchaDeep),
                   ),
                 ],
@@ -296,12 +297,12 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              line.poItem.productName,
+                              tx(line.poItem.productName),
                               style: AppTypography.bodyStrong.copyWith(fontSize: 15),
                             ),
                           ),
                           Text(
-                            'Remaining: ${line.poItem.remainingQuantity} ${line.poItem.unit}',
+                            tx('Remaining: ${line.poItem.remainingQuantity} ${line.poItem.unit}'),
                             style: AppTypography.caption.copyWith(color: AppColors.inkSoft, fontWeight: FontWeight.w600),
                           ),
                         ],
@@ -313,8 +314,8 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                             child: TextFormField(
                               controller: line.receivedCtrl,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'Received Now *',
+                              decoration: InputDecoration(
+                                labelText: tx('Received Now *'),
                                 border: OutlineInputBorder(),
                               ),
                               onChanged: (_) => setState(() {}),
@@ -330,8 +331,8 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                             child: TextFormField(
                               controller: line.damagedCtrl,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'Damaged/Short',
+                              decoration: InputDecoration(
+                                labelText: tx('Damaged/Short'),
                                 border: OutlineInputBorder(),
                               ),
                               onChanged: (_) => setState(() {}),
@@ -350,8 +351,8 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                           Expanded(
                             child: TextFormField(
                               controller: line.batchCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Batch # *',
+                              decoration: InputDecoration(
+                                labelText: tx('Batch # *'),
                                 hintText: 'BAT-2026-X',
                                 border: OutlineInputBorder(),
                               ),
@@ -362,8 +363,8 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                           Expanded(
                             child: TextFormField(
                               controller: line.expiryCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Expiry (YYYY-MM) *',
+                              decoration: InputDecoration(
+                                labelText: tx('Expiry (YYYY-MM) *'),
                                 hintText: '2028-12',
                                 border: OutlineInputBorder(),
                               ),
@@ -380,9 +381,9 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                         const SizedBox(height: 10),
                         TextFormField(
                           controller: line.reasonCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Damage / Shortage Reason *',
-                            hintText: 'e.g. crushed in transit',
+                          decoration: InputDecoration(
+                            labelText: tx('Damage / Shortage Reason *'),
+                            hintText: tx('e.g. crushed in transit'),
                             border: OutlineInputBorder(),
                           ),
                         ),
@@ -397,7 +398,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('Accepted Stock Addition:', style: TextStyle(fontSize: 12)),
+                            Text(tx('Accepted Stock Addition:'), style: TextStyle(fontSize: 12)),
                             Text(
                               '${line.accepted} ${line.poItem.unit}',
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.matchaDeep),
@@ -425,7 +426,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Total Physical Received:', style: TextStyle(fontWeight: FontWeight.w600)),
+                        Text(tx('Total Physical Received:'), style: TextStyle(fontWeight: FontWeight.w600)),
                         Text('$_totalReceivedNow units', style: const TextStyle(fontWeight: FontWeight.w700)),
                       ],
                     ),
@@ -433,7 +434,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Net Accepted into Stock Ledger:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                        Text(tx('Net Accepted into Stock Ledger:'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                         Text(
                           '$_totalAccepted units',
                           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: AppColors.matchaDeep),
@@ -450,7 +451,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
               else
                 ElevatedButton.icon(
                   icon: const Icon(Icons.check_circle_outline_rounded),
-                  label: const Text('Confirm Physical Count & Post Stock', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  label: Text(tx('Confirm Physical Count & Post Stock'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     backgroundColor: AppColors.matchaDeep,

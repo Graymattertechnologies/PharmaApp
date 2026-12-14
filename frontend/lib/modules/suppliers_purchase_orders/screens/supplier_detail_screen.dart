@@ -8,6 +8,7 @@ import '../widgets/po_status_badge.dart';
 import 'create_po_screen.dart';
 import 'po_detail_screen.dart';
 import 'supplier_form_screen.dart';
+import '../../../l10n/catalog.dart';
 
 class SupplierDetailScreen extends StatefulWidget {
   final String supplierId;
@@ -39,16 +40,16 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Supplier?'),
+        title: Text(tx('Delete Supplier?')),
         content: Text(
           'Are you sure you want to delete "${sup?.name ?? 'this supplier'}"? Existing purchase order records are preserved.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tx('Cancel'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.crimson, foregroundColor: Colors.white),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
+            child: Text(tx('Delete')),
           ),
         ],
       ),
@@ -68,7 +69,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(_provider.errorMessage ?? 'Failed to delete supplier'),
+              content: Text(tx(_provider.errorMessage ?? 'Failed to delete supplier')),
               backgroundColor: AppColors.crimson,
             ),
           );
@@ -84,7 +85,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
     if (_isLoading) {
       return Scaffold(
         backgroundColor: AppColors.canvas,
-        appBar: AppBar(title: const Text('Supplier Profile')),
+        appBar: AppBar(title: Text(tx('Supplier Profile'))),
         body: const Center(child: CircularProgressIndicator(color: AppColors.matchaDeep)),
       );
     }
@@ -92,16 +93,16 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
     if (sup == null) {
       return Scaffold(
         backgroundColor: AppColors.canvas,
-        appBar: AppBar(title: const Text('Supplier Profile')),
+        appBar: AppBar(title: Text(tx('Supplier Profile'))),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.error_outline, size: 48, color: AppColors.crimson),
               const SizedBox(height: 12),
-              const Text('Supplier not found'),
+              Text(tx('Supplier not found')),
               const SizedBox(height: 12),
-              ElevatedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Back')),
+              ElevatedButton(onPressed: () => Navigator.of(context).pop(), child: Text(tx('Back'))),
             ],
           ),
         ),
@@ -114,14 +115,14 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        title: Text(sup.name),
+        title: Text(tx(sup.name)),
         backgroundColor: AppColors.matchaDeep,
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_outlined),
-            tooltip: 'Edit Supplier',
+            tooltip: tx('Edit Supplier'),
             onPressed: () async {
               final changed = await Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => SupplierFormScreen(editSupplier: sup)),
@@ -131,7 +132,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.delete_outline_rounded),
-            tooltip: 'Delete Supplier',
+            tooltip: tx('Delete Supplier'),
             onPressed: _handleDelete,
           ),
         ],
@@ -161,7 +162,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                           color: AppColors.matcha.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: Text(sup.code, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.matchaDeep)),
+                        child: Text(tx(sup.code), style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.matchaDeep)),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -170,7 +171,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          sup.active ? 'Active' : 'Inactive',
+                          tx(sup.active ? 'Active' : 'Inactive'),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -181,10 +182,10 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text(sup.name, style: AppTypography.screenTitle.copyWith(fontSize: 18)),
+                  Text(tx(sup.name), style: AppTypography.screenTitle.copyWith(fontSize: 18)),
                   if (sup.contactPerson != null) ...[
                     const SizedBox(height: 4),
-                    Text('Contact: ${sup.contactPerson}', style: AppTypography.bodyStrong),
+                    Text(tx('Contact: ${sup.contactPerson}'), style: AppTypography.bodyStrong),
                   ],
                   const SizedBox(height: 12),
                   const Divider(color: AppColors.outline),
@@ -205,10 +206,10 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Purchase Orders (${supplierOrders.length})', style: AppTypography.section),
+                Text(tx('Purchase Orders (${supplierOrders.length})'), style: AppTypography.section),
                 ElevatedButton.icon(
                   icon: const Icon(Icons.add, size: 16),
-                  label: const Text('New Order'),
+                  label: Text(tx('New Order')),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.matchaDeep,
                     foregroundColor: Colors.white,
@@ -232,8 +233,8 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.outline),
                 ),
-                child: const Center(
-                  child: Text('No purchase orders placed with this distributor yet.'),
+                child: Center(
+                  child: Text(tx('No purchase orders placed with this distributor yet.')),
                 ),
               )
             else
@@ -258,7 +259,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(po.poNumber, style: AppTypography.bodyStrong),
+                            Text(tx(po.poNumber), style: AppTypography.bodyStrong),
                             POStatusBadge(status: po.status),
                           ],
                         ),
@@ -266,7 +267,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('${po.items.length} items • ${po.totalOrderedUnits} units',
+                            Text(tx('${po.items.length} items • ${po.totalOrderedUnits} units'),
                                 style: AppTypography.caption.copyWith(color: AppColors.inkSoft)),
                             Text('₹${po.estimatedTotalRupees.toStringAsFixed(2)}',
                                 style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.matchaDeep)),
@@ -294,9 +295,9 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
           const SizedBox(width: 8),
           SizedBox(
             width: 70,
-            child: Text(label, style: AppTypography.caption.copyWith(color: AppColors.inkSoft)),
+            child: Text(tx(label), style: AppTypography.caption.copyWith(color: AppColors.inkSoft)),
           ),
-          Expanded(child: Text(val, style: AppTypography.body)),
+          Expanded(child: Text(tx(val), style: AppTypography.body)),
         ],
       ),
     );

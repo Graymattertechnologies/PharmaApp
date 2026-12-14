@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:pharmacy_app/core/theme/colors.dart';
 import 'package:pharmacy_app/core/theme/text_styles.dart';
 import '../models/sales_report.dart';
+import '../../../l10n/catalog.dart';
 
 /// Reusable proposed stock deduction summary widget for Screen 4 & Screen 6.
 class SalesStockDeductionSummaryCard extends StatelessWidget {
@@ -50,9 +51,9 @@ class SalesStockDeductionSummaryCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      isConfirmedPosted
+                      tx(isConfirmedPosted
                           ? 'Executed Stock Deductions'
-                          : 'Proposed Stock Deductions',
+                          : 'Proposed Stock Deductions'),
                       style: AppTypography.subheading.copyWith(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
@@ -71,7 +72,7 @@ class SalesStockDeductionSummaryCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
-                    '${report.totalLooseUnitsDeducted} Total Loose Units',
+                    tx('${report.totalLooseUnitsDeducted} Total Loose Units'),
                     style: AppTypography.caption.copyWith(
                       fontWeight: FontWeight.w800,
                       fontSize: 10.5,
@@ -109,7 +110,7 @@ class SalesStockDeductionSummaryCard extends StatelessWidget {
 
                 // Line items deduction breakdown
                 Text(
-                  'Inventory OUT Movements Breakdown:',
+                  tx('Inventory OUT Movements Breakdown:'),
                   style: AppTypography.caption.copyWith(
                     fontWeight: FontWeight.w700,
                     color: AppColors.inkSoft,
@@ -140,15 +141,15 @@ class SalesStockDeductionSummaryCard extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                l.matchedProductName.isEmpty
+                                tx(l.matchedProductName.isEmpty
                                     ? 'Unmatched Item'
-                                    : l.matchedProductName,
+                                    : l.matchedProductName),
                                 style: AppTypography.bodyStrong.copyWith(
                                   fontSize: 12.5,
                                 ),
                               ),
                               Text(
-                                '${l.matchedProductId.isEmpty ? "NO ID" : l.matchedProductId} • Qty Sold: ${l.quantity} (${l.batchAllocationRule})',
+                                tx('${l.matchedProductId.isEmpty ? "NO ID" : l.matchedProductId} • Qty Sold: ${l.quantity} (${l.batchAllocationRule})'),
                                 style: AppTypography.caption.copyWith(
                                   fontSize: 10.5,
                                 ),
@@ -189,7 +190,7 @@ class SalesStockDeductionSummaryCard extends StatelessWidget {
           SizedBox(
             width: 140,
             child: Text(
-              label,
+              tx(label),
               style: AppTypography.caption.copyWith(
                 fontWeight: FontWeight.w600,
                 color: AppColors.inkSoft,
@@ -198,7 +199,7 @@ class SalesStockDeductionSummaryCard extends StatelessWidget {
           ),
           Expanded(
             child: Text(
-              value,
+              tx(value),
               style: AppTypography.caption.copyWith(
                 fontWeight: isHighlight ? FontWeight.w800 : FontWeight.w700,
                 color: isHighlight ? AppColors.matchaDeep : AppColors.ink,

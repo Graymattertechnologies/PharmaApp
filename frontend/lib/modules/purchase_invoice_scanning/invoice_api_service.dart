@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../l10n/catalog.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -192,7 +193,7 @@ class InvoiceApiService {
           final message = detail is Map ? detail['message'] : detail.toString();
           return InvoiceUploadResult(
             success: false,
-            errorMessage: message ?? 'Upload rejected by server ($statusCode)',
+            errorMessage: message ?? tx('Upload rejected by server ($statusCode)'),
             invoiceId: detail is Map ? detail['invoice_id'] as String? : null,
             isDuplicate:
                 detail is Map &&
@@ -203,7 +204,7 @@ class InvoiceApiService {
         } catch (_) {
           return InvoiceUploadResult(
             success: false,
-            errorMessage: 'Upload failed with HTTP $statusCode',
+            errorMessage: tx('Upload failed with HTTP $statusCode'),
             statusCode: statusCode,
           );
         }
@@ -293,7 +294,7 @@ class InvoiceApiService {
         return ManualInvoiceResult(
           success: false,
           errorMessage:
-              message ?? 'Draft rejected by server (${response.statusCode})',
+              message ?? tx('Draft rejected by server (${response.statusCode})'),
           statusCode: response.statusCode,
         );
       } on FormatException {
@@ -343,14 +344,14 @@ class InvoiceApiService {
       return InvoiceProcessResult(
         success: false,
         errorCode: code,
-        errorMessage: message ?? 'OCR extraction unavailable (${response.statusCode})',
+        errorMessage: message ?? tx('OCR extraction unavailable (${response.statusCode})'),
         isUnreadable: isUnreadable,
         statusCode: response.statusCode,
       );
     } catch (e) {
       return InvoiceProcessResult(
         success: false,
-        errorMessage: 'Could not reach server for OCR extraction: $e',
+        errorMessage: tx('Could not reach server for OCR extraction: $e'),
         statusCode: 0,
       );
     }
@@ -399,13 +400,13 @@ class InvoiceApiService {
       } catch (_) {}
       return InvoiceProcessResult(
         success: false,
-        errorMessage: 'Update failed with HTTP ${response.statusCode}',
+        errorMessage: tx('Update failed with HTTP ${response.statusCode}'),
         statusCode: response.statusCode,
       );
     } catch (e) {
       return InvoiceProcessResult(
         success: false,
-        errorMessage: 'Failed to update draft: $e',
+        errorMessage: tx('Failed to update draft: $e'),
         statusCode: 0,
       );
     }
@@ -435,7 +436,7 @@ class InvoiceApiService {
       }
       return const InvoiceValidationResult(isValid: false, canConfirm: false, errors: ['Validation endpoint failed']);
     } catch (e) {
-      return InvoiceValidationResult(isValid: false, canConfirm: false, errors: ['Validation error: $e']);
+      return InvoiceValidationResult(isValid: false, canConfirm: false, errors: [tx('Validation error: $e')]);
     }
   }
 
@@ -455,11 +456,11 @@ class InvoiceApiService {
       final msg = detail is Map ? detail['message']?.toString() : detail?.toString();
       return InvoiceConfirmResult(
         success: false,
-        errorMessage: msg ?? 'Confirmation failed (${response.statusCode})',
+        errorMessage: msg ?? tx('Confirmation failed (${response.statusCode})'),
         statusCode: response.statusCode,
       );
     } catch (e) {
-      return InvoiceConfirmResult(success: false, errorMessage: 'Confirmation error: $e', statusCode: 0);
+      return InvoiceConfirmResult(success: false, errorMessage: tx('Confirmation error: $e'), statusCode: 0);
     }
   }
 
@@ -487,13 +488,13 @@ class InvoiceApiService {
       final msg = detail is Map ? detail['message']?.toString() : detail?.toString();
       return InvoicePostInventoryResult(
         success: false,
-        errorMessage: msg ?? 'Posting to inventory failed (${response.statusCode})',
+        errorMessage: msg ?? tx('Posting to inventory failed (${response.statusCode})'),
         statusCode: response.statusCode,
       );
     } catch (e) {
       return InvoicePostInventoryResult(
         success: false,
-        errorMessage: 'Failed to post stock inward: $e',
+        errorMessage: tx('Failed to post stock inward: $e'),
         statusCode: 0,
       );
     }

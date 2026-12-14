@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
 import '../widgets/app_shell.dart';
+import '../l10n/catalog.dart';
 
 /// Super admin history screen: every owner login, logout, password change,
 /// shop operation, and inventory action is stored server-side and shown here.
@@ -135,12 +136,12 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(_error!, textAlign: TextAlign.center),
+                  Text(tx(_error!), textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _load,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Retry'),
+                    label: Text(tx('Retry')),
                   ),
                 ],
               ),
@@ -151,7 +152,7 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   Text(
-                    widget.title,
+                    tx(widget.title),
                     style: Theme.of(context).textTheme.headlineSmall
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
@@ -166,7 +167,7 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen> {
                     children: [
                       DropdownButton<String>(
                         value: _selectedAction ?? 'ALL',
-                        hint: const Text('Filter by action'),
+                        hint: Text(tx('Filter by action')),
                         onChanged: (value) {
                           setState(() => _selectedAction = value);
                           _load();
@@ -176,22 +177,22 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen> {
                             DropdownMenuItem(
                               value: action,
                               child: Text(
-                                action == 'ALL' ? 'All actions' : action,
+                                tx(action == 'ALL' ? 'All actions' : action),
                               ),
                             ),
                         ],
                       ),
                       DropdownButton<String>(
                         value: _selectedUserId,
-                        hint: const Text('Filter by user'),
+                        hint: Text(tx('Filter by user')),
                         onChanged: (value) {
                           setState(() => _selectedUserId = value);
                           _load();
                         },
                         items: [
-                          const DropdownMenuItem(
+                          DropdownMenuItem(
                             value: '',
-                            child: Text('All users'),
+                            child: Text(tx('All users')),
                           ),
                           for (final item in _items)
                             DropdownMenuItem(
@@ -208,9 +209,9 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen> {
                   ),
                   const SizedBox(height: 8),
                   if (_items.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Center(child: Text('No history found')),
+                      child: Center(child: Text(tx('No history found'))),
                     )
                   else
                     for (final item in _items) ...[
@@ -220,7 +221,7 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen> {
                             _iconFor(item['action'] as String?),
                           ),
                           title: Text(
-                            item['action']?.toString() ?? 'Activity',
+                            tx(item['action']?.toString() ?? 'Activity'),
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
                             ),
@@ -231,7 +232,7 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen> {
                           ),
                           trailing: Chip(
                             label: Text(
-                              item['result']?.toString() ?? '',
+                              tx(item['result']?.toString() ?? ''),
                               style: TextStyle(
                                 color: _colorFor(item['result'] as String?),
                                 fontSize: 11,

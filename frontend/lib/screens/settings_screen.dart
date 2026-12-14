@@ -14,6 +14,7 @@ import '../utils/toast.dart';
 import '../widgets/action_required_banner.dart';
 import '../widgets/app_shell.dart';
 import 'reminder_settings_screen.dart';
+import '../l10n/catalog.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -120,7 +121,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (mounted) {
           AppToast.show(
             context,
-            'Image is too large. Use one under ${maxBytes ~/ 1000} KB.',
+            tx('Image is too large. Use one under ${maxBytes ~/ 1000} KB.'),
             success: false,
           );
         }
@@ -136,7 +137,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (error) {
       debugPrint('Image pick failed: $error');
       if (mounted) {
-        AppToast.show(context, 'Could not read that image', success: false);
+        AppToast.show(context, tx('Could not read that image'), success: false);
       }
       return null;
     }
@@ -144,14 +145,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _savePaymentSettings() async {
     if (_shopId == null) {
-      AppToast.show(context, 'No shop linked to this account', success: false);
+      AppToast.show(context, tx('No shop linked to this account'), success: false);
       return;
     }
     final upiId = _upiIdController.text.trim();
     if (upiId.isNotEmpty && !isValidUpiId(upiId)) {
       AppToast.show(
         context,
-        'Enter a valid UPI ID, for example shop@okhdfcbank',
+        tx('Enter a valid UPI ID, for example shop@okhdfcbank'),
         success: false,
       );
       return;
@@ -159,7 +160,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!_cashEnabled && !_onlineEnabled) {
       AppToast.show(
         context,
-        'Keep cash or online payment turned on',
+        tx('Keep cash or online payment turned on'),
         success: false,
       );
       return;
@@ -268,14 +269,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         setState(() => _currentPlan = planId);
         ApiSession.plan = planId;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Plan changed to ${planId.toLowerCase()}')),
+          SnackBar(content: Text(tx('Plan changed to ${planId.toLowerCase()}'))),
         );
       } else {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              data['message']?.toString() ?? 'Could not change plan',
+              tx(data['message']?.toString() ?? 'Could not change plan'),
             ),
           ),
         );
@@ -283,7 +284,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Connection error. Try again.')),
+          SnackBar(content: Text(tx('Connection error. Try again.'))),
         );
       }
     } finally {
@@ -295,7 +296,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
-        title: const Text('Choose a plan'),
+        title: Text(tx('Choose a plan')),
         children: [
           for (final plan in _plans)
             ListTile(
@@ -304,7 +305,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   : const Icon(Icons.radio_button_unchecked),
               title: Text('${plan['name']} · ₹${plan['priceInr']}/month'),
               subtitle: Text(
-                (plan['features'] as List<dynamic>?)?.join(' · ') ?? '',
+                tx((plan['features'] as List<dynamic>?)?.join(' · ') ?? ''),
                 style: const TextStyle(fontSize: 12),
               ),
               onTap: () {
@@ -314,7 +315,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close'),
+            child: Text(tx('Close')),
           ),
         ],
       ),
@@ -349,7 +350,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(tr('editProfile')),
+          title: Text(tx(tr('editProfile'))),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -382,15 +383,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               TextButton.icon(
                 onPressed: () => setDialogState(() => dialogPhoto = null),
                 icon: const Icon(Icons.delete_outline, size: 18),
-                label: Text(tr('removePhoto')),
+                label: Text(tx(tr('removePhoto'))),
               ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(tr('cancel')),
+              child: Text(tx(tr('cancel'))),
             ),
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(tr('save')),
+              child: Text(tx(tr('save'))),
             ),
           ],
         ),
@@ -402,7 +403,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) {
         AppToast.show(
           context,
-          'Name must be at least 2 characters',
+          tx('Name must be at least 2 characters'),
           success: false,
         );
       }
@@ -480,7 +481,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Icon(Icons.qr_code_2_rounded, color: Color(0xFF0B4F3A)),
                 const SizedBox(width: 10),
                 Text(
-                  tr('paymentSettings'),
+                  tx(tr('paymentSettings')),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -490,7 +491,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              tr('paymentSettingsHint'),
+              tx(tr('paymentSettingsHint')),
               style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 14),
@@ -499,7 +500,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: tr('upiId'),
-                hintText: 'shop@okhdfcbank',
+                hintText: tx('shop@okhdfcbank'),
                 prefixIcon: const Icon(Icons.account_balance_outlined),
                 border: const OutlineInputBorder(),
               ),
@@ -515,14 +516,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               secondary: const Icon(Icons.payments_outlined),
-              title: Text(tr('acceptCash')),
+              title: Text(tx(tr('acceptCash'))),
               value: _cashEnabled,
               onChanged: (value) => setState(() => _cashEnabled = value),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               secondary: const Icon(Icons.qr_code_scanner_rounded),
-              title: Text(tr('acceptOnline')),
+              title: Text(tx(tr('acceptOnline'))),
               value: _onlineEnabled,
               onChanged: (value) => setState(() => _onlineEnabled = value),
             ),
@@ -542,7 +543,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      tr('paymentQrPreview'),
+                      tx(tr('paymentQrPreview')),
                       style: const TextStyle(
                         fontSize: 11,
                         color: Color(0xFF64748B),
@@ -565,7 +566,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     },
                     icon: const Icon(Icons.upload_rounded, size: 18),
                     label: Text(
-                      _staticQrImage == null ? tr('uploadQr') : tr('replaceQr'),
+                      tx(_staticQrImage == null ? tr('uploadQr') : tr('replaceQr')),
                     ),
                   ),
                 ),
@@ -600,7 +601,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.save_outlined, size: 18),
-                label: Text(tr('savePaymentSettings')),
+                label: Text(tx(tr('savePaymentSettings'))),
               ),
             ),
           ],
@@ -657,7 +658,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (response.statusCode != 200) {
         final message = data['message'];
         throw Exception(
-          message is String ? message : 'Could not update password',
+          message is String ? message : tx('Could not update password'),
         );
       }
       _currentPasswordController.clear();
@@ -668,12 +669,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           context: context,
           builder: (dialogContext) => AlertDialog(
             icon: const Icon(Icons.check_circle_outline),
-            title: Text(tr('passwordUpdated')),
-            content: Text(tr('passwordUpdatedMsg')),
+            title: Text(tx(tr('passwordUpdated'))),
+            content: Text(tx(tr('passwordUpdatedMsg'))),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text(tr('done')),
+                child: Text(tx(tr('done'))),
               ),
             ],
           ),
@@ -733,7 +734,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Icon(Icons.language, color: Color(0xFF0B4F3A)),
                 const SizedBox(width: 10),
                 Text(
-                  tr('appLanguage'),
+                  tx(tr('appLanguage')),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -743,7 +744,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              tr('chooseLanguage'),
+              tx(tr('chooseLanguage')),
               style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 12),
@@ -753,7 +754,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 for (final (code, label, native) in kSupportedLanguages)
                   ChoiceChip(
-                    label: Text(code == 'en' ? label : '$native  ·  $label'),
+                    label: Text(tx(code == 'en' ? label : '$native  ·  $label')),
                     selected: _selectedLanguage == code,
                     selectedColor: const Color(0xFF0B4F3A)
                         .withValues(alpha: 0.18),
@@ -789,7 +790,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         dimension: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(tr('save')),
+                    : Text(tx(tr('save'))),
               ),
             ),
           ],
@@ -821,7 +822,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      tr('passwordUpdatedMsg'),
+                      tx(tr('passwordUpdatedMsg')),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 12),
@@ -830,7 +831,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         context,
                       ).pushNamedAndRemoveUntil('/dashboard', (route) => false),
                       icon: const Icon(Icons.dashboard_outlined),
-                      label: Text(tr('goToDashboard')),
+                      label: Text(tx(tr('goToDashboard'))),
                     ),
                   ],
                 ),
@@ -851,11 +852,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          ApiSession.user['fullName'] as String? ?? userName,
+                          tx(ApiSession.user['fullName'] as String? ?? userName),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         Text(
-                          identifier.isEmpty ? tr('tapToEditName') : identifier,
+                          tx(identifier.isEmpty ? tr('tapToEditName') : identifier),
                           style: const TextStyle(
                             fontSize: 12,
                             color: Color(0xFF64748B),
@@ -868,7 +869,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             TextButton.icon(
                               onPressed: _editProfile,
                               icon: const Icon(Icons.edit_outlined, size: 16),
-                              label: Text(tr('editProfile')),
+                              label: Text(tx(tr('editProfile'))),
                             ),
                             TextButton.icon(
                               onPressed: _isSavingPhoto
@@ -892,7 +893,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       Icons.add_a_photo_outlined,
                                       size: 16,
                                     ),
-                              label: Text(tr('changePhoto')),
+                              label: Text(tx(tr('changePhoto'))),
                             ),
                           ],
                         ),
@@ -912,12 +913,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Icons.receipt_long_rounded,
                   color: Color(0xFF0B4F3A),
                 ),
-                title: const Text(
-                  'New Bill (Customer & Medicines)',
+                title: Text(
+                  tx('New Bill (Customer & Medicines)'),
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: const Text(
-                  'Create customer bill, select medicines & record payment',
+                subtitle: Text(
+                  tx('Create customer bill, select medicines & record payment'),
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).pushNamed('/new-bill'),
@@ -931,15 +932,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 8),
           ExpansionTile(
             leading: const Icon(Icons.devices_outlined),
-            title: Text(tr('activeSessions')),
+            title: Text(tx(tr('activeSessions'))),
             subtitle: Text(
-              trf('activeSessionCount', {'n': '${_sessions.length}'}),
+              tx(trf('activeSessionCount', {'n': '${_sessions.length}'})),
             ),
             children: [
               if (_sessions.isEmpty)
                 ListTile(
                   leading: const Icon(Icons.hourglass_empty_outlined),
-                  title: Text(tr('noActiveSessions')),
+                  title: Text(tx(tr('noActiveSessions'))),
                 )
               else
                 for (final session in _sessions)
@@ -950,12 +951,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           : Icons.devices_other,
                     ),
                     title: Text(
-                      session['deviceLabel']?.toString() ?? 'this device',
+                      tx(session['deviceLabel']?.toString() ?? 'this device'),
                     ),
                     subtitle: Text(
-                      session['current'] == true
+                      tx(session['current'] == true
                           ? tr('thisDevice')
-                          : session['lastUsedAt']?.toString() ?? '',
+                          : session['lastUsedAt']?.toString() ?? ''),
                     ),
                   ),
             ],
@@ -965,16 +966,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ListTile(
               key: const Key('settings_shop_details'),
               leading: const Icon(Icons.storefront_outlined),
-              title: const Text('Shop details'),
-              subtitle: const Text('Name, address, licence and staff'),
+              title: Text(tx('Shop details')),
+              subtitle: Text(tx('Name, address, licence and staff')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).pushNamed('/shop'),
             ),
             ListTile(
               key: const Key('settings_reminders'),
               leading: const Icon(Icons.chat_outlined),
-              title: const Text('Reminder & WhatsApp settings'),
-              subtitle: const Text('When and how customers are reminded'),
+              title: Text(tx('Reminder & WhatsApp settings')),
+              subtitle: Text(tx('When and how customers are reminded')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -985,8 +986,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ListTile(
               key: const Key('settings_sync'),
               leading: const Icon(Icons.cloud_sync_outlined),
-              title: const Text('Sync status'),
-              subtitle: const Text('Offline changes waiting to upload'),
+              title: Text(tx('Sync status')),
+              subtitle: Text(tx('Offline changes waiting to upload')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).pushNamed('/offline-sync'),
             ),
@@ -996,9 +997,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // popup and the action-required emails.
           ListTile(
             leading: const Icon(Icons.assignment_turned_in_outlined),
-            title: const Text('Account setup'),
-            subtitle: const Text(
-              'Finish the steps still required for your account',
+            title: Text(tx('Account setup')),
+            subtitle: Text(
+              tx('Finish the steps still required for your account'),
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).pushNamed('/account-setup'),
@@ -1007,17 +1008,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // whether the SMTP hand-off worked.
           ListTile(
             leading: const Icon(Icons.outbox_outlined),
-            title: const Text('Email history'),
-            subtitle: const Text(
-              'Credentials, welcome and issue emails sent to you',
+            title: Text(tx('Email history')),
+            subtitle: Text(
+              tx('Credentials, welcome and issue emails sent to you'),
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).pushNamed('/email-history'),
           ),
           SwitchListTile(
             secondary: const Icon(Icons.notifications_outlined),
-            title: Text(tr('notifications')),
-            subtitle: const Text('Show in-app activity notifications'),
+            title: Text(tx(tr('notifications'))),
+            subtitle: Text(tx('Show in-app activity notifications')),
             value: _notificationsEnabled,
             onChanged: (value) {
               setState(() => _notificationsEnabled = value);
@@ -1026,7 +1027,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           SwitchListTile(
             secondary: const Icon(Icons.volume_up_outlined),
-            title: Text(tr('notificationSounds')),
+            title: Text(tx(tr('notificationSounds'))),
             value: _notificationSoundsEnabled,
             onChanged: (value) {
               setState(() => _notificationSoundsEnabled = value);
@@ -1038,11 +1039,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Card(
             child: ListTile(
               leading: const Icon(Icons.workspace_premium_outlined),
-              title: Text(tr('plan')),
+              title: Text(tx(tr('plan'))),
               subtitle: Text(
-                _currentPlan.isEmpty
+                tx(_currentPlan.isEmpty
                     ? 'Loading plan...'
-                    : 'Current: $_currentPlan · Tap to change',
+                    : tx('Current: $_currentPlan · Tap to change')),
               ),
               trailing: _isSavingPlan
                   ? const SizedBox.square(
@@ -1055,7 +1056,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           ExpansionTile(
             leading: const Icon(Icons.lock_outline),
-            title: Text(tr('changePassword')),
+            title: Text(tx(tr('changePassword'))),
             childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: [
               Form(
@@ -1068,7 +1069,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: Text(
-                            _error!,
+                            tx(_error!),
                             style: const TextStyle(color: Colors.red),
                           ),
                         ),
@@ -1123,7 +1124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : Text(tr('updatePassword')),
+                            : Text(tx(tr('updatePassword'))),
                       ),
                     ),
                   ],
@@ -1136,8 +1137,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (_isAdmin)
             ListTile(
               leading: const Icon(Icons.fact_check_outlined),
-              title: const Text('Issue reports'),
-              subtitle: const Text('Monitor and resolve owner reports'),
+              title: Text(tx('Issue reports')),
+              subtitle: Text(tx('Monitor and resolve owner reports')),
               onTap: () => Navigator.of(context).pushNamed('/admin-issues'),
             )
           else
@@ -1145,23 +1146,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ListTile(
               key: const Key('settings_help'),
               leading: const Icon(Icons.help_outline),
-              title: const Text('Help / Report an issue'),
-              subtitle: const Text('Ask for help or tell us about a problem'),
+              title: Text(tx('Help / Report an issue')),
+              subtitle: Text(tx('Ask for help or tell us about a problem')),
               onTap: () => Navigator.of(context).pushNamed('/support'),
             ),
           ListTile(
             leading: const Icon(Icons.description_outlined),
-            title: const Text('Terms of Use'),
+            title: Text(tx('Terms of Use')),
             onTap: () => Navigator.of(context).pushNamed('/terms'),
           ),
           ListTile(
             leading: const Icon(Icons.privacy_tip_outlined),
-            title: const Text('Privacy Policy'),
+            title: Text(tx('Privacy Policy')),
             onTap: () => Navigator.of(context).pushNamed('/privacy'),
           ),
           ListTile(
             leading: const Icon(Icons.logout),
-            title: Text(tr('logOut')),
+            title: Text(tx(tr('logOut'))),
             onTap: _signOut,
           ),
         ],
@@ -1189,7 +1190,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     Builder(
                       builder: (ctx) => IconButton(
-                        tooltip: 'All Modules',
+                        tooltip: tx('All Modules'),
                         icon: const Icon(Icons.apps_rounded, color: Colors.white),
                         onPressed: () => Scaffold.of(ctx).openDrawer(),
                       ),
@@ -1199,7 +1200,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        tr('appTitle'),
+                        tx(tr('appTitle')),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 18,
@@ -1233,7 +1234,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: FilledButton.icon(
                   onPressed: () => Navigator.of(context).pushNamed('/new-bill'),
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('New Bill'),
+                  label: Text(tx('New Bill')),
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF0B4F3A),
                     padding: const EdgeInsets.symmetric(vertical: 12),

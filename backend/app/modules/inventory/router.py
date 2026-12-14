@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, File, Query, UploadFile
 
 from app.common.deps import get_current_user, get_db
 from app.common.store_scope import resolve_store_id
+from app.common import ocr
 from app.core.errors import ApiError
 from app.db.serialize import serialize
 from app.modules.inventory import service, templates
@@ -123,13 +124,17 @@ async def scan_bill(
     user: dict[str, Any] = Depends(get_current_user),
     db: Any = Depends(get_db),
 ) -> Any:
-    if file.content_type is None or not file.content_type.startswith("image/"):
-        raise ApiError(400, "INVALID_FILE_TYPE", "Choose an image file")
+    filename = file.filename or "upload.png"
+    is_image = bool(file.content_type and file.content_type.startswith("image/"))
+    if not is_image and not ocr.is_supported_scan_file(filename):
+        raise ApiError(400, "INVALID_FILE_TYPE", "Choose a photo or a PDF of the bill")
+    if is_image and not ocr.is_supported_scan_file(filename):
+        filename = "upload.png"
     data = await file.read(10 * 1024 * 1024 + 1)
     if len(data) > 10 * 1024 * 1024:
-        raise ApiError(400, "FILE_TOO_LARGE", "Image must be 10 MB or smaller")
+        raise ApiError(400, "FILE_TOO_LARGE", "File must be 10 MB or smaller")
     store_id = await resolve_store_id(db, user, storeId)
-    result = await service.scan_bill_image(db, store_id, str(user["sub"]), data)
+    result = await service.scan_bill_image(db, store_id, str(user["sub"]), data, filename)
     result["lines"] = result.pop("items")
     return serialize(result)
 

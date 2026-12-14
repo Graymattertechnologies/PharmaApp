@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
 import '../utils/toast.dart';
+import '../l10n/catalog.dart';
 
 /// Full history of the emails the app sent: who they went to, which template
 /// triggered them and whether the SMTP hand-off succeeded. Every attempt is
@@ -110,7 +111,7 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
       if (!mounted) return;
       AppToast.show(
         context,
-        status == 'SENT' ? 'Email sent again' : 'Resend status: $status',
+        status == 'SENT' ? 'Email sent again' : tx('Resend status: $status'),
         success: status == 'SENT',
       );
       await _load();
@@ -134,21 +135,21 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
     final address = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Send a test email'),
+        title: Text(tx('Send a test email')),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(labelText: 'Send to'),
+          decoration: InputDecoration(labelText: tx('Send to')),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
+            child: Text(tx('Cancel')),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('Send'),
+            child: Text(tx('Send')),
           ),
         ],
       ),
@@ -175,8 +176,8 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
       AppToast.show(
         context,
         status == 'SENT'
-            ? 'Test email sent to $address'
-            : 'Test email status: $status',
+            ? tx('Test email sent to $address')
+            : tx('Test email status: $status'),
         success: status == 'SENT',
       );
       await _load();
@@ -229,8 +230,8 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
     if (parsed == null) return '';
     final diff = DateTime.now().difference(parsed.toLocal());
     if (diff.inMinutes < 1) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
-    if (diff.inHours < 24) return '${diff.inHours} hr ago';
+    if (diff.inMinutes < 60) return tx('${diff.inMinutes} min ago');
+    if (diff.inHours < 24) return tx('${diff.inHours} hr ago');
     return parsed.toLocal().toIso8601String().substring(0, 10);
   }
 
@@ -239,11 +240,11 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
     final configured = _smtp['configured'] == true;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Email history'),
+        title: Text(tx('Email history')),
         actions: [
           if (_isAdmin)
             IconButton(
-              tooltip: 'Send a test email',
+              tooltip: tx('Send a test email'),
               icon: _busy
                   ? const SizedBox.square(
                       dimension: 18,
@@ -285,9 +286,9 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      configured
+                      tx(configured
                           ? 'SMTP ready: ${_smtp['host']}:${_smtp['port']} · from ${_smtp['fromEmail']}'
-                          : 'SMTP is not configured. Emails are recorded in this history but not delivered.',
+                          : 'SMTP is not configured. Emails are recorded in this history but not delivered.'),
                       style: const TextStyle(fontSize: 12),
                     ),
                   ),
@@ -305,7 +306,7 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(filter ?? 'All'),
+                        label: Text(tx(filter ?? 'All')),
                         selected: _statusFilter == filter,
                         onSelected: (_) {
                           setState(() => _statusFilter = filter);
@@ -325,18 +326,18 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(_error!, textAlign: TextAlign.center),
+                        Text(tx(_error!), textAlign: TextAlign.center),
                         const SizedBox(height: 12),
                         FilledButton.icon(
                           onPressed: _load,
                           icon: const Icon(Icons.refresh),
-                          label: const Text('Retry'),
+                          label: Text(tx('Retry')),
                         ),
                       ],
                     ),
                   )
                 : _items.isEmpty
-                ? const Center(
+                ? Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
                       child: Column(
@@ -344,9 +345,9 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
                         children: [
                           Icon(Icons.mail_outline, size: 48),
                           SizedBox(height: 12),
-                          Text('No emails yet'),
+                          Text(tx('No emails yet')),
                           Text(
-                            'Credentials, first-login and issue emails show up here.',
+                            tx('Credentials, first-login and issue emails show up here.'),
                           ),
                         ],
                       ),
@@ -371,7 +372,7 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
                               color: _statusColor(status),
                             ),
                             title: Text(
-                              item['subject']?.toString() ?? 'Email',
+                              tx(item['subject']?.toString() ?? 'Email'),
                               style: const TextStyle(fontWeight: FontWeight.w600),
                             ),
                             subtitle: Column(
@@ -383,7 +384,7 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  _timeLabel(item['createdAt']?.toString()),
+                                  tx(_timeLabel(item['createdAt']?.toString())),
                                   style: const TextStyle(
                                     fontSize: 11,
                                     color: Color(0xFF64748B),
@@ -392,7 +393,7 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
                                 if (item['errorMessage'] != null &&
                                     item['errorMessage'].toString().isNotEmpty)
                                   Text(
-                                    item['errorMessage'].toString(),
+                                    tx(item['errorMessage'].toString()),
                                     style: const TextStyle(
                                       fontSize: 11,
                                       color: Color(0xFFDC2626),
@@ -416,7 +417,7 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(
-                                    status,
+                                    tx(status),
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
@@ -426,7 +427,7 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
                                 ),
                                 if (_isAdmin)
                                   IconButton(
-                                    tooltip: 'Send again',
+                                    tooltip: tx('Send again'),
                                     icon: const Icon(Icons.refresh, size: 18),
                                     onPressed: _busy
                                         ? null
@@ -451,7 +452,7 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(item['subject']?.toString() ?? 'Email'),
+        title: Text(tx(item['subject']?.toString() ?? 'Email')),
         content: SizedBox(
           width: 460,
           child: SingleChildScrollView(
@@ -465,13 +466,13 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
                 _detail('Sent at', item['sentAt']?.toString()),
                 if (preview.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  const Text(
-                    'Preview',
+                  Text(
+                    tx('Preview'),
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
                   ),
                   const SizedBox(height: 4),
                   SelectableText(
-                    preview,
+                    tx(preview),
                     style: const TextStyle(fontSize: 12),
                   ),
                 ],
@@ -482,7 +483,7 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close'),
+            child: Text(tx('Close')),
           ),
         ],
       ),
@@ -499,7 +500,7 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
           SizedBox(
             width: 90,
             child: Text(
-              label,
+              tx(label),
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -507,7 +508,7 @@ class _EmailHistoryScreenState extends State<EmailHistoryScreen> {
               ),
             ),
           ),
-          Expanded(child: SelectableText(value)),
+          Expanded(child: SelectableText(tx(value))),
         ],
       ),
     );

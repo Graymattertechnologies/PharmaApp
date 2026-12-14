@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 import '../theme/text_styles.dart';
@@ -62,7 +63,7 @@ class QuantityStepper extends StatelessWidget {
               ),
               if (unitLabel != null)
                 Text(
-                  unitLabel!,
+                  tx(unitLabel!),
                   style: AppTypography.caption.copyWith(fontSize: 10),
                 ),
             ],

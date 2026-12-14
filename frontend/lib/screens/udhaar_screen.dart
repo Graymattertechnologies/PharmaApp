@@ -15,6 +15,8 @@ import '../widgets/app_back_header.dart';
 import 'customers_list_screen.dart';
 import 'customer_profile_screen.dart';
 import 'udhaar_reminder_flow_screen.dart';
+import '../l10n/strings.dart';
+import '../l10n/catalog.dart';
 
 String _money(num value) => '\u20B9${NumberFormat('#,##0.##', 'en_IN').format(value)}';
 String _prettyDate(String? value) {
@@ -146,7 +148,7 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
     );
     if (result == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Payment collected for ${customer.customerName}')),
+        SnackBar(content: Text(tx('Payment collected for ${customer.customerName}'))),
       );
     }
   }
@@ -213,7 +215,7 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
     ));
     if (recorded != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppScope.of(context).strings.remindersRecorded(recorded))),
+        SnackBar(content: Text(tx(AppScope.of(context).strings.remindersRecorded(recorded)))),
       );
       await _load();
     }
@@ -251,14 +253,14 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
     final colors = Theme.of(context).colorScheme;
     final data = _data;
     return Scaffold(
-      appBar: AppBar(title: Text(strings.udhaarBook), actions: const [LanguageToggleButton()]),
+      appBar: AppBar(title: Text(tx(strings.udhaarBook)), actions: const [LanguageToggleButton()]),
       body: _loading && data == null
           ? const Center(child: CircularProgressIndicator())
           : _error != null && data == null
               ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text('${strings.offline}: $_error', textAlign: TextAlign.center),
                   const SizedBox(height: 12),
-                  FilledButton(onPressed: _load, child: Text(strings.retry)),
+                  FilledButton(onPressed: _load, child: Text(tx(strings.retry))),
                 ]))
               : RefreshIndicator(
                   onRefresh: _load,
@@ -266,9 +268,9 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
                     padding: const EdgeInsets.fromLTRB(14, 12, 14, 72),
                     children: [
                       SegmentedButton<bool>(
-                        segments: const [
-                          ButtonSegment(value: false, label: Text('Active Udhaar')),
-                          ButtonSegment(value: true, label: Text('Collection History')),
+                        segments: [
+                          ButtonSegment(value: false, label: Text(tx('Active Udhaar'))),
+                          ButtonSegment(value: true, label: Text(tx('Collection History'))),
                         ],
                         selected: {_showHistory},
                         onSelectionChanged: (selection) {
@@ -282,45 +284,45 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
                           const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
                         else if (_historyError != null && _history.isEmpty)
                           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
-                            Text('Could not load Collection History: $_historyError'),
-                            TextButton(onPressed: _loadHistory, child: const Text('Retry')),
+                            Text(tx('Could not load Collection History: $_historyError')),
+                            TextButton(onPressed: _loadHistory, child: Text(tx('Retry'))),
                           ])))
                         else if (_history.isEmpty)
-                          const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('No collections recorded yet')))
+                          Card(child: Padding(padding: EdgeInsets.all(20), child: Text(tx('No collections recorded yet'))))
                         else
                           ..._history.map((row) => Card(child: ListTile(
                             leading: const Icon(Icons.payments_outlined),
-                            title: Text((row['customer_name'] as String?)?.trim().isNotEmpty == true
+                            title: Text(tx((row['customer_name'] as String?)?.trim().isNotEmpty == true
                                 ? row['customer_name'] as String
-                                : (row['customer_id'] as String? ?? 'Customer')),
-                            subtitle: Text(_collectionDetails(row)),
+                                : (row['customer_id'] as String? ?? 'Customer'))),
+                            subtitle: Text(tx(_collectionDetails(row))),
                             isThreeLine: (row['note'] as String?)?.trim().isNotEmpty == true,
                           )))
                       else ...[
                       _summaryCard(context, data!),
                       const SizedBox(height: 14),
                       Row(children: [
-                        Expanded(child: Text(strings.t('Outstanding customers', 'Outstanding customers'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+                        Expanded(child: Text(tx(strings.t('Outstanding customers', 'Outstanding customers')), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
                         DropdownButton<String>(
                           value: _sort,
                           underline: const SizedBox.shrink(),
                           items: [
-                            DropdownMenuItem(value: 'oldest', child: Text(strings.mostOverdue)),
-                            DropdownMenuItem(value: 'amount', child: Text(strings.highestAmount)),
-                            DropdownMenuItem(value: 'recent', child: Text(strings.recentlyAdded)),
+                            DropdownMenuItem(value: 'oldest', child: Text(tx(strings.mostOverdue))),
+                            DropdownMenuItem(value: 'amount', child: Text(tx(strings.highestAmount))),
+                            DropdownMenuItem(value: 'recent', child: Text(tx(strings.recentlyAdded))),
                           ],
                           onChanged: (value) { if (value != null) setState(() => _sort = value); },
                         ),
                       ]),
                       const SizedBox(height: 8),
                       if (data.items.isEmpty)
-                        Card(child: Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(strings.noOutstandingUdhaar))))
+                        Card(child: Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tx(strings.noOutstandingUdhaar)))))
                       else
                         ..._sortedItems(data).map((customer) => Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: _customerTile(context, customer, data.overdueAfterDays),
                         )),
-                      if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text('Could not refresh: $_error', style: TextStyle(color: colors.error))),
+                      if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(tx('Could not refresh: $_error'), style: TextStyle(color: colors.error))),
                       ],
                     ],
                   ),
@@ -339,9 +341,9 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
                   child: FilledButton.icon(
                     onPressed: _bulkEligibleCustomers().isEmpty ? null : _sendRemindersGuided,
                     icon: const Icon(Icons.chat_bubble_outline),
-                    label: Text(_bulkEligibleCustomers().isEmpty
+                    label: Text(tx(_bulkEligibleCustomers().isEmpty
                         ? strings.noUdhaarRemindersToSend
-                        : strings.sendUdhaarReminders(_bulkEligibleCustomers().length)),
+                        : strings.sendUdhaarReminders(_bulkEligibleCustomers().length))),
                   ),
                 ),
               ),
@@ -362,14 +364,14 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text(strings.pendingFrom(data.customerCount), style: TextStyle(color: colors.onPrimary.withValues(alpha: .9)))),
-            FilledButton.tonalIcon(onPressed: _add, icon: const Icon(Icons.add, size: 18), label: Text(strings.add)),
+            Expanded(child: Text(tx(strings.pendingFrom(data.customerCount)), style: TextStyle(color: colors.onPrimary.withValues(alpha: .9)))),
+            FilledButton.tonalIcon(onPressed: _add, icon: const Icon(Icons.add, size: 18), label: Text(tx(strings.add))),
           ]),
           const SizedBox(height: 8),
-          Text(_money(data.totalOutstanding), style: TextStyle(color: colors.onPrimary, fontSize: 30, fontWeight: FontWeight.w800)),
+          Text(tx(_money(data.totalOutstanding)), style: TextStyle(color: colors.onPrimary, fontSize: 30, fontWeight: FontWeight.w800)),
           if (data.overdueCount > 0) ...[
             const SizedBox(height: 8),
-            Text(strings.t('${data.overdueCount} overdue over ${data.overdueAfterDays} days', '${data.overdueCount} overdue over ${data.overdueAfterDays} days'), style: TextStyle(color: colors.onPrimary.withValues(alpha: .88))),
+            Text(tx(strings.t(tx('${data.overdueCount} overdue over ${data.overdueAfterDays} days'), tx('${data.overdueCount} overdue over ${data.overdueAfterDays} days'))), style: TextStyle(color: colors.onPrimary.withValues(alpha: .88))),
           ],
         ]),
       ),
@@ -396,7 +398,7 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(customer.customerName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(tx(customer.customerName), style: const TextStyle(fontWeight: FontWeight.w700)),
                   if ((customer.address ?? '').trim().isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Row(
@@ -405,7 +407,7 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
                         const SizedBox(width: 3),
                         Expanded(
                           child: Text(
-                            customer.address!,
+                            tx(customer.address!),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
@@ -415,11 +417,11 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
                     ),
                   ],
                   const SizedBox(height: 4),
-                  Text('Outstanding: ${_money(customer.outstandingBalance)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(tx('Outstanding: ${_money(customer.outstandingBalance)}'), style: const TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   Text('${strings.since} ${_prettyDate(customer.pendingSince)} · ${strings.daysPending(customer.pendingDays)}', style: TextStyle(color: overdue ? colors.error : colors.onSurfaceVariant, fontSize: 12)),
                   if (remindedDays != null)
-                    Text(strings.remindedDaysAgo(remindedDays), style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
+                    Text(tx(strings.remindedDaysAgo(remindedDays)), style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
                 ]),
               ),
             ),
@@ -431,7 +433,7 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
                 : () => _collectPayment(customer),
             child: _collectingCustomerIds.contains(customer.customerId)
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Paid'),
+                : Text(tx('Paid')),
           ),
         ]),
       ),
@@ -450,27 +452,18 @@ class _CustomerDraft {
   const _CustomerDraft(
     this.name,
     this.mobile, {
-    this.houseNo = '',
-    this.streetArea = '',
-    this.villageTown = '',
-    this.city = '',
+    this.address = '',
     this.pinCode = '',
   });
 
   final String name;
   final String mobile;
-  final String houseNo;
-  final String streetArea;
-  final String villageTown;
-  final String city;
+  final String address;
   final String pinCode;
 
+  /// The address as one line, with the PIN code at the end.
   String? get formattedAddress {
-    final parts = [houseNo, streetArea, villageTown, city]
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toList();
-    var joined = parts.join(', ');
+    var joined = address.trim();
     final pin = pinCode.trim();
     if (pin.isNotEmpty) {
       joined = joined.isEmpty ? pin : '$joined - $pin';
@@ -511,10 +504,7 @@ class _AddCustomerDialog extends StatefulWidget {
 class _AddCustomerDialogState extends State<_AddCustomerDialog> {
   late final TextEditingController _name;
   late final TextEditingController _phone;
-  late final TextEditingController _houseNo;
-  late final TextEditingController _streetArea;
-  late final TextEditingController _villageTown;
-  late final TextEditingController _city;
+  late final TextEditingController _address;
   late final TextEditingController _pinCode;
   String? _validationError;
 
@@ -523,18 +513,24 @@ class _AddCustomerDialogState extends State<_AddCustomerDialog> {
     super.initState();
     _name = TextEditingController(text: widget.initialName);
     _phone = TextEditingController(text: widget.initialMobile);
-    _houseNo = TextEditingController(text: widget.initialHouseNo);
-    _streetArea = TextEditingController(
-      text: widget.initialStreetArea.isNotEmpty
-          ? widget.initialStreetArea
-          : (widget.initialHouseNo.isEmpty &&
-                  widget.initialVillageTown.isEmpty &&
-                  widget.initialCity.isEmpty
-              ? widget.initialAddress
-              : ''),
-    );
-    _villageTown = TextEditingController(text: widget.initialVillageTown);
-    _city = TextEditingController(text: widget.initialCity);
+    // One address field. Older customers saved in parts are shown joined up.
+    final parts = [
+      widget.initialHouseNo,
+      widget.initialStreetArea,
+      widget.initialVillageTown,
+      widget.initialCity,
+    ].map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    var address = parts.join(', ');
+    if (address.isEmpty) {
+      address = widget.initialAddress.trim();
+      final pin = widget.initialPinCode.trim();
+      if (pin.isNotEmpty && address.endsWith(pin)) {
+        address = address
+            .substring(0, address.length - pin.length)
+            .replaceFirst(RegExp(r'[\s,-]+$'), '');
+      }
+    }
+    _address = TextEditingController(text: address);
     _pinCode = TextEditingController(text: widget.initialPinCode);
   }
 
@@ -542,10 +538,7 @@ class _AddCustomerDialogState extends State<_AddCustomerDialog> {
   void dispose() {
     _name.dispose();
     _phone.dispose();
-    _houseNo.dispose();
-    _streetArea.dispose();
-    _villageTown.dispose();
-    _city.dispose();
+    _address.dispose();
     _pinCode.dispose();
     super.dispose();
   }
@@ -554,7 +547,7 @@ class _AddCustomerDialogState extends State<_AddCustomerDialog> {
   Widget build(BuildContext context) {
     final strings = widget.strings;
     return AlertDialog(
-      title: Text(widget.isEditAddress ? 'Edit customer address' : strings.addNewCustomer),
+      title: Text(tx(widget.isEditAddress ? 'Edit customer address' : strings.addNewCustomer)),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -574,62 +567,31 @@ class _AddCustomerDialogState extends State<_AddCustomerDialog> {
               ),
               const SizedBox(height: 12),
             ],
-            Text(
-              'Address details',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
             TextField(
-              controller: _houseNo,
-              decoration: const InputDecoration(
-                labelText: 'House / Door Number',
-                hintText: 'e.g. 12-4-56',
+              controller: _address,
+              keyboardType: TextInputType.streetAddress,
+              textCapitalization: TextCapitalization.words,
+              minLines: 1,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: tx('Address'),
+                hintText: tx('e.g. 12-4-56, MG Road, Gandhi Nagar'),
               ),
             ),
             const SizedBox(height: 8),
             TextField(
-              controller: _streetArea,
-              decoration: const InputDecoration(
-                labelText: 'Street / Area',
-                hintText: 'e.g. MG Road, Gandhi Nagar',
+              controller: _pinCode,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              decoration: InputDecoration(
+                labelText: tx('PIN Code'),
+                counterText: '',
               ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _villageTown,
-              decoration: const InputDecoration(
-                labelText: 'Village / Town',
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: TextField(
-                    controller: _city,
-                    decoration: const InputDecoration(labelText: 'City'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 2,
-                  child: TextField(
-                    controller: _pinCode,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    decoration: const InputDecoration(
-                      labelText: 'PIN Code',
-                      counterText: '',
-                    ),
-                  ),
-                ),
-              ],
             ),
             if (_validationError != null) ...[
               const SizedBox(height: 8),
               Text(
-                _validationError!,
+                tx(_validationError!),
                 style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12),
               ),
             ],
@@ -637,7 +599,7 @@ class _AddCustomerDialogState extends State<_AddCustomerDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(strings.cancel)),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tx(strings.cancel))),
         FilledButton(
           onPressed: () {
             final customerName = _name.text.trim();
@@ -662,15 +624,12 @@ class _AddCustomerDialogState extends State<_AddCustomerDialog> {
               _CustomerDraft(
                 customerName,
                 digits,
-                houseNo: _houseNo.text.trim(),
-                streetArea: _streetArea.text.trim(),
-                villageTown: _villageTown.text.trim(),
-                city: _city.text.trim(),
+                address: _address.text.trim(),
                 pinCode: pin,
               ),
             );
           },
-          child: Text(strings.save),
+          child: Text(tx(strings.save)),
         ),
       ],
     );
@@ -737,13 +696,9 @@ class _AddUdhaarScreenState extends State<AddUdhaarScreen> {
         'honorific': true,
         'mobile': digits.isEmpty ? null : digits,
         'whatsapp_same': digits.isNotEmpty,
-        'reminder_language': strings.isTelugu ? 'te' : 'en',
+        'reminder_language': AppLanguage.current,
         'whatsapp_consent': digits.isNotEmpty,
         if (draft.formattedAddress != null) 'address': draft.formattedAddress,
-        if (draft.houseNo.isNotEmpty) 'house_no': draft.houseNo,
-        if (draft.streetArea.isNotEmpty) 'street_area': draft.streetArea,
-        if (draft.villageTown.isNotEmpty) 'village_town': draft.villageTown,
-        if (draft.city.isNotEmpty) 'city': draft.city,
         if (draft.pinCode.isNotEmpty) 'pin_code': draft.pinCode,
       });
       if (mounted) await _loadCustomers(selectId: customer.id);
@@ -781,13 +736,13 @@ class _AddUdhaarScreenState extends State<AddUdhaarScreen> {
     }
   }
 
-  void _toast(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  void _toast(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx(message))));
 
   @override
   Widget build(BuildContext context) {
     final strings = AppScope.of(context).strings;
     return Scaffold(
-      appBar: AppBackHeader(title: Text(strings.addUdhaar), actions: const [LanguageToggleButton()]),
+      appBar: AppBackHeader(title: Text(tx(strings.addUdhaar)), actions: const [LanguageToggleButton()]),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(16), children: [
@@ -795,7 +750,7 @@ class _AddUdhaarScreenState extends State<AddUdhaarScreen> {
                 Expanded(child: DropdownButtonFormField<String>(
                   initialValue: _customerId,
                   decoration: InputDecoration(labelText: strings.selectCustomer, border: const OutlineInputBorder()),
-                  items: _customers.map((customer) => DropdownMenuItem(value: customer.id, child: Text(customer.name, overflow: TextOverflow.ellipsis))).toList(),
+                  items: _customers.map((customer) => DropdownMenuItem(value: customer.id, child: Text(tx(customer.name), overflow: TextOverflow.ellipsis))).toList(),
                   onChanged: (value) => setState(() => _customerId = value),
                 )),
                 IconButton(onPressed: _addCustomer, tooltip: strings.addNewCustomer, icon: const Icon(Icons.person_add_alt_1)),
@@ -819,7 +774,7 @@ class _AddUdhaarScreenState extends State<AddUdhaarScreen> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            addr,
+                            tx(addr),
                             style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                         ),
@@ -833,7 +788,7 @@ class _AddUdhaarScreenState extends State<AddUdhaarScreen> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
                 onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(labelText: '${strings.amount} (\u20B9)', prefixText: '\u20B9 ', border: const OutlineInputBorder()),
+                decoration: InputDecoration(labelText: '${strings.amount} (\u20B9)', prefixText: tx('\u20B9 '), border: const OutlineInputBorder()),
               ),
               const SizedBox(height: 14),
               OutlinedButton.icon(onPressed: _pickDate, icon: const Icon(Icons.calendar_today_outlined), label: Text('${strings.date}: ${DateFormat('d MMM yyyy').format(_date)}')),
@@ -844,7 +799,7 @@ class _AddUdhaarScreenState extends State<AddUdhaarScreen> {
         padding: const EdgeInsets.all(14),
         child: SizedBox(height: 48, child: FilledButton(
           onPressed: !_loading && _customerId != null && _amount.text.trim().isNotEmpty && !_saving ? _save : null,
-          child: Text(_saving ? strings.saving : strings.addUdhaar),
+          child: Text(tx(_saving ? strings.saving : strings.addUdhaar)),
         )),
       )),
     );
@@ -951,16 +906,16 @@ class _CollectPaymentDialogState extends State<_CollectPaymentDialog> {
         ? widget.outstandingBalance
         : double.tryParse(_amount.text.trim()) ?? 0;
     return AlertDialog(
-      title: const Text('Collect Payment'),
+      title: Text(tx('Collect Payment')),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Customer: ${widget.customerName}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text(tx('Customer: ${widget.customerName}'), style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
-        Text('Outstanding: ${_money(widget.outstandingBalance)}'),
+        Text(tx('Outstanding: ${_money(widget.outstandingBalance)}')),
         const SizedBox(height: 12),
         SegmentedButton<_PaymentKind>(
-          segments: const [
-            ButtonSegment(value: _PaymentKind.part, label: Text('Part Payment')),
-            ButtonSegment(value: _PaymentKind.full, label: Text('Full Payment')),
+          segments: [
+            ButtonSegment(value: _PaymentKind.part, label: Text(tx('Part Payment'))),
+            ButtonSegment(value: _PaymentKind.full, label: Text(tx('Full Payment'))),
           ],
           selected: {_kind},
           onSelectionChanged: _saving ? null : (value) => setState(() { _kind = value.first; _submitted = false; }),
@@ -973,20 +928,20 @@ class _CollectPaymentDialogState extends State<_CollectPaymentDialog> {
             onChanged: (_) => setState(() {}),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
-            decoration: InputDecoration(labelText: 'Amount Paid', prefixText: '\u20B9 ', errorText: _amountError),
+            decoration: InputDecoration(labelText: tx('Amount Paid'), prefixText: tx('\u20B9 '), errorText: _amountError),
           ),
         ] else ...[
           const SizedBox(height: 12),
-          Text('Full Payment: ${_money(widget.outstandingBalance)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(tx('Full Payment: ${_money(widget.outstandingBalance)}'), style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
           initialValue: _mode,
-          decoration: const InputDecoration(labelText: 'Payment Mode'),
-          items: const [
-            DropdownMenuItem(value: 'cash', child: Text('Cash')),
+          decoration: InputDecoration(labelText: tx('Payment Mode')),
+          items: [
+            DropdownMenuItem(value: 'cash', child: Text(tx('Cash'))),
             DropdownMenuItem(value: 'upi', child: Text('UPI')),
-            DropdownMenuItem(value: 'other', child: Text('Other')),
+            DropdownMenuItem(value: 'other', child: Text(tx('Other'))),
           ],
           onChanged: _saving ? null : (value) { if (value != null) setState(() => _mode = value); },
         ),
@@ -998,17 +953,17 @@ class _CollectPaymentDialogState extends State<_CollectPaymentDialog> {
         TextField(controller: _note, enabled: !_saving, decoration: InputDecoration(labelText: strings.noteOptional)),
         if (_apiError != null) ...[
           const SizedBox(height: 8),
-          Text(_apiError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          Text(tx(_apiError!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ],
       ]),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: Text(strings.cancel)),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: Text(tx(strings.cancel))),
         FilledButton.icon(
           onPressed: _saving ? null : _submit,
           icon: _saving
               ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(Icons.payments_outlined),
-          label: Text(_saving ? strings.saving : 'Collect ${_money(amount)}'),
+          label: Text(tx(_saving ? strings.saving : tx('Collect ${_money(amount)}'))),
         ),
       ],
     );
@@ -1094,7 +1049,7 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
     );
     if (result == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Payment collected for $customerName')),
+        SnackBar(content: Text(tx('Payment collected for $customerName'))),
       );
     }
   }
@@ -1106,17 +1061,17 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
       builder: (sheet) => SafeArea(child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(strings.optedOutReminder),
+          Text(tx(strings.optedOutReminder)),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: FilledButton(
               onPressed: () => Navigator.pop(sheet, true),
-              child: Text(strings.agreesAgain),
+              child: Text(tx(strings.agreesAgain)),
             )),
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton(
               onPressed: () => Navigator.pop(sheet, false),
-              child: Text(strings.close),
+              child: Text(tx(strings.close)),
             )),
           ]),
         ]),
@@ -1132,7 +1087,7 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
       await _load();
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.retry)),
+        SnackBar(content: Text(tx(strings.retry))),
       );
     }
   }
@@ -1144,13 +1099,13 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
       builder: (sheet) => SafeArea(child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(strings.invalidPhoneReason),
+          Text(tx(strings.invalidPhoneReason)),
           const SizedBox(height: 8),
           SizedBox(width: double.infinity, child: FilledButton(
             onPressed: () => Navigator.pop(sheet, true),
-            child: Text(strings.editCustomer),
+            child: Text(tx(strings.editCustomer)),
           )),
-          TextButton(onPressed: () => Navigator.pop(sheet, false), child: Text(strings.close)),
+          TextButton(onPressed: () => Navigator.pop(sheet, false), child: Text(tx(strings.close))),
         ]),
       )),
     );
@@ -1172,17 +1127,17 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
       builder: (sheet) => SafeArea(child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(strings.alreadyRemindedSendAgain(daysAgo)),
+          Text(tx(strings.alreadyRemindedSendAgain(daysAgo))),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: FilledButton(
               onPressed: () => Navigator.pop(sheet, true),
-              child: Text(strings.sendAgain),
+              child: Text(tx(strings.sendAgain)),
             )),
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton(
               onPressed: () => Navigator.pop(sheet, false),
-              child: Text(strings.cancel),
+              child: Text(tx(strings.cancel)),
             )),
           ]),
         ]),
@@ -1197,17 +1152,17 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
       builder: (sheet) => SafeArea(child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(strings.didYouSendIt),
+          Text(tx(strings.didYouSendIt)),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: FilledButton(
               onPressed: () => Navigator.pop(sheet, true),
-              child: Text(strings.yesSent),
+              child: Text(tx(strings.yesSent)),
             )),
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton(
               onPressed: () => Navigator.pop(sheet, false),
-              child: Text(strings.notYet),
+              child: Text(tx(strings.notYet)),
             )),
           ]),
         ]),
@@ -1223,7 +1178,7 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
     if (ledger.outstandingBalance <= 0) return;
     if (!_reminderStatusLoaded) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.reminderStatusUnavailable)),
+        SnackBar(content: Text(tx(strings.reminderStatusUnavailable))),
       );
       return;
     }
@@ -1257,7 +1212,7 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
           await _showInvalidPhoneReminderSheet(customer);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(strings.couldNotOpenWhatsAppPopup)),
+            SnackBar(content: Text(tx(strings.couldNotOpenWhatsAppPopup))),
           );
         }
         return;
@@ -1271,18 +1226,18 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
         );
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.remindersRecorded(1))),
+          SnackBar(content: Text(tx(strings.remindersRecorded(1)))),
         );
         await _load();
       } on ApiException catch (error) {
         if (!mounted) return;
         if (error.code == 'UDHAAR_ALREADY_COLLECTED') {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(strings.alreadyCollected)),
+            SnackBar(content: Text(tx(strings.alreadyCollected))),
           );
           await _load();
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(strings.retry)));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx(strings.retry))));
         }
       }
     } finally {
@@ -1308,7 +1263,7 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
         child: TextButton.icon(
           onPressed: () => _showInvalidPhoneReminderSheet(customer),
           icon: const Icon(Icons.edit_outlined),
-          label: Text(strings.editCustomer),
+          label: Text(tx(strings.editCustomer)),
         ),
       );
     } else if (!_reminderStatusLoaded) {
@@ -1329,16 +1284,16 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(
-            ledger.outstandingBalance > 0 && customer?.whatsappConsent == true &&
+            tx(ledger.outstandingBalance > 0 && customer?.whatsappConsent == true &&
                     PhoneNormalizer.normalizeUdhaar(customer?.mobile) != null &&
                     _reminderStatusLoaded
                 ? strings.messageReadyToSend
-                : strings.remindOnWhatsApp,
+                : strings.remindOnWhatsApp),
             style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: 6),
           Text(
-            detail,
+            tx(detail),
             style: TextStyle(
               color: ledger.outstandingBalance <= 0 || customer?.whatsappConsent != true ||
                       PhoneNormalizer.normalizeUdhaar(customer?.mobile) == null
@@ -1349,7 +1304,7 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
           if (editButton != null) editButton,
           if (daysAgo != null) ...[
             const SizedBox(height: 6),
-            Text(strings.lastUdhaarReminder(daysAgo), style: TextStyle(color: colors.onSurfaceVariant)),
+            Text(tx(strings.lastUdhaarReminder(daysAgo)), style: TextStyle(color: colors.onSurfaceVariant)),
           ],
         ]),
       ),
@@ -1377,23 +1332,24 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
     try {
       await AppScope.of(context).api.updateCustomer(AppConfig.storeId, customer.customerId, {
         'address': draft.formattedAddress,
-        'house_no': draft.houseNo.isEmpty ? null : draft.houseNo,
-        'street_area': draft.streetArea.isEmpty ? null : draft.streetArea,
-        'village_town': draft.villageTown.isEmpty ? null : draft.villageTown,
-        'city': draft.city.isEmpty ? null : draft.city,
+        // The address is now one field; clear the old separate parts.
+        'house_no': null,
+        'street_area': null,
+        'village_town': null,
+        'city': null,
         'pin_code': draft.pinCode.isEmpty ? null : draft.pinCode,
       });
       if (mounted) {
         await _load();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Customer address updated')),
+            SnackBar(content: Text(tx('Customer address updated'))),
           );
         }
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx(error.toString()))));
       }
     }
   }
@@ -1409,32 +1365,32 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
     final ledger = _ledger;
     final name = ledger?.customer?.customerName ?? widget.initialName;
     return Scaffold(
-      appBar: AppBackHeader(title: Text(name), actions: const [LanguageToggleButton()]),
+      appBar: AppBackHeader(title: Text(tx(name)), actions: const [LanguageToggleButton()]),
       body: _loading && ledger == null
           ? const Center(child: CircularProgressIndicator())
           : _error != null && ledger == null
-              ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text('$_error'), FilledButton(onPressed: _load, child: Text(strings.retry))]))
+              ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text('$_error'), FilledButton(onPressed: _load, child: Text(tx(strings.retry)))]))
               : ListView(padding: const EdgeInsets.all(16), children: [
                   Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(strings.outstanding, style: Theme.of(context).textTheme.titleSmall),
+                    Text(tx(strings.outstanding), style: Theme.of(context).textTheme.titleSmall),
                     const SizedBox(height: 4),
-                    Text(_money(ledger?.outstandingBalance ?? 0), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+                    Text(tx(_money(ledger?.outstandingBalance ?? 0)), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
                     if (ledger != null) ...[
                       const SizedBox(height: 10),
                       const Divider(height: 1),
                       const SizedBox(height: 10),
                       Row(children: [
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('Original Udhaar', style: Theme.of(context).textTheme.bodySmall),
-                          Text(_money(ledger.originalUdhaarTotal), style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Text(tx('Original Udhaar'), style: Theme.of(context).textTheme.bodySmall),
+                          Text(tx(_money(ledger.originalUdhaarTotal)), style: const TextStyle(fontWeight: FontWeight.w700)),
                         ])),
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('Total Paid', style: Theme.of(context).textTheme.bodySmall),
-                          Text(_money(ledger.totalPaid), style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
+                          Text(tx('Total Paid'), style: Theme.of(context).textTheme.bodySmall),
+                          Text(tx(_money(ledger.totalPaid)), style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                         ])),
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('Remaining', style: Theme.of(context).textTheme.bodySmall),
-                          Text(_money(ledger.remainingBalance), style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Text(tx('Remaining'), style: Theme.of(context).textTheme.bodySmall),
+                          Text(tx(_money(ledger.remainingBalance)), style: const TextStyle(fontWeight: FontWeight.w700)),
                         ])),
                       ]),
                       if (ledger.customer != null) ...[
@@ -1448,9 +1404,9 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                (ledger.customer!.address ?? '').trim().isNotEmpty
+                                tx((ledger.customer!.address ?? '').trim().isNotEmpty
                                     ? ledger.customer!.address!
-                                    : 'No address added',
+                                    : 'No address added'),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: (ledger.customer!.address ?? '').trim().isNotEmpty
@@ -1462,7 +1418,7 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
                             TextButton.icon(
                               onPressed: () => _editAddress(ledger.customer!),
                               icon: const Icon(Icons.edit_outlined, size: 16),
-                              label: Text((ledger.customer!.address ?? '').trim().isNotEmpty ? 'Edit' : 'Add'),
+                              label: Text(tx((ledger.customer!.address ?? '').trim().isNotEmpty ? 'Edit' : 'Add')),
                             ),
                           ],
                         ),
@@ -1474,22 +1430,22 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
                     _reminderMessageCard(strings, ledger),
                     const SizedBox(height: 18),
                   ],
-                  Text(strings.t('Credit history', 'Credit history'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  Text(tx(strings.t('Credit history', 'Credit history')), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
                   if (ledger?.transactions.isEmpty ?? true)
-                    Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(strings.t('No transactions yet', 'No transactions yet'))))
+                    Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(tx(strings.t('No transactions yet', 'No transactions yet')))))
                   else
                     ...ledger!.transactions.map((transaction) => Card(
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
                         leading: Icon(transaction.isPayment ? Icons.payments_outlined : Icons.receipt_long_outlined, color: transaction.isPayment ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant),
-                        title: Text(transaction.isPayment ? strings.paymentReceived : (transaction.note?.isNotEmpty == true ? transaction.note! : strings.t('Medicines purchased', 'Medicines purchased'))),
-                        subtitle: Text(_prettyDate(transaction.date)),
+                        title: Text(tx(transaction.isPayment ? strings.paymentReceived : (transaction.note?.isNotEmpty == true ? transaction.note! : strings.t('Medicines purchased', 'Medicines purchased')))),
+                        subtitle: Text(tx(_prettyDate(transaction.date))),
                         trailing: Text('${transaction.isPayment ? '−' : '+'}${_money(transaction.amount)}', style: TextStyle(fontWeight: FontWeight.w700, color: transaction.isPayment ? Theme.of(context).colorScheme.primary : null)),
                       ),
                     )),
                   const SizedBox(height: 10),
-                  Card(color: Theme.of(context).colorScheme.secondaryContainer, child: ListTile(title: Text(strings.remainingBalance), trailing: Text(_money(ledger?.outstandingBalance ?? 0), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)))),
+                  Card(color: Theme.of(context).colorScheme.secondaryContainer, child: ListTile(title: Text(tx(strings.remainingBalance)), trailing: Text(tx(_money(ledger?.outstandingBalance ?? 0)), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)))),
                 ]),
       bottomNavigationBar: ledger == null || ledger.customer == null
           ? null
@@ -1502,7 +1458,7 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
                         Expanded(child: FilledButton.icon(
                           onPressed: _recordPayment,
                           icon: const Icon(Icons.payments_outlined),
-                          label: Text(strings.recordPayment),
+                          label: Text(tx(strings.recordPayment)),
                         )),
                         const SizedBox(width: 8),
                         Expanded(child: OutlinedButton.icon(
@@ -1510,12 +1466,12 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
                               ? null
                               : _sendUdhaarReminder,
                           icon: const Icon(Icons.chat_bubble_outline),
-                          label: Text(_sendingReminder ? strings.saving : strings.remindOnWhatsApp),
+                          label: Text(tx(_sendingReminder ? strings.saving : strings.remindOnWhatsApp)),
                         )),
                       ])
                     : OutlinedButton(
                         onPressed: null,
-                        child: Text(strings.udhaarCollectedNothingPending),
+                        child: Text(tx(strings.udhaarCollectedNothingPending)),
                       ),
               ),
             )),

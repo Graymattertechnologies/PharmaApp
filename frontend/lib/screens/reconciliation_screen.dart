@@ -7,6 +7,7 @@ import '../data/reconciliation_repository.dart';
 import '../models/reconciliation.dart';
 import '../widgets/message_state.dart';
 import 'count_session_screen.dart';
+import '../l10n/catalog.dart';
 
 extension ReconStatusStyle on ReconStatus {
   Color get color => switch (this) {
@@ -117,7 +118,7 @@ class _ReconciliationScreenState extends State<ReconciliationScreen> {
       if (!mounted) return;
       await _openSession(r);
     } on ApiException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(e.message))));
     } finally {
       if (mounted) setState(() => _starting = false);
     }
@@ -127,7 +128,7 @@ class _ReconciliationScreenState extends State<ReconciliationScreen> {
   Widget build(BuildContext context) {
     final open = _open;
     return Scaffold(
-      appBar: AppBar(title: const Text('Reconciliation')),
+      appBar: AppBar(title: Text(tx('Reconciliation'))),
       body: RefreshIndicator(
         onRefresh: _load,
         child: CustomScrollView(
@@ -148,7 +149,7 @@ class _ReconciliationScreenState extends State<ReconciliationScreen> {
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.fact_check_outlined),
-                        label: const Text('Start new stock count'),
+                        label: Text(tx('Start new stock count')),
                       ),
               ),
             ),
@@ -174,21 +175,21 @@ class _ReconciliationScreenState extends State<ReconciliationScreen> {
         SliverToBoxAdapter(
           child: MessageState(
             icon: Icons.cloud_off,
-            title: 'Could not load stock counts',
+            title: tx('Could not load stock counts'),
             message: _error!,
-            actionLabel: 'Retry',
+            actionLabel: tx('Retry'),
             onAction: _load,
           ),
         ),
       ];
     }
     if (_items.isEmpty) {
-      return const [
+      return [
         SliverToBoxAdapter(
           child: MessageState(
             icon: Icons.fact_check_outlined,
-            title: 'No stock counts yet',
-            message: 'Start a count to compare the shelf with the system and fix differences.',
+            title: tx('No stock counts yet'),
+            message: tx('Start a count to compare the shelf with the system and fix differences.'),
           ),
         ),
       ];
@@ -228,10 +229,10 @@ class _OpenBanner extends StatelessWidget {
       elevation: 0,
       child: ListTile(
         leading: const Icon(Icons.play_circle_outline),
-        title: Text(recon.status == ReconStatus.inProgress
+        title: Text(tx(recon.status == ReconStatus.inProgress
             ? 'A stock count is in progress'
-            : 'A stock count is waiting for approval'),
-        subtitle: const Text('Finish or cancel it before starting another.'),
+            : 'A stock count is waiting for approval')),
+        subtitle: Text(tx('Finish or cancel it before starting another.')),
         trailing: const Icon(Icons.chevron_right),
         onTap: onOpen,
       ),
@@ -267,7 +268,7 @@ class _CountCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(when,
+                    child: Text(tx(when),
                         style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                   ),
                   Container(
@@ -277,7 +278,7 @@ class _CountCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: c.withValues(alpha: 0.5)),
                     ),
-                    child: Text(recon.status.label,
+                    child: Text(tx(recon.status.label),
                         style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 12)),
                   ),
                 ],
@@ -288,11 +289,11 @@ class _CountCard extends StatelessWidget {
                 '${recon.linesWithVariance > 0 ? ' · ${recon.linesWithVariance} with differences' : ''}',
                 style: theme.textTheme.bodyMedium,
               ),
-              Text('Started by ${recon.createdBy}', style: theme.textTheme.bodySmall),
+              Text(tx('Started by ${recon.createdBy}'), style: theme.textTheme.bodySmall),
               if (recon.note != null && recon.note!.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(recon.note!, style: theme.textTheme.bodySmall),
+                  child: Text(tx(recon.note!), style: theme.textTheme.bodySmall),
                 ),
             ],
           ),
@@ -321,7 +322,7 @@ class _StartDialogState extends State<_StartDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Start stock count'),
+      title: Text(tx('Start stock count')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,17 +336,17 @@ class _StartDialogState extends State<_StartDialog> {
             controller: _note,
             maxLength: 500,
             maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Note (optional)',
-              hintText: 'e.g. Monthly count, shelf A–C',
+            decoration: InputDecoration(
+              labelText: tx('Note (optional)'),
+              hintText: tx('e.g. Monthly count, shelf A–C'),
               border: OutlineInputBorder(),
             ),
           ),
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, _note.text), child: const Text('Start')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tx('Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(context, _note.text), child: Text(tx('Start'))),
       ],
     );
   }

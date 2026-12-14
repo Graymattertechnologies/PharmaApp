@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
+import '../l10n/catalog.dart';
 
 class OwnerSetupScreen extends StatefulWidget {
   const OwnerSetupScreen({super.key});
@@ -53,7 +54,7 @@ class _OwnerSetupScreenState extends State<OwnerSetupScreen> {
       if (response.statusCode != 200) {
         final message = data['message'];
         throw Exception(
-          message is String ? message : 'Could not update password',
+          message is String ? message : tx('Could not update password'),
         );
       }
       ApiSession.updateFromResponse(data);
@@ -87,7 +88,7 @@ class _OwnerSetupScreenState extends State<OwnerSetupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Set a new password'),
+        title: Text(tx('Set a new password')),
         automaticallyImplyLeading: false,
       ),
       body: Center(
@@ -100,20 +101,20 @@ class _OwnerSetupScreenState extends State<OwnerSetupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Choose a new password to secure your account.',
+                  Text(
+                    tx('Choose a new password to secure your account.'),
                     style: TextStyle(color: Color(0xFF475569)),
                   ),
                   const SizedBox(height: 20),
                   if (_error != null) ...[
-                    Text(_error!, style: const TextStyle(color: Colors.red)),
+                    Text(tx(_error!), style: const TextStyle(color: Colors.red)),
                     const SizedBox(height: 12),
                   ],
                   TextFormField(
                     controller: _newPasswordController,
                     obscureText: _obscurePasswords,
                     decoration: InputDecoration(
-                      labelText: 'New password',
+                      labelText: tx('New password'),
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
                         tooltip: _obscurePasswords
@@ -135,8 +136,8 @@ class _OwnerSetupScreenState extends State<OwnerSetupScreen> {
                   TextFormField(
                     controller: _confirmPasswordController,
                     obscureText: _obscurePasswords,
-                    decoration: const InputDecoration(
-                      labelText: 'Confirm new password',
+                    decoration: InputDecoration(
+                      labelText: tx('Confirm new password'),
                       border: OutlineInputBorder(),
                     ),
                     validator: (value) => value != _newPasswordController.text
@@ -153,7 +154,7 @@ class _OwnerSetupScreenState extends State<OwnerSetupScreen> {
                               dimension: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Save password'),
+                          : Text(tx('Save password')),
                     ),
                   ),
                 ],

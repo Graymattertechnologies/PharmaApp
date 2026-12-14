@@ -5,6 +5,7 @@ import 'package:pharmacy_app/reminders/reminder_helpers.dart';
 import '../customer_order_scope.dart';
 import '../data/special_order_models.dart';
 import '../widgets/order_widgets.dart';
+import '../../../l10n/catalog.dart';
 
 /// Opens the editable message sheet for one notification. Resolves to `true`
 /// when a sent message was recorded.
@@ -116,7 +117,7 @@ class _SendNotificationSheetState extends State<SendNotificationSheet> {
     final preview = _preview!;
     final text = _text.text.trim();
     if (text.isEmpty) {
-      messenger.showSnackBar(SnackBar(content: Text(s.messageEmpty)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(s.messageEmpty))));
       return;
     }
     // No spinner while WhatsApp opens or the confirmation dialog is up (the dialog is
@@ -125,7 +126,7 @@ class _SendNotificationSheetState extends State<SendNotificationSheet> {
     if (!mounted) return;
     if (opened != WhatsAppOpenResult.opened) {
       messenger.showSnackBar(
-        SnackBar(content: Text(opened == WhatsAppOpenResult.invalidPhone ? s.invalidPhone : s.whatsappFailed)),
+        SnackBar(content: Text(tx(opened == WhatsAppOpenResult.invalidPhone ? s.invalidPhone : s.whatsappFailed))),
       );
       return;
     }
@@ -133,24 +134,24 @@ class _SendNotificationSheetState extends State<SendNotificationSheet> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        title: Text(app.didYouSendIt),
+        title: Text(tx(app.didYouSendIt)),
         actions: [
           OutlinedButton(
             key: const Key('special_order_not_sent'),
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(app.notYet),
+            child: Text(tx(app.notYet)),
           ),
           FilledButton(
             key: const Key('special_order_yes_sent'),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(app.yesSent),
+            child: Text(tx(app.yesSent)),
           ),
         ],
       ),
     );
     if (!mounted) return;
     if (sent != true) {
-      messenger.showSnackBar(SnackBar(content: Text(s.notRecorded)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(s.notRecorded))));
       return;
     }
     if (_idempotencyKey == null || _keyText != '$_language|$text') {
@@ -168,13 +169,13 @@ class _SendNotificationSheetState extends State<SendNotificationSheet> {
         idempotencyKey: _idempotencyKey!,
       );
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(s.messageRecorded)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(s.messageRecorded))));
       Navigator.of(context).pop(true);
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _busy = false);
       final reason = s.blockedReason(error.code);
-      messenger.showSnackBar(SnackBar(content: Text(reason == error.code ? '${s.couldNotSave} ${error.message}' : reason)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(reason == error.code ? '${s.couldNotSave} ${error.message}' : reason))));
     }
   }
 
@@ -191,7 +192,7 @@ class _SendNotificationSheetState extends State<SendNotificationSheet> {
       if (!mounted) return;
       await _loadPreview(language: _language);
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(s.whatsappConsentEnabled)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(s.whatsappConsentEnabled))));
     } on ApiException catch (error) {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text('${s.couldNotSave} ${error.message}')));
@@ -214,9 +215,9 @@ class _SendNotificationSheetState extends State<SendNotificationSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(s.kindLabel(widget.kind), style: t.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+            Text(tx(s.kindLabel(widget.kind)), style: t.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
-            Text(s.kindHint(widget.kind), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+            Text(tx(s.kindHint(widget.kind)), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 16),
             if (_loading)
               const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
@@ -249,18 +250,18 @@ class _SendNotificationSheetState extends State<SendNotificationSheet> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.check_circle_outline_rounded),
-                    label: Text(s.enableWhatsappConsent),
+                    label: Text(tx(s.enableWhatsappConsent)),
                   ),
                 ],
                 const SizedBox(height: 12),
               ],
-              Text(s.messageLanguage, style: t.labelLarge),
+              Text(tx(s.messageLanguage), style: t.labelLarge),
               const SizedBox(height: 8),
               SegmentedButton<String>(
                 key: const Key('special_order_language'),
-                segments: const [
+                segments: [
                   ButtonSegment(value: 'te', label: Text('తెలుగు')),
-                  ButtonSegment(value: 'en', label: Text('English')),
+                  ButtonSegment(value: 'en', label: Text(tx('English'))),
                 ],
                 selected: {_language ?? preview.language},
                 onSelectionChanged: _busy ? null : (value) => _loadPreview(language: value.first),
@@ -269,7 +270,7 @@ class _SendNotificationSheetState extends State<SendNotificationSheet> {
               if (preview.recipientMobile != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(s.recipient(preview.recipientMobile!), style: t.bodySmall),
+                  child: Text(tx(s.recipient(preview.recipientMobile!)), style: t.bodySmall),
                 ),
               TextField(
                 key: const Key('special_order_message_text'),
@@ -285,7 +286,7 @@ class _SendNotificationSheetState extends State<SendNotificationSheet> {
                 child: TextButton.icon(
                   onPressed: preview.canSend && !_busy ? () => setState(() => _text.text = preview.text) : null,
                   icon: const Icon(Icons.restart_alt_rounded),
-                  label: Text(s.resetText),
+                  label: Text(tx(s.resetText)),
                 ),
               ),
               const SizedBox(height: 8),
@@ -295,7 +296,7 @@ class _SendNotificationSheetState extends State<SendNotificationSheet> {
                 icon: _busy
                     ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.send_rounded),
-                label: Text(s.openWhatsapp),
+                label: Text(tx(s.openWhatsapp)),
               ),
             ],
           ],

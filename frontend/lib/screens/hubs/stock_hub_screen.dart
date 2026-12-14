@@ -7,6 +7,7 @@ import '../../api_session.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/stock_health_card.dart';
 import 'hub_widgets.dart';
+import '../../l10n/catalog.dart';
 
 /// Stock tab: "What do I have?" — catalogue, batches, alerts and stock count.
 class StockHubScreen extends StatefulWidget {
@@ -77,31 +78,39 @@ class _StockHubScreenState extends State<StockHubScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const HubHeading(
-              title: 'Stock',
-              subtitle: 'What you have, what is running low and what expires',
+            HubHeading(
+              title: tx('Stock'),
+              subtitle: tx('What you have, what is running low and what expires'),
             ),
             HubTile(
               key: const Key('stock_medicines'),
               icon: Icons.medication_rounded,
-              title: 'Medicines',
-              subtitle: 'Catalogue, units and pack sizes',
+              title: tx('Medicines'),
+              subtitle: tx('Catalogue, units and pack sizes'),
               color: const Color(0xFF0B4F3A),
               onTap: () => _open('/catalogue'),
             ),
             HubTile(
+              key: const Key('stock_master_catalogue'),
+              icon: Icons.library_books_rounded,
+              title: tx('Master catalogue'),
+              subtitle: tx('2.5 lakh medicines · search, barcode, add to your shop'),
+              color: const Color(0xFF0F766E),
+              onTap: () => _open('/master-catalogue'),
+            ),
+            HubTile(
               key: const Key('stock_batches'),
               icon: Icons.inventory_2_rounded,
-              title: 'Stock & batches',
-              subtitle: 'Quantity per batch and stock history',
+              title: tx('Stock & batches'),
+              subtitle: tx('Quantity per batch and stock history'),
               color: const Color(0xFF1D4ED8),
               onTap: () => _open('/inventory'),
             ),
             HubTile(
               key: const Key('stock_low'),
               icon: Icons.trending_down_rounded,
-              title: 'Low stock',
-              subtitle: 'At or below the reorder level',
+              title: tx('Low stock'),
+              subtitle: tx('At or below the reorder level'),
               color: const Color(0xFFDC2626),
               count: _lowCount,
               onTap: () => _open('/low-stock'),
@@ -109,8 +118,8 @@ class _StockHubScreenState extends State<StockHubScreen> {
             HubTile(
               key: const Key('stock_expiring'),
               icon: Icons.event_busy_rounded,
-              title: 'Expiring soon',
-              subtitle: 'Expired or expiring within 30 days',
+              title: tx('Expiring soon'),
+              subtitle: tx('Expired or expiring within 30 days'),
               color: const Color(0xFFD97706),
               count: _expiringCount,
               onTap: () => _open('/expiry'),
@@ -118,8 +127,8 @@ class _StockHubScreenState extends State<StockHubScreen> {
             HubTile(
               key: const Key('stock_count'),
               icon: Icons.fact_check_outlined,
-              title: 'Stock count',
-              subtitle: 'Count sessions, reconciliation and disposing expired',
+              title: tx('Stock count'),
+              subtitle: tx('Count sessions, reconciliation and disposing expired'),
               color: const Color(0xFF6D28D9),
               onTap: () => _open('/reconcile'),
             ),

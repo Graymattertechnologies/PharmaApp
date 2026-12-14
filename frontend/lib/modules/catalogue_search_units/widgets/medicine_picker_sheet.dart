@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/medicine_model.dart';
 import '../services/catalogue_service.dart';
+import '../../../l10n/catalog.dart';
 
 /// Reusable Medicine Picker Bottom Sheet for selecting medicines in transactions,
 /// purchase orders, sales reports, and billing workflows.
@@ -83,9 +84,9 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
                       children: [
                         const Icon(Icons.search_rounded, color: AppTheme.primaryTeal),
                         const SizedBox(width: 10),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Select Medicine from Catalogue',
+                            tx('Select Medicine from Catalogue'),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -108,7 +109,7 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
                     child: TextField(
                       controller: _searchController,
                       decoration: InputDecoration(
-                        hintText: 'Search by medicine name, generic composition, ID...',
+                        hintText: tx('Search by medicine name, generic composition, ID...'),
                         prefixIcon: const Icon(Icons.search, size: 20, color: AppTheme.primaryTeal),
                         suffixIcon: _searchController.text.isNotEmpty
                             ? IconButton(
@@ -134,7 +135,7 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
                         return Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: ChoiceChip(
-                            label: Text(cat, style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : AppTheme.slateDark)),
+                            label: Text(tx(cat), style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : AppTheme.slateDark)),
                             selected: isSelected,
                             selectedColor: AppTheme.primaryTeal,
                             backgroundColor: AppTheme.surfaceCard,
@@ -159,7 +160,7 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
                                 const Icon(Icons.medication_outlined, size: 48, color: AppTheme.slateMuted),
                                 const SizedBox(height: 12),
                                 Text(
-                                  'No medicines found matching "${_searchController.text}"',
+                                  tx('No medicines found matching "${_searchController.text}"'),
                                   style: const TextStyle(fontSize: 13, color: AppTheme.slateMuted),
                                 ),
                               ],
@@ -191,7 +192,7 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
                                           borderRadius: BorderRadius.circular(6),
                                         ),
                                         child: Text(
-                                          med.productId,
+                                          tx(med.productId),
                                           style: const TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
@@ -205,7 +206,7 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              med.name,
+                                              tx(med.name),
                                               style: const TextStyle(
                                                 fontSize: 14,
                                                 fontWeight: FontWeight.bold,

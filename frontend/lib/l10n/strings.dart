@@ -1,4 +1,8 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+import '../core/localization/language_controller.dart';
+import '../core/offline/offline_storage.dart';
+import 'catalog.dart';
 
 /// Supported app languages: (code, English label, native label).
 const List<(String, String, String)> kSupportedLanguages = [
@@ -9,6 +13,14 @@ const List<(String, String, String)> kSupportedLanguages = [
   ('ml', 'Malayalam', 'മലയാളം'),
   ('kn', 'Kannada', 'ಕನ್ನಡ'),
 ];
+
+/// A language's name for pickers: "English", or "Hindi (हिन्दी)".
+String languageDisplayName(String code) {
+  for (final (c, label, native) in kSupportedLanguages) {
+    if (c == code) return c == 'en' ? label : '$label ($native)';
+  }
+  return 'English';
+}
 
 /// Holds the currently selected app language and notifies the whole app
 /// on change so every screen rebuilds with the new strings.
@@ -25,9 +37,33 @@ class AppLanguage {
     return 'English';
   }
 
+  static const String _storageKey = 'app_language';
+
+  /// True once the owner has picked a language on this device.
+  static bool hasSavedChoice = false;
+
+  /// Applies [code] everywhere in the app and remembers it on this device,
+  /// so the app opens in this language after a reload or a new sign-in.
   static void set(String code) {
+    _apply(code);
+    hasSavedChoice = true;
+    const OfflineStorage().write(_storageKey, current);
+  }
+
+  /// Reads the language saved on this device (called before the app starts).
+  static Future<void> restore() async {
+    final saved = await const OfflineStorage().read(_storageKey);
+    if (saved != null && saved.isNotEmpty) {
+      hasSavedChoice = true;
+      _apply(saved);
+    }
+  }
+
+  static void _apply(String code) {
     if (!kSupportedLanguages.any((l) => l.$1 == code)) code = 'en';
     current = code;
+    // The older Telugu/English screens follow the same choice.
+    LanguageController().setLocale(Locale(code));
     notifier.value = code;
   }
 }
@@ -38,7 +74,10 @@ String tr(String key) {
   final lang = _table[AppLanguage.current];
   if (lang != null && lang.containsKey(key)) return lang[key]!;
   final en = _table['en'];
-  if (en != null && en.containsKey(key)) return en[key]!;
+  if (en != null && en.containsKey(key)) {
+    // A key missing in this language: translate its English text if known.
+    return tx(en[key]!);
+  }
   return key;
 }
 

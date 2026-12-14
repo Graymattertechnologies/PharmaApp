@@ -7,6 +7,7 @@ import '../../../core/theme/text_styles.dart';
 import '../../../core/ui/metric_strip.dart';
 import '../../catalogue/screens/add_edit_medicine_screen.dart';
 import '../../purchase_orders/screens/create_po_screen.dart';
+import '../../../l10n/catalog.dart';
 
 /// Dashboard backed by the application repository with no seeded business records.
 class DashboardScreen extends StatelessWidget {
@@ -41,12 +42,12 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 MetricStrip(items: [
                   MetricItem(label: strings.lowStockCount, value: '$lowStock'),
-                  const MetricItem(label: 'Near Expiry', value: '0'),
+                  MetricItem(label: tx('Near Expiry'), value: '0'),
                   MetricItem(label: strings.openOrdersCount, value: '$openOrders'),
-                  const MetricItem(label: 'Pending Reviews', value: '0'),
+                  MetricItem(label: tx('Pending Reviews'), value: '0'),
                 ]),
                 const SizedBox(height: 18),
-                Text(strings.quickActions, style: AppTypography.section),
+                Text(tx(strings.quickActions), style: AppTypography.section),
                 const SizedBox(height: 10),
                 Row(children: [
                   _quickAction(
@@ -68,9 +69,9 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 ]),
                 const SizedBox(height: 22),
-                Text(strings.needsAttention, style: AppTypography.section),
+                Text(tx(strings.needsAttention), style: AppTypography.section),
                 const SizedBox(height: 10),
-                const Text('No pending actions.'),
+                Text(tx('No pending actions.')),
               ],
             ),
           ),
@@ -86,10 +87,10 @@ class DashboardScreen extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: AppColors.outline),
         ),
-        child: const Row(children: [
+        child: Row(children: [
           Icon(Icons.local_pharmacy_rounded, color: AppColors.matchaDeep, size: 38),
           SizedBox(width: 12),
-          Expanded(child: Text('Sri Balaji Medical Store')),
+          Expanded(child: Text(tx('Sri Balaji Medical Store'))),
         ]),
       );
 
@@ -110,7 +111,7 @@ class DashboardScreen extends StatelessWidget {
               child: Column(children: [
                 Icon(icon, color: AppColors.matchaDeep),
                 const SizedBox(height: 6),
-                Text(label, style: AppTypography.bodyStrong),
+                Text(tx(label), style: AppTypography.bodyStrong),
               ]),
             ),
           ),

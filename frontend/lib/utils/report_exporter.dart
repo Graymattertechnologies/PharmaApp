@@ -5,6 +5,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import '../l10n/catalog.dart';
 
 /// Builds and saves PDF / Excel (xlsx) reports for any tabular data.
 /// Used by the Super Admin dashboard (shops report) and inventory screens.
@@ -79,12 +80,12 @@ class ReportExporter {
         mimeType: MimeType.pdf,
       );
       messenger.showSnackBar(
-        const SnackBar(content: Text('PDF report saved')),
+        SnackBar(content: Text(tx('PDF report saved'))),
       );
     } catch (error) {
       debugPrint('PDF save failed: $error');
       messenger.showSnackBar(
-        const SnackBar(content: Text('Could not save PDF report')),
+        SnackBar(content: Text(tx('Could not save PDF report'))),
       );
     }
   }
@@ -131,12 +132,12 @@ class ReportExporter {
         mimeType: MimeType.microsoftExcel,
       );
       messenger.showSnackBar(
-        const SnackBar(content: Text('Excel report saved')),
+        SnackBar(content: Text(tx('Excel report saved'))),
       );
     } catch (error) {
       debugPrint('Excel save failed: $error');
       messenger.showSnackBar(
-        const SnackBar(content: Text('Could not save Excel report')),
+        SnackBar(content: Text(tx('Could not save Excel report'))),
       );
     }
   }

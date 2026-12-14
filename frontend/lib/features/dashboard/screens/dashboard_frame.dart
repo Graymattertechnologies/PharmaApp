@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/brand_colors.dart';
+import '../../../l10n/catalog.dart';
 
 /// The three top-level tabs from the prototype frames.
 enum DashboardTab { today, summary, purchases }
@@ -67,7 +68,7 @@ class DashboardHeader extends StatelessWidget {
         child: Align(
           alignment: Alignment.centerRight,
           child: Text(
-            statusPill.replaceFirst('● ', ''),
+            tx(statusPill.replaceFirst('● ', '')),
             style: const TextStyle(fontSize: 11, color: muted),
           ),
         ),
@@ -80,7 +81,7 @@ class DashboardHeader extends StatelessWidget {
           children: <Widget>[
             if (Navigator.of(context).canPop()) ...<Widget>[
               IconButton(
-                tooltip: 'Back',
+                tooltip: tx('Back'),
                 icon: const Icon(Icons.arrow_back, color: ink),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
@@ -93,15 +94,15 @@ class DashboardHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    (DashboardShop.name ?? '').trim().isNotEmpty ? DashboardShop.name! : storeId,
+                    tx((DashboardShop.name ?? '').trim().isNotEmpty ? DashboardShop.name! : storeId),
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
                       color: ink,
                     ),
                   ),
-                  const Text(
-                    'Today & reports',
+                  Text(
+                    tx('Today & reports'),
                     style: TextStyle(fontSize: 11, color: muted),
                   ),
                 ],
@@ -115,7 +116,7 @@ class DashboardHeader extends StatelessWidget {
                 border: Border.all(color: hairline),
               ),
               child: Text(
-                statusPill,
+                tx(statusPill),
                 style: const TextStyle(fontSize: 11, color: secondary),
               ),
             ),
@@ -134,11 +135,11 @@ class DashboardHeader extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
                         Text(
-                          switch (tab) {
+                          tx(switch (tab) {
                             DashboardTab.today => 'Today',
                             DashboardTab.summary => 'Summary',
                             DashboardTab.purchases => 'Purchases',
-                          },
+                          }),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: tab == active
@@ -206,12 +207,12 @@ class ErrorCard extends StatelessWidget {
       child: Column(
         children: <Widget>[
           Text(
-            title,
+            tx(title),
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Text(
-            message,
+            tx(message),
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 13, color: muted),
           ),
@@ -232,7 +233,7 @@ class ErrorCard extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                child: const Text('Try again'),
+                child: Text(tx('Try again')),
               ),
             ),
           ],

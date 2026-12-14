@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 
 import '../models/expiry.dart';
 
@@ -27,7 +28,7 @@ class StatusChip extends StatelessWidget {
         border: Border.all(color: c.withValues(alpha: 0.5)),
       ),
       child: Text(
-        status.label,
+        tx(status.label),
         style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 12),
       ),
     );

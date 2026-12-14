@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 import '../api/models.dart';
 import '../app_config.dart';
 import '../app_scope.dart';
@@ -46,7 +47,7 @@ class _MessagesLogScreenState extends State<MessagesLogScreen> {
     if (!mounted || result == WhatsAppOpenResult.opened) return;
     final strings = AppScope.of(context).strings;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-      result == WhatsAppOpenResult.invalidPhone ? strings.invalidPhone : strings.couldNotOpenWhatsApp)));
+      tx(result == WhatsAppOpenResult.invalidPhone ? strings.invalidPhone : strings.couldNotOpenWhatsApp))));
   }
 
   @override
@@ -56,16 +57,16 @@ class _MessagesLogScreenState extends State<MessagesLogScreen> {
       (_filter == 'failed' && event.status == 'failed') ||
       (_filter == 'replies' && event.status == 'reply')).toList()
       ..sort((a, b) => b.sentAt.compareTo(a.sentAt));
-    return Scaffold(appBar: AppBackHeader(title: Text(strings.messagesLog)),
+    return Scaffold(appBar: AppBackHeader(title: Text(tx(strings.messagesLog))),
       body: _loading ? const Center(child: CircularProgressIndicator()) : _error != null
-        ? Center(child: Text(strings.retry))
+        ? Center(child: Text(tx(strings.retry)))
         : Column(children: [
           Padding(padding: const EdgeInsets.all(12), child: SegmentedButton<String>(
-            segments: [ButtonSegment(value: 'all', label: Text(strings.filterAll)),
-              ButtonSegment(value: 'failed', label: Text(strings.filterFailed)),
-              ButtonSegment(value: 'replies', label: Text(strings.filterReplies))],
+            segments: [ButtonSegment(value: 'all', label: Text(tx(strings.filterAll))),
+              ButtonSegment(value: 'failed', label: Text(tx(strings.filterFailed))),
+              ButtonSegment(value: 'replies', label: Text(tx(strings.filterReplies)))],
             selected: {_filter}, onSelectionChanged: (value) => setState(() => _filter = value.first))),
-          Expanded(child: rows.isEmpty ? Center(child: Text(strings.noNotifications))
+          Expanded(child: rows.isEmpty ? Center(child: Text(tx(strings.noNotifications)))
             : ListView(children: rows.map((event) => ListTile(
               title: Text('${widget.refill.customerName} · ${widget.refill.medicineName}'),
               subtitle: Text('${_status(event.status, strings)} · ${_format(event.sentAt)}'

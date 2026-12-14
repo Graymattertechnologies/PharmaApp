@@ -14,6 +14,7 @@ import 'admin_api.dart';
 import 'admin_providers.dart';
 import 'admin_shell.dart' show PriorityDot, StatusChip, adminStatusLabel;
 import 'save_file.dart';
+import '../../../l10n/catalog.dart';
 
 final _when = DateFormat('d MMM, HH:mm');
 
@@ -36,7 +37,7 @@ class AdminTicketView extends ConsumerWidget {
         icon: Icons.error_outline_rounded,
         title: e is ApiHttpException && e.statusCode == 404 ? 'Ticket not found' : 'Couldn\'t load this ticket',
         body: e is ApiException ? e.message : '$e',
-        actionLabel: 'Retry',
+        actionLabel: tx('Retry'),
         onAction: () => ref.invalidate(adminTicketProvider(ticketId)),
       ),
       data: (t) => LayoutBuilder(builder: (context, c) {
@@ -80,7 +81,7 @@ void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text(text),
+      content: Text(tx(text)),
       behavior: SnackBarBehavior.floating,
       margin: EdgeInsets.fromLTRB(16, 0, width > 600 ? width - 376 : 16, 16),
     ));
@@ -124,7 +125,7 @@ class _Header extends ConsumerWidget {
         : null;
     final actionIconSize = compact ? 14.0 : 18.0;
 
-    Widget actionLabel(String text) => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false);
+    Widget actionLabel(String text) => Text(tx(text), maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false);
 
     final actions = <Widget>[
       if (ticket.status == TicketStatus.open || ticket.status == TicketStatus.inProgress)
@@ -173,7 +174,7 @@ class _Header extends ConsumerWidget {
             children: [
               if (showBack)
                 IconButton(
-                  tooltip: 'Back to queue',
+                  tooltip: tx('Back to queue'),
                   onPressed: () => context.go('/'),
                   iconSize: compact ? 20 : 24,
                   constraints: compact ? const BoxConstraints(minWidth: 32, minHeight: 32) : null,
@@ -182,14 +183,14 @@ class _Header extends ConsumerWidget {
                 ),
               PriorityDot(priority: ticket.priority),
               const SizedBox(width: 8),
-              SelectableText(ticket.ticketNumber, style: t.labelLarge?.copyWith(color: scheme.onSurfaceVariant)),
+              SelectableText(tx(ticket.ticketNumber), style: t.labelLarge?.copyWith(color: scheme.onSurfaceVariant)),
               const SizedBox(width: 8),
               StatusChip(status: ticket.status),
             ],
           ),
           SizedBox(height: compact ? 2 : 6),
           Text(
-            ticket.subject,
+            tx(ticket.subject),
             maxLines: compact ? 2 : null,
             overflow: compact ? TextOverflow.ellipsis : null,
             style: (compact ? t.titleMedium?.copyWith(fontSize: 16) : t.headlineSmall)?.copyWith(fontWeight: FontWeight.w600),
@@ -236,7 +237,7 @@ class _Header extends ConsumerWidget {
       ref,
       ticket.id,
       () => ref.read(adminTicketProvider(ticket.id).notifier).setStatus(TicketStatus.resolved, note: note),
-      done: '${ticket.ticketNumber} resolved. The shop has been shown your summary.',
+      done: tx('${ticket.ticketNumber} resolved. The shop has been shown your summary.'),
     );
   }
 
@@ -244,11 +245,11 @@ class _Header extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Close ${ticket.ticketNumber}?'),
-        content: const Text('Closing is final. The shop can no longer reply and will need a new ticket for further help.'),
+        title: Text(tx('Close ${ticket.ticketNumber}?')),
+        content: Text(tx('Closing is final. The shop can no longer reply and will need a new ticket for further help.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Close ticket')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tx('Close ticket'))),
         ],
       ),
     );
@@ -281,14 +282,14 @@ class _ResolveDialogState extends State<_ResolveDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Resolve ${widget.ticket.ticketNumber}'),
+      title: Text(tx('Resolve ${widget.ticket.ticketNumber}')),
       content: SizedBox(
         width: 480,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Explain what was wrong and what was done. The shop sees this summary on the ticket.'),
+            Text(tx('Explain what was wrong and what was done. The shop sees this summary on the ticket.')),
             const SizedBox(height: 12),
             TextField(
               controller: _note,
@@ -298,26 +299,26 @@ class _ResolveDialogState extends State<_ResolveDialog> {
               maxLength: 2000,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText: 'e.g. Fixed the GST rounding; invoices now match the till.',
+                hintText: tx('e.g. Fixed the GST rounding; invoices now match the till.'),
                 border: const OutlineInputBorder(),
                 errorText: _tried ? _error : null,
               ),
             ),
             Text(
-              'If the shop replies within 14 days, the ticket reopens automatically.',
+              tx('If the shop replies within 14 days, the ticket reopens automatically.'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tx('Cancel'))),
         FilledButton(
           onPressed: () {
             setState(() => _tried = true);
             if (_error == null) Navigator.pop(context, _note.text.trim());
           },
-          child: const Text('Resolve ticket'),
+          child: Text(tx('Resolve ticket')),
         ),
       ],
     );
@@ -376,7 +377,7 @@ class _EventItem extends ConsumerWidget {
                   children: [
                     Text('$text · $time', style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                     if (detail != null && detail.isNotEmpty)
-                      Padding(padding: const EdgeInsets.only(top: 2), child: Text(detail, style: t.bodyMedium)),
+                      Padding(padding: const EdgeInsets.only(top: 2), child: Text(tx(detail), style: t.bodyMedium)),
                   ],
                 ),
               ),
@@ -393,11 +394,11 @@ class _EventItem extends ConsumerWidget {
         );
       case 'ASSIGNMENT':
         final to = event.meta?['to'] as String?;
-        return line(Icons.assignment_ind_outlined, to == null ? '$who unassigned the ticket' : '$who assigned it to ${agents[to] ?? 'an agent'}');
+        return line(Icons.assignment_ind_outlined, to == null ? tx('$who unassigned the ticket') : '$who assigned it to ${agents[to] ?? 'an agent'}');
       case 'PRIORITY_CHANGE':
         final from = TicketPriority.parse(event.meta?['from'] as String? ?? 'NORMAL');
         final to = TicketPriority.parse(event.meta?['to'] as String? ?? 'NORMAL');
-        return line(Icons.flag_outlined, '$who changed priority ${TicketStrings.priorityLabel(from)} → ${TicketStrings.priorityLabel(to)}');
+        return line(Icons.flag_outlined, tx('$who changed priority ${TicketStrings.priorityLabel(from)} → ${TicketStrings.priorityLabel(to)}'));
     }
 
     final note = event.type == 'NOTE';
@@ -435,7 +436,7 @@ class _EventItem extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 4),
-                SelectableText(body, style: t.bodyMedium),
+                SelectableText(tx(body), style: t.bodyMedium),
                 if (files.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Wrap(spacing: 6, runSpacing: 6, children: [for (final f in files) _AttachmentChip(ticketId: ticket.id, file: f)]),
@@ -478,7 +479,7 @@ class _ClosedNote extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(16),
         color: context.status.offlineBg,
-        child: Text('This ticket is closed. The conversation is kept for the audit trail.',
+        child: Text(tx('This ticket is closed. The conversation is kept for the audit trail.'),
             style: TextStyle(color: context.status.offlineFg)),
       );
 }
@@ -584,14 +585,14 @@ class _ComposerState extends ConsumerState<_Composer> {
                         )
                       : null,
                   segments: [
-                    ButtonSegment(value: false, icon: Icon(Icons.reply_rounded, size: compact ? 14 : 18), label: const Text('Reply to shop')),
-                    ButtonSegment(value: true, icon: Icon(Icons.lock_outline_rounded, size: compact ? 14 : 18), label: const Text('Internal note')),
+                    ButtonSegment(value: false, icon: Icon(Icons.reply_rounded, size: compact ? 14 : 18), label: Text(tx('Reply to shop'))),
+                    ButtonSegment(value: true, icon: Icon(Icons.lock_outline_rounded, size: compact ? 14 : 18), label: Text(tx('Internal note'))),
                   ],
                   selected: {_internal},
                   onSelectionChanged: (s) => setState(() => _internal = s.first),
                 ),
                 if (_internal)
-                  Text('Only support staff can see notes', style: t.bodySmall?.copyWith(color: c.warningFg, fontSize: compact ? 11 : null)),
+                  Text(tx('Only support staff can see notes'), style: t.bodySmall?.copyWith(color: c.warningFg, fontSize: compact ? 11 : null)),
               ],
             ),
             SizedBox(height: compact ? 4 : 8),
@@ -616,7 +617,7 @@ class _ComposerState extends ConsumerState<_Composer> {
             Row(
               children: [
                 IconButton(
-                  tooltip: 'Attach file (PDF, JPG, PNG · max 10 MB)',
+                  tooltip: tx('Attach file (PDF, JPG, PNG · max 10 MB)'),
                   onPressed: _uploading || _files.length >= 3 ? null : _attach,
                   iconSize: compact ? 18 : 24,
                   constraints: compact ? const BoxConstraints(minWidth: 30, minHeight: 30) : null,
@@ -628,7 +629,7 @@ class _ComposerState extends ConsumerState<_Composer> {
                     spacing: 6,
                     children: [
                       for (final f in _files)
-                        InputChip(label: Text(f.fileName), onDeleted: () => setState(() => _files.remove(f))),
+                        InputChip(label: Text(tx(f.fileName)), onDeleted: () => setState(() => _files.remove(f))),
                     ],
                   ),
                 ),
@@ -644,7 +645,7 @@ class _ComposerState extends ConsumerState<_Composer> {
                         )
                       : null,
                   icon: Icon(_internal ? Icons.note_add_outlined : Icons.send_rounded, size: compact ? 14 : 18),
-                  label: Text(_sending ? 'Sending…' : _internal ? 'Add note' : 'Send reply'),
+                  label: Text(tx(_sending ? 'Sending…' : _internal ? 'Add note' : 'Send reply')),
                 ),
               ],
             ),
@@ -670,7 +671,7 @@ class _SidePanel extends ConsumerWidget {
         _PropertiesCard(ticket: ticket),
         const SizedBox(height: 12),
         _Card(
-          title: 'Shop & requester',
+          title: tx('Shop & requester'),
           children: [
             _kv(context, 'Shop', ticket.shopName ?? '—'),
             _kv(context, 'Shop status', ticket.shopStatus ?? '—'),
@@ -687,7 +688,7 @@ class _SidePanel extends ConsumerWidget {
         if (ticket.attachments.isNotEmpty) ...[
           const SizedBox(height: 12),
           _Card(
-            title: 'Attachments',
+            title: tx('Attachments'),
             children: [
               Wrap(
                 spacing: 6,
@@ -716,7 +717,7 @@ class _PropertiesCard extends ConsumerWidget {
     const border = OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)));
 
     return _Card(
-      title: 'Properties',
+      title: tx('Properties'),
       children: [
         _kv(context, 'Status', adminStatusLabel(ticket.status)),
         _kv(context, 'Category', TicketStrings.categoryName(ticket.category)),
@@ -726,8 +727,8 @@ class _PropertiesCard extends ConsumerWidget {
           key: ValueKey('priority-${ticket.priority.wire}'),
           initialValue: ticket.priority,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Priority', border: border, isDense: true),
-          items: [for (final p in TicketPriority.values) DropdownMenuItem(value: p, child: Text(TicketStrings.priorityLabel(p)))],
+          decoration: InputDecoration(labelText: tx('Priority'), border: border, isDense: true),
+          items: [for (final p in TicketPriority.values) DropdownMenuItem(value: p, child: Text(tx(TicketStrings.priorityLabel(p))))],
           onChanged: ticket.isClosed
               ? null
               : (p) => p == null ? null : _run(context, ref, ticket.id, () => ctl.setPriority(p), done: 'Priority updated'),
@@ -738,15 +739,15 @@ class _PropertiesCard extends ConsumerWidget {
           key: ValueKey('assignee-${ticket.assignee?.id}-${agents.length}'),
           initialValue: ticket.assignee?.id,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Assignee', border: border, isDense: true),
+          decoration: InputDecoration(labelText: tx('Assignee'), border: border, isDense: true),
           items: [
-            const DropdownMenuItem<String?>(value: null, child: Text('Unassigned')),
+            DropdownMenuItem<String?>(value: null, child: Text(tx('Unassigned'))),
             for (final a in [
               ...agents,
               // An assignee who has since lost the support role still shows.
               if (ticket.assignee != null && !agents.any((a) => a.id == ticket.assignee!.id)) ticket.assignee!,
             ])
-              DropdownMenuItem<String?>(value: a.id, child: Text(a.name ?? a.id, overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem<String?>(value: a.id, child: Text(tx(a.name ?? a.id), overflow: TextOverflow.ellipsis)),
           ],
           onChanged: (id) => _run(context, ref, ticket.id, () => ctl.assign(id), done: id == null ? 'Unassigned' : 'Assigned'),
         ),
@@ -755,7 +756,7 @@ class _PropertiesCard extends ConsumerWidget {
             alignment: Alignment.centerLeft,
             child: TextButton(
               onPressed: () => _run(context, ref, ticket.id, () => ctl.assign(myId), done: 'Assigned to you'),
-              child: const Text('Assign to me'),
+              child: Text(tx('Assign to me')),
             ),
           ),
       ],
@@ -774,7 +775,7 @@ class _OperationCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final failed = op.status == 'FAILED' || op.status == 'CONFLICT';
     return _Card(
-      title: 'Related operation',
+      title: tx('Related operation'),
       children: [
         _kv(context, 'Operation ID', op.clientOperationId, mono: true),
         _kv(context, 'Type', [op.module, op.operationType].whereType<String>().join(' · ')),
@@ -794,7 +795,7 @@ class _OperationCard extends StatelessWidget {
           ],
           if (op.attempts.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text('Attempt history', style: t.labelLarge),
+            Text(tx('Attempt history'), style: t.labelLarge),
             const SizedBox(height: 4),
             for (final a in op.attempts)
               Padding(
@@ -825,7 +826,7 @@ class _Card extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+              Text(tx(title), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               ...children,
             ],
@@ -841,8 +842,8 @@ Widget _kv(BuildContext context, String k, String v, {bool mono = false}) {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 104, child: Text(k, style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))),
-        Expanded(child: SelectableText(v, style: mono ? t.bodySmall?.copyWith(fontFamily: 'monospace') : t.bodyMedium)),
+        SizedBox(width: 104, child: Text(tx(k), style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))),
+        Expanded(child: SelectableText(tx(v), style: mono ? t.bodySmall?.copyWith(fontFamily: 'monospace') : t.bodyMedium)),
       ],
     ),
   );

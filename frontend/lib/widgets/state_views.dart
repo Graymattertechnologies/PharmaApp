@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 
 import '../api/api_client.dart';
 
@@ -15,7 +16,7 @@ class LoadingView extends StatelessWidget {
         children: [
           const CircularProgressIndicator(),
           const SizedBox(height: 12),
-          Text(label, style: const TextStyle(color: Color(0xFF64748B))),
+          Text(tx(label), style: const TextStyle(color: Color(0xFF64748B))),
         ],
       ),
     );
@@ -36,7 +37,7 @@ class EmptyView extends StatelessWidget {
         children: [
           Icon(icon, size: 48, color: const Color(0xFF94A3B8)),
           const SizedBox(height: 12),
-          Text(message, style: const TextStyle(color: Color(0xFF64748B))),
+          Text(tx(message), style: const TextStyle(color: Color(0xFF64748B))),
         ],
       ),
     );
@@ -66,7 +67,7 @@ class ErrorRetryView extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              error is ApiException ? (error as ApiException).message : 'Something went wrong.',
+              tx(error is ApiException ? (error as ApiException).message : 'Something went wrong.'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Color(0xFF334155)),
             ),
@@ -74,7 +75,7 @@ class ErrorRetryView extends StatelessWidget {
             FilledButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: Text(retryLabel),
+              label: Text(tx(retryLabel)),
             ),
           ],
         ),
@@ -102,7 +103,7 @@ class InitialsAvatar extends StatelessWidget {
       radius: radius,
       backgroundColor: const Color(0xFFCCFBF1),
       child: Text(
-        _initials,
+        tx(_initials),
         style: TextStyle(
           color: const Color(0xFF0F766E),
           fontWeight: FontWeight.w700,
@@ -128,7 +129,7 @@ class StatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        label,
+        tx(label),
         style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
       ),
     );

@@ -5,6 +5,7 @@ import '../../../core/theme/text_styles.dart';
 import '../../../core/models/supplier.dart';
 import '../../../core/services/mock_data_service.dart';
 import '../../../core/ui/search_field.dart';
+import '../../../l10n/catalog.dart';
 
 /// Searchable bottom sheet to choose an active supplier (PART 4.7).
 class SupplierPickerSheet extends StatefulWidget {
@@ -65,12 +66,12 @@ class _SupplierPickerSheetState extends State<SupplierPickerSheet> {
             ),
           ),
           Text(
-            'Select Active Supplier',
+            tx('Select Active Supplier'),
             style: AppTypography.title.copyWith(fontSize: 18),
           ),
           const SizedBox(height: 12),
           SearchField(
-            hintText: 'Search by supplier name or code…',
+            hintText: tx('Search by supplier name or code…'),
             onChanged: (q) => setState(() => _query = q),
           ),
           const SizedBox(height: 12),
@@ -78,7 +79,7 @@ class _SupplierPickerSheetState extends State<SupplierPickerSheet> {
             child: filtered.isEmpty
                 ? Center(
                     child: Text(
-                      'No matching active suppliers found',
+                      tx('No matching active suppliers found'),
                       style: AppTypography.caption,
                     ),
                   )
@@ -101,14 +102,14 @@ class _SupplierPickerSheetState extends State<SupplierPickerSheet> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            s.name.substring(0, 1).toUpperCase(),
+                            tx(s.name.substring(0, 1).toUpperCase()),
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               color: AppColors.matchaDeep,
                             ),
                           ),
                         ),
-                        title: Text(s.name, style: AppTypography.bodyStrong),
+                        title: Text(tx(s.name), style: AppTypography.bodyStrong),
                         subtitle: Text(
                           '${s.supplierCode} • ${s.contactPerson ?? s.phone}',
                           style: AppTypography.caption,

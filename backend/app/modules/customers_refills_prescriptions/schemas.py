@@ -5,7 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Language = Literal["te", "en"]
+# Every app language in Settings can be a customer's reminder language.
+Language = Literal["en", "hi", "ta", "te", "ml", "kn"]
 
 
 class CustomerCreate(BaseModel):

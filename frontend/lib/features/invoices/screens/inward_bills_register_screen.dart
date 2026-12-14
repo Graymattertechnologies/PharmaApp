@@ -6,6 +6,7 @@ import '../../../api_session.dart';
 import '../../../app_config.dart';
 import '../../../core/theme/colors.dart';
 import 'inward_bill_detail_sheet.dart';
+import '../../../l10n/catalog.dart';
 
 /// Model representing a confirmed purchase invoice record from PostgreSQL.
 class ConfirmedInvoiceSummary {
@@ -148,7 +149,7 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
               }
             }
           } else {
-            lastErr = 'Server returned ${response.statusCode}';
+            lastErr = tx('Server returned ${response.statusCode}');
           }
         } catch (e) {
           lastErr = e.toString();
@@ -209,8 +210,8 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
               child: TextField(
                 controller: _searchController,
                 onChanged: (val) => setState(() => _searchQuery = val),
-                decoration: const InputDecoration(
-                  hintText: 'Search by supplier, invoice #...',
+                decoration: InputDecoration(
+                  hintText: tx('Search by supplier, invoice #...'),
                   hintStyle: TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
                   prefixIcon: Icon(Icons.search, color: Color(0xFF64748B), size: 20),
                   border: InputBorder.none,
@@ -241,14 +242,14 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
                     const Icon(Icons.cloud_off_rounded, size: 36, color: Color(0xFF94A3B8)),
                     const SizedBox(height: 10),
                     Text(
-                      'Could not load invoices: $_errorMessage',
+                      tx('Could not load invoices: $_errorMessage'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton(
                       onPressed: _fetchInwardBills,
-                      child: const Text('Try Again'),
+                      child: Text(tx('Try Again')),
                     ),
                   ],
                 ),
@@ -265,8 +266,8 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
                   children: [
                     const Icon(Icons.receipt_long_outlined, size: 48, color: Color(0xFF94A3B8)),
                     const SizedBox(height: 12),
-                    const Text(
-                      'No Inward Bills Found',
+                    Text(
+                      tx('No Inward Bills Found'),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -274,8 +275,8 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Scan a purchase invoice using OCR or enter manual inward to record incoming stock.',
+                    Text(
+                      tx('Scan a purchase invoice using OCR or enter manual inward to record incoming stock.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 13, color: Color(0xFF64748B), height: 1.4),
                     ),
@@ -287,7 +288,7 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
                       onPressed: () {
                         Navigator.of(context).pushNamed('/purchase-invoices');
                       },
-                      child: const Text('Scan Invoice Now'),
+                      child: Text(tx('Scan Invoice Now')),
                     ),
                   ],
                 ),
@@ -330,7 +331,7 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    invoice.invoiceNumber,
+                    tx(invoice.invoiceNumber),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -347,9 +348,9 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: const [
+                    children: [
                       Text(
-                        '• Confirmed',
+                        tx('• Confirmed'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -370,7 +371,7 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    invoice.supplierName,
+                    tx(invoice.supplierName),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
@@ -382,7 +383,7 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
                 const Icon(Icons.calendar_today_outlined, size: 15, color: Color(0xFF64748B)),
                 const SizedBox(width: 4),
                 Text(
-                  invoice.invoiceDate.isNotEmpty ? invoice.invoiceDate : '—',
+                  tx(invoice.invoiceDate.isNotEmpty ? invoice.invoiceDate : '—'),
                   style: const TextStyle(
                     fontSize: 12,
                     color: Color(0xFF64748B),

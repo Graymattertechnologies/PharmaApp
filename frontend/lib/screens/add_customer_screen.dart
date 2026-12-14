@@ -9,6 +9,8 @@ import '../widgets/app_back_header.dart';
 import '../widgets/pharmacy_bottom_navigation.dart';
 import 'customer_profile_screen.dart';
 import 'udhaar_screen.dart';
+import '../l10n/strings.dart';
+import '../l10n/catalog.dart';
 
 class AddCustomerScreen extends StatefulWidget {
   const AddCustomerScreen({super.key, this.customerId});
@@ -113,7 +115,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     } catch (error) {
       if (mounted) {
         setState(() => _loadingCustomer = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx(error.toString()))));
       }
     }
   }
@@ -195,7 +197,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
           _duplicatePhone = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not check this number. Try again.')),
+          SnackBar(content: Text(tx('Could not check this number. Try again.'))),
         );
       }
     } finally {
@@ -227,11 +229,11 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     return await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('Discard changes?'),
-            content: const Text('Your customer details have not been saved.'),
+            title: Text(tx('Discard changes?')),
+            content: Text(tx('Your customer details have not been saved.')),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Stay')),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Discard')),
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tx('Stay'))),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(tx('Discard'))),
             ],
           ),
         ) ??
@@ -251,7 +253,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     if (!mounted || result == WhatsAppOpenResult.opened) return;
     final strings = AppScope.of(context).strings;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-      result == WhatsAppOpenResult.invalidPhone ? strings.invalidPhone : strings.couldNotOpenWhatsApp,
+      tx(result == WhatsAppOpenResult.invalidPhone ? strings.invalidPhone : strings.couldNotOpenWhatsApp),
     )));
   }
 
@@ -287,9 +289,9 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
       Navigator.of(context).pushReplacement(MaterialPageRoute(
         builder: (_) => CustomerProfileScreen(customerId: customer.id, initialName: customer.name),
       ));
-      messenger.showSnackBar(SnackBar(content: Text(strings.customerSavedAddRefill)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(strings.customerSavedAddRefill))));
     } on ApiException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx(error.message))));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -314,7 +316,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBackHeader(title: Text(widget.customerId == null ? strings.addCustomer : strings.editCustomer, style: const TextStyle(fontSize: 14))),
+        appBar: AppBackHeader(title: Text(tx(widget.customerId == null ? strings.addCustomer : strings.editCustomer), style: const TextStyle(fontSize: 14))),
         body: _loadingCustomer ? const Center(child: CircularProgressIndicator()) : ListView(padding: const EdgeInsets.all(12), children: [
           _label('${strings.name} *'),
           TextField(
@@ -323,7 +325,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
             focusNode: _nameFocus,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'Enter customer name', isDense: true, border: const OutlineInputBorder(),
+              hintText: tx('Enter customer name'), isDense: true, border: const OutlineInputBorder(),
               errorText: (_nameTouched || _attemptedSave) && _name.text.trim().isEmpty ? 'Name is required' : null,
             ),
           ),
@@ -365,7 +367,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                 if (_phoneValid) _checkPhone();
               },
               decoration: InputDecoration(
-                counterText: '', hintText: 'Enter your mobile number', isDense: true,
+                counterText: '', hintText: tx('Enter your mobile number'), isDense: true,
                 border: const OutlineInputBorder(),
                 enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: phoneColor)),
                 focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: phoneColor, width: 2)),
@@ -376,32 +378,42 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
           if (_checkingPhone) const LinearProgressIndicator(),
           if (_duplicatePhone) _phoneBanner(Colors.amber.shade800, 'This number already exists', link: true),
           if (_phoneAvailable) _phoneBanner(Colors.green.shade700, 'Number is available'),
-          OutlinedButton(onPressed: _phoneValid ? _testWhatsApp : null, child: Text(strings.testOnWhatsApp)),
+          OutlinedButton(onPressed: _phoneValid ? _testWhatsApp : null, child: Text(tx(strings.testOnWhatsApp))),
           const SizedBox(height: 8),
           _label('Address'),
-          TextField(controller: _address, maxLines: 2, decoration: const InputDecoration(hintText: 'Street, area, city', border: OutlineInputBorder())),
+          TextField(controller: _address, maxLines: 2, decoration: InputDecoration(hintText: tx('Street, area, city'), border: OutlineInputBorder())),
           const SizedBox(height: 10),
           _label('Allergies / notes'),
-          TextField(controller: _notes, maxLines: 2, decoration: const InputDecoration(hintText: 'Penicillin allergy', border: OutlineInputBorder())),
+          TextField(controller: _notes, maxLines: 2, decoration: InputDecoration(hintText: tx('Penicillin allergy'), border: OutlineInputBorder())),
           const SizedBox(height: 10),
           _label(strings.reminderLanguage),
-          Row(children: [
-            Expanded(child: _languageButton('te', strings.teluguLabel)),
-            const SizedBox(width: 8),
-            Expanded(child: _languageButton('en', strings.english)),
-          ]),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(strings.customerAgreesToWhatsApp), value: _agrees, onChanged: (value) => setState(() => _agrees = value)),
+          // Every language offered in Settings; reminders go out in this one.
+          DropdownButtonFormField<String>(
+            key: const Key('reminder-language'),
+            initialValue: kSupportedLanguages.any((l) => l.$1 == _language) ? _language : 'en',
+            isExpanded: true,
+            decoration: const InputDecoration(border: OutlineInputBorder()),
+            items: [
+              for (final (code, _, _) in kSupportedLanguages)
+                DropdownMenuItem(value: code, child: Text(tx(languageDisplayName(code)))),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _language = value);
+            },
+          ),
+          const SizedBox(height: 4),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tx(strings.customerAgreesToWhatsApp)), value: _agrees, onChanged: (value) => setState(() => _agrees = value)),
         ]),
         bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
           SafeArea(top: false, child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
             child: Row(children: [
-              Expanded(child: OutlinedButton(onPressed: _saving ? null : _leave, child: const Text('Cancel'))),
+              Expanded(child: OutlinedButton(onPressed: _saving ? null : _leave, child: Text(tx('Cancel')))),
               const SizedBox(width: 10),
               Expanded(child: SizedBox(height: 48, child: FilledButton(
                 key: const Key('save-customer'),
                 onPressed: _valid && _phoneAvailable && !_saving && !_loadingCustomer ? _save : null,
-                child: _saving ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save customer'),
+                child: _saving ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tx('Save customer')),
               ))),
             ]),
           )),
@@ -416,7 +428,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
             } else if (index == 3) {
               Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UdhaarScreen()));
             } else {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(strings.openBookNextRelease)));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx(strings.openBookNextRelease))));
             }
           }),
         ]),
@@ -424,16 +436,13 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     );
   }
 
-  Widget _label(String text) => Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(text, style: const TextStyle(fontSize: 12)));
+  Widget _label(String text) => Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(tx(text), style: const TextStyle(fontSize: 12)));
 
   Widget _phoneBanner(Color color, String text, {bool link = false}) => Container(
     margin: const EdgeInsets.only(top: 6, bottom: 8),
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
     decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
-    child: Row(children: [Expanded(child: Text(text, style: TextStyle(color: color))), if (link) TextButton(onPressed: _openDuplicate, child: const Text('Open profile'))]),
+    child: Row(children: [Expanded(child: Text(tx(text), style: TextStyle(color: color))), if (link) TextButton(onPressed: _openDuplicate, child: Text(tx('Open profile')))]),
   );
 
-  Widget _languageButton(String lang, String label) => _language == lang
-      ? FilledButton(onPressed: () => setState(() => _language = lang), child: Text(label))
-      : OutlinedButton(onPressed: () => setState(() => _language = lang), child: Text(label));
 }

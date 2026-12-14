@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 import '../app_config.dart';
 import '../app_scope.dart';
 import '../reminders/reminder_helpers.dart';
@@ -55,7 +56,7 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
   Future<void> _save() async {
     final gap = int.tryParse(_gap.text);
     if (gap == null || gap < 1 || gap > 168 || _shop.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppScope.of(context).strings.settingsError)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx(AppScope.of(context).strings.settingsError))));
       return;
     }
     setState(() => _saving = true);
@@ -67,18 +68,18 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
     await ReminderSettingsStore.instance.save(next);
     if (!mounted) return;
     setState(() { _settings = next; _saving = false; });
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppScope.of(context).strings.settingsSaved)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx(AppScope.of(context).strings.settingsSaved))));
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = AppScope.of(context).strings;
-    return Scaffold(appBar: AppBackHeader(title: Text(strings.settings)),
+    return Scaffold(appBar: AppBackHeader(title: Text(tx(strings.settings))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         OutlinedButton(onPressed: () => _pickTime('reminder'),
           child: Text('${strings.reminderTime}: ${_settings.reminderTime}')),
         const SizedBox(height: 12),
-        Text(strings.quietHours, style: const TextStyle(fontWeight: FontWeight.w600)),
+        Text(tx(strings.quietHours), style: const TextStyle(fontWeight: FontWeight.w600)),
         Row(children: [
           Expanded(child: OutlinedButton(onPressed: () => _pickTime('start'),
             child: Text('${strings.quietStart}: ${_settings.quietHoursStart}'))),
@@ -101,8 +102,8 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(initialValue: _settings.defaultLanguage,
           decoration: InputDecoration(labelText: strings.defaultLanguage),
-          items: [DropdownMenuItem(value: 'te', child: Text(strings.telugu)),
-            DropdownMenuItem(value: 'en', child: Text(strings.english))],
+          items: [DropdownMenuItem(value: 'te', child: Text(tx(strings.telugu))),
+            DropdownMenuItem(value: 'en', child: Text(tx(strings.english)))],
           onChanged: (value) => setState(() => _settings = ReminderSettings(
             reminderTime: _settings.reminderTime, quietHoursStart: _settings.quietHoursStart,
             quietHoursEnd: _settings.quietHoursEnd, maxRemindersPerCycle: _settings.maxRemindersPerCycle,
@@ -113,8 +114,8 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(initialValue: _settings.sendingMode,
           decoration: InputDecoration(labelText: strings.sendingMode),
-          items: [DropdownMenuItem(value: 'click_to_chat', child: Text(strings.clickToChat)),
-            DropdownMenuItem(value: 'test', child: Text(strings.testMode))],
+          items: [DropdownMenuItem(value: 'click_to_chat', child: Text(tx(strings.clickToChat))),
+            DropdownMenuItem(value: 'test', child: Text(tx(strings.testMode)))],
           onChanged: (value) => setState(() => _settings = ReminderSettings(
             reminderTime: _settings.reminderTime, quietHoursStart: _settings.quietHoursStart,
             quietHoursEnd: _settings.quietHoursEnd, maxRemindersPerCycle: _settings.maxRemindersPerCycle,
@@ -123,7 +124,7 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
             sendingMode: value ?? _settings.sendingMode))),
         const SizedBox(height: 24),
         FilledButton(onPressed: _saving ? null : _save,
-          child: Text(strings.saveSettings)),
+          child: Text(tx(strings.saveSettings))),
       ]));
   }
 }

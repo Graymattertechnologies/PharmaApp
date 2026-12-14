@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/catalog.dart';
 import 'package:pharmacy_app/api/api_client.dart';
 import 'package:pharmacy_app/api/models.dart';
 
 import '../customer_order_scope.dart';
 import '../data/special_order_models.dart';
 import '../widgets/order_widgets.dart';
+import '../../../l10n/strings.dart';
 
 /// Form to record a customer's request for out-of-stock medicines.
 /// Pops with the created [SpecialOrder].
@@ -140,12 +142,12 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
         idempotencyKey: _idempotencyKey!,
       );
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(s.orderSaved)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(s.orderSaved))));
       Navigator.of(context).pop(order);
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
-      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+      messenger.showSnackBar(SnackBar(content: Text(tx(error.message))));
     }
   }
 
@@ -156,7 +158,7 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
       if (mobile.isNotEmpty) 'mobile': mobile,
       'whatsapp_same': true,
       'whatsapp_consent': mobile.isNotEmpty && _newConsent,
-      'reminder_language': context.orderStrings.isTelugu ? 'te' : 'en',
+      'reminder_language': AppLanguage.current,
     });
     return customer.id;
   }
@@ -180,7 +182,7 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
   Widget build(BuildContext context) {
     final s = context.orderStrings;
     return Scaffold(
-      appBar: AppBar(title: Text(s.newOrder)),
+      appBar: AppBar(title: Text(tx(s.newOrder))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -220,7 +222,7 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
                             _changed();
                           }),
                     icon: const Icon(Icons.add_rounded),
-                    label: Text(s.addMedicine),
+                    label: Text(tx(s.addMedicine)),
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
@@ -244,7 +246,7 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
                     onPressed: _saving ? null : _save,
                     child: _saving
                         ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(s.saveOrder),
+                        : Text(tx(s.saveOrder)),
                   ),
                 ],
               ),
@@ -288,12 +290,12 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
                     for (final c in options)
                       ListTile(
                         leading: const Icon(Icons.person_outline_rounded),
-                        title: Text(c.name),
+                        title: Text(tx(c.name)),
                         subtitle: Text(
-                          [
+                          tx([
                             if (c.mobileMasked != null) c.mobileMasked!,
                             if (!c.whatsappConsent) s.noWhatsappConsent,
-                          ].join(' · '),
+                          ].join(' · ')),
                         ),
                         onTap: () => onSelected(c),
                       ),
@@ -348,7 +350,7 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               value: _newConsent,
-              title: Text(s.whatsappConsentLabel),
+              title: Text(tx(s.whatsappConsentLabel)),
               onChanged: (v) => setState(() {
                 _newConsent = v ?? false;
                 _changed();
@@ -436,7 +438,7 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
                     _changed();
                   }),
                   icon: const Icon(Icons.delete_outline_rounded),
-                  label: Text(s.removeMedicine),
+                  label: Text(tx(s.removeMedicine)),
                 ),
               ),
           ],

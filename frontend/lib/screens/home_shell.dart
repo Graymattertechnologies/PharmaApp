@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -201,13 +202,13 @@ class _HomeShellState extends State<HomeShell> {
     final strings = AppScope.of(context).strings;
     if (!_udhaarReminderStatusLoaded) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.reminderStatusUnavailable)),
+        SnackBar(content: Text(tx(strings.reminderStatusUnavailable))),
       );
       return;
     }
     if (_udhaarEligibleCustomers.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.noUdhaarRemindersToSend)),
+        SnackBar(content: Text(tx(strings.noUdhaarRemindersToSend))),
       );
       return;
     }
@@ -221,7 +222,7 @@ class _HomeShellState extends State<HomeShell> {
     if (!mounted) return;
     if (recorded != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.remindersRecorded(recorded))),
+        SnackBar(content: Text(tx(strings.remindersRecorded(recorded)))),
       );
     }
     await _load();
@@ -234,7 +235,7 @@ class _HomeShellState extends State<HomeShell> {
       _openUdhaar();
     } else if (index == 1) {
       final strings = AppScope.of(context).strings;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(strings.openBookNextRelease)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx(strings.openBookNextRelease))));
     }
   }
 
@@ -244,21 +245,21 @@ class _HomeShellState extends State<HomeShell> {
     final count = _due.map((r) => r.customerId).toSet().length;
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(strings.todayTitle), actions: [const LanguageToggleButton(), NotificationBell(strings: strings, onOpenRefill: (_) => _openRefills(), onOpenDue: (_) => _openRefills(), onOpenCustomer: (id) => ReminderNotificationActions.openCustomerProfile(context, AppScope.of(context).api, id), onFixNumber: (id) => ReminderNotificationActions.openCustomerProfile(context, AppScope.of(context).api, id, editPhone: true), onCall: (id) => ReminderNotificationActions.call(context, AppScope.of(context).api, id))]),
+      appBar: AppBar(title: Text(tx(strings.todayTitle)), actions: [const LanguageToggleButton(), NotificationBell(strings: strings, onOpenRefill: (_) => _openRefills(), onOpenDue: (_) => _openRefills(), onOpenCustomer: (id) => ReminderNotificationActions.openCustomerProfile(context, AppScope.of(context).api, id), onFixNumber: (id) => ReminderNotificationActions.openCustomerProfile(context, AppScope.of(context).api, id, editPhone: true), onCall: (id) => ReminderNotificationActions.call(context, AppScope.of(context).api, id))]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(child: InkWell(onTap: _openRefills, borderRadius: BorderRadius.circular(12), child: Padding(
           padding: const EdgeInsets.all(18), child: Row(children: [
             Icon(Icons.medication_outlined, color: colors.primary), const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_loading ? strings.loading : strings.dueTodayCount(count), style: Theme.of(context).textTheme.titleMedium),
-              Text(strings.tapToSeeDue, style: Theme.of(context).textTheme.bodySmall),
+              Text(tx(_loading ? strings.loading : strings.dueTodayCount(count)), style: Theme.of(context).textTheme.titleMedium),
+              Text(tx(strings.tapToSeeDue), style: Theme.of(context).textTheme.bodySmall),
             ])),
             const Icon(Icons.chevron_right),
           ]),
         ))),
         Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(strings.remindersReadyToSend(_loading ? 0 : _sendable), style: Theme.of(context).textTheme.titleMedium),
-          Text(strings.validWhatsAppCustomers, style: Theme.of(context).textTheme.bodySmall),
+          Text(tx(strings.remindersReadyToSend(_loading ? 0 : _sendable)), style: Theme.of(context).textTheme.titleMedium),
+          Text(tx(strings.validWhatsAppCustomers), style: Theme.of(context).textTheme.bodySmall),
         ]))),
         Card(
           child: InkWell(
@@ -273,13 +274,13 @@ class _HomeShellState extends State<HomeShell> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _loading
+                      tx(_loading
                           ? strings.loading
                           : !_udhaarReminderStatusLoaded
                               ? strings.reminderStatusUnavailable
                               : _udhaarReminderCount > 0
                                   ? strings.sendUdhaarReminders(_udhaarReminderCount)
-                                  : strings.noUdhaarRemindersToSend,
+                                  : strings.noUdhaarRemindersToSend),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Text(

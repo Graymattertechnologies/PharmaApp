@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 
 import '../l10n/app_strings.dart';
 
@@ -43,7 +44,7 @@ class PharmacyBottomNavigation extends StatelessWidget {
                 onTap: () => onSelected(i),
                 child: Center(
                   child: Text(
-                    labels[i],
+                    tx(labels[i]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

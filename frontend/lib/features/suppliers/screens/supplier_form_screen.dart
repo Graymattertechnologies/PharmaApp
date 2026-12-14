@@ -9,6 +9,7 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/ui/app_top_bar.dart';
 import '../../../core/ui/sticky_action_bar.dart';
 import '../../../core/ui/confirm_sheet.dart';
+import '../../../l10n/catalog.dart';
 
 /// S2: ADD / EDIT SUPPLIER SCREEN - Section 10.4.3
 class SupplierFormScreen extends StatefulWidget {
@@ -83,11 +84,11 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     if (!_isDirty) return true;
     final confirmed = await ConfirmSheet.show(
       context,
-      title: 'Discard Changes?',
+      title: tx('Discard Changes?'),
       message:
-          'You have unsaved changes. Are you sure you want to discard them?',
-      confirmLabel: 'Discard',
-      cancelLabel: 'Keep Editing',
+          tx('You have unsaved changes. Are you sure you want to discard them?'),
+      confirmLabel: tx('Discard'),
+      cancelLabel: tx('Keep Editing'),
       isDestructive: true,
     );
     return confirmed == true;
@@ -157,8 +158,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Supplier updated successfully'),
+            SnackBar(
+              content: Text(tx('Supplier updated successfully')),
               backgroundColor: AppColors.matchaDeep,
               behavior: SnackBarBehavior.floating,
             ),
@@ -173,7 +174,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Supplier ${createdSupplier.name} created successfully (${createdSupplier.supplierCode})'),
+              content: Text(tx('Supplier ${createdSupplier.name} created successfully (${createdSupplier.supplierCode})')),
               backgroundColor: AppColors.matchaDeep,
               behavior: SnackBarBehavior.floating,
             ),
@@ -185,7 +186,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.message),
+            content: Text(tx(e.message)),
             backgroundColor: AppColors.dangerFg,
             behavior: SnackBarBehavior.floating,
           ),
@@ -195,7 +196,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to save supplier: $e'),
+            content: Text(tx('Failed to save supplier: $e')),
             backgroundColor: AppColors.dangerFg,
             behavior: SnackBarBehavior.floating,
           ),
@@ -244,8 +245,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                 _buildFieldLabel('Supplier / Distributor Name *'),
                 TextFormField(
                   controller: _nameController,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Sri Venkateswara Pharma',
+                  decoration: InputDecoration(
+                    hintText: tx('e.g. Sri Venkateswara Pharma'),
                   ),
                   validator: (val) {
                     if (val == null ||
@@ -262,8 +263,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                 TextFormField(
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. 9848012345',
+                  decoration: InputDecoration(
+                    hintText: tx('e.g. 9848012345'),
                   ),
                   validator: (val) {
                     if (val == null || val.trim().isEmpty)
@@ -282,7 +283,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                 _buildFieldLabel('Contact Person (Optional)'),
                 TextFormField(
                   controller: _contactController,
-                  decoration: const InputDecoration(hintText: 'e.g. K. Ramesh'),
+                  decoration: InputDecoration(hintText: tx('e.g. K. Ramesh')),
                 ),
                 const SizedBox(height: 14),
 
@@ -290,8 +291,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. sales@venkateswara.in',
+                  decoration: InputDecoration(
+                    hintText: tx('e.g. sales@venkateswara.in'),
                   ),
                   validator: (val) {
                     if (val != null && val.trim().isNotEmpty) {
@@ -309,8 +310,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                 TextFormField(
                   controller: _gstController,
                   textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. 37AAAAA0000A1Z5',
+                  decoration: InputDecoration(
+                    hintText: tx('e.g. 37AAAAA0000A1Z5'),
                   ),
                   validator: (val) {
                     if (val != null && val.trim().isNotEmpty) {
@@ -328,8 +329,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                 _buildFieldLabel('Payment Terms (Optional)'),
                 TextFormField(
                   controller: _paymentTermsController,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Net 30, Net 15, Advance',
+                  decoration: InputDecoration(
+                    hintText: tx('e.g. Net 30, Net 15, Advance'),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -338,8 +339,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                 TextFormField(
                   controller: _addressController,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Shop 14, Main Road',
+                  decoration: InputDecoration(
+                    hintText: tx('e.g. Shop 14, Main Road'),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -347,8 +348,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                 _buildFieldLabel('City / Location (Optional)'),
                 TextFormField(
                   controller: _cityController,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Vijayawada, Guntur',
+                  decoration: InputDecoration(
+                    hintText: tx('e.g. Vijayawada, Guntur'),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -357,9 +358,9 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                 TextFormField(
                   controller: _notesController,
                   maxLines: 2,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText:
-                        'e.g. Primary agency for Cipla and Abbott formulations',
+                        tx('e.g. Primary agency for Cipla and Abbott formulations'),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -372,11 +373,11 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Active Status',
+                            tx('Active Status'),
                             style: AppTypography.bodyStrong,
                           ),
                           Text(
-                            'Deactivated suppliers cannot be chosen for new POs',
+                            tx('Deactivated suppliers cannot be chosen for new POs'),
                             style: AppTypography.caption,
                           ),
                         ],
@@ -402,7 +403,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 5.0),
       child: Text(
-        label,
+        tx(label),
         style: AppTypography.label.copyWith(fontWeight: FontWeight.w600),
       ),
     );

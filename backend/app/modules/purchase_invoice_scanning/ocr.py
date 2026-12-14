@@ -7,7 +7,9 @@ import subprocess
 import tempfile
 from typing import Callable, Optional
 
+from app.common import ocr as shared_ocr
 from app.core.config import get_settings
+from app.core.errors import ApiError
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +81,46 @@ def find_tesseract_binary() -> Optional[str]:
             return p
 
     return None
+
+
+def local_ocr_available() -> bool:
+    """True when photos can be read on this server (RapidOCR, else Tesseract)."""
+    return shared_ocr.local_ocr_available()
+
+
+def _read_image_with_shared_ocr(file_path: Path) -> str:
+    """Read a photo with the shared OCR engine (RapidOCR first, Tesseract next).
+
+    RapidOCR keeps the columns of an invoice row on one line and turns
+    sideways phone photos upright, which the old Tesseract-only path did not.
+    """
+    try:
+        return shared_ocr.read_image_text(file_path.read_bytes())
+    except ApiError as exc:
+        logger.warning("OCR could not read %s: %s", file_path.name, exc)
+        return ""
+
+
+def _ocr_scanned_pdf_pages(file_path: Path) -> str:
+    """Render each page of a scanned PDF and read it with the shared OCR."""
+    try:
+        import fitz
+    except ImportError:
+        return ""
+    parts: list[str] = []
+    document = fitz.open(str(file_path))
+    try:
+        for page in list(document)[:5]:
+            image = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+            try:
+                text = shared_ocr.read_image_text(image.tobytes("png"), timeout_seconds=20)
+            except ApiError:
+                text = ""
+            if text.strip():
+                parts.append(text.strip())
+    finally:
+        document.close()
+    return "\n".join(parts)
 
 
 def _run_tesseract_cli(tess_bin: str, img_path: Path) -> str:
@@ -204,7 +246,17 @@ def _extract_from_pdf(file_path: Path, tess_bin: Optional[str]) -> str:
         logger.info("PDF digital text extracted successfully (%d chars)", len(combined_digital))
         return combined_digital
 
-    # 2. If scanned PDF, extract embedded images from pages and run Tesseract
+    # 2. Scanned PDF: render the pages and read them with the shared OCR.
+    if local_ocr_available():
+        try:
+            combined_ocr = _ocr_scanned_pdf_pages(file_path).strip()
+            if len([c for c in combined_ocr if c.isalnum()]) >= 20:
+                logger.info("Scanned PDF OCR extracted successfully (%d chars)", len(combined_ocr))
+                return combined_ocr
+        except Exception as exc:
+            logger.debug("Scanned PDF page OCR encountered: %s", exc)
+
+    # 2b. Older path: OCR the images embedded in the pages with Tesseract.
     if tess_bin:
         try:
             ocr_parts = []
@@ -267,12 +319,12 @@ async def extract_text_from_file(file_path: Path) -> str:
             # Handle PDF (digital text or scanned image)
             raw_text = await asyncio.to_thread(_extract_from_pdf, file_path, tess_bin)
         else:
-            if not tess_bin:
+            if not local_ocr_available():
                 raise TesseractNotInstalledError(
-                    "Tesseract OCR engine is not installed or not in PATH. "
-                    "Please install Tesseract OCR, set TESSERACT_CMD in .env, or use Manual Invoice Entry."
+                    "No OCR engine is installed on this server. "
+                    "Install RapidOCR (pip install rapidocr onnxruntime) or Tesseract, or use Manual Invoice Entry."
                 )
-            raw_text = await asyncio.to_thread(_preprocess_and_ocr_image, file_path, tess_bin)
+            raw_text = await asyncio.to_thread(_read_image_with_shared_ocr, file_path)
 
     cleaned = (raw_text or "").strip()
     alnum_chars = [c for c in cleaned if c.isalnum()]

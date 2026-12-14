@@ -12,13 +12,71 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../api_session.dart';
+import '../features/stock_import/screens/bulk_stock_screen.dart';
 import '../utils/responsive.dart';
 import '../l10n/strings.dart';
 import '../utils/payments.dart';
 import '../utils/toast.dart';
 import '../widgets/app_shell.dart';
+import 'bills/bill_detail_screen.dart';
+import '../l10n/catalog.dart';
 
 const Color _darkGreen = Color(0xFF0B4F3A);
+
+DateTime? _expiryOf(dynamic raw) {
+  final parsed = DateTime.tryParse(raw?.toString() ?? '');
+  return parsed == null ? null : DateTime(parsed.year, parsed.month, parsed.day);
+}
+
+/// Turns the stock search result (one row per batch) into what a bill can
+/// use: only batches with stock that have not expired, earliest expiry
+/// first, so the shop sells the oldest good stock. A medicine whose only
+/// stock is expired is kept as a single row marked `expiredOnly`, so the
+/// shopkeeper sees why it cannot be added.
+List<dynamic> sellableBatches(List<dynamic> items, {DateTime? today}) {
+  final now = today ?? DateTime.now();
+  final day = DateTime(now.year, now.month, now.day);
+  final good = <Map<String, dynamic>>[];
+  final expiredByName = <String, Map<String, dynamic>>{};
+  for (final raw in items) {
+    if (raw is! Map) continue;
+    final item = Map<String, dynamic>.from(raw);
+    final qty = (item['quantity'] as num?) ?? 0;
+    if (qty <= 0) continue;
+    final expiry = _expiryOf(item['expiryDate']);
+    if (expiry != null && expiry.isBefore(day)) {
+      final name = item['medicineName']?.toString() ?? '';
+      expiredByName.putIfAbsent(name, () => {...item, 'expiredOnly': true});
+      continue;
+    }
+    good.add(item);
+  }
+  good.sort((a, b) {
+    final byName = (a['medicineName']?.toString() ?? '')
+        .toLowerCase()
+        .compareTo((b['medicineName']?.toString() ?? '').toLowerCase());
+    if (byName != 0) return byName;
+    final ea = _expiryOf(a['expiryDate']);
+    final eb = _expiryOf(b['expiryDate']);
+    if (ea == null || eb == null) return ea == null ? 1 : -1;
+    return ea.compareTo(eb);
+  });
+  final sellableNames = good.map((e) => e['medicineName']?.toString()).toSet();
+  return [
+    ...good,
+    ...expiredByName.entries
+        .where((e) => !sellableNames.contains(e.key))
+        .map((e) => e.value),
+  ];
+}
+
+String billExpiryLabel(dynamic raw) {
+  final expiry = _expiryOf(raw);
+  if (expiry == null) return '';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug',
+      'Sep', 'Oct', 'Nov', 'Dec'];
+  return tx('Exp ${months[expiry.month - 1]} ${expiry.year}');
+}
 const Color _darkGreenSoft = Color(0xFFE6F0EB);
 
 class NewBillScreen extends StatefulWidget {
@@ -256,7 +314,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         if (mounted) {
           setState(
-            () => _medicineResults = data['items'] as List<dynamic>? ?? [],
+            () => _medicineResults =
+                sellableBatches(data['items'] as List<dynamic>? ?? []),
           );
         }
       }
@@ -268,7 +327,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
   void _addInventoryLine(Map<String, dynamic> item) {
     final available = (item['quantity'] as num?)?.toInt() ?? 0;
     if (available <= 0) {
-      AppToast.show(context, 'This medicine is out of stock', success: false);
+      AppToast.show(context, tx('This medicine is out of stock'), success: false);
       return;
     }
     setState(() {
@@ -292,35 +351,35 @@ class _NewBillScreenState extends State<NewBillScreen> {
     final added = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Add medicine manually'),
+        title: Text(tx('Add medicine manually')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: name,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Medicine name'),
+              decoration: InputDecoration(labelText: tx('Medicine name')),
             ),
             TextField(
               controller: price,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Price per unit'),
+              decoration: InputDecoration(labelText: tx('Price per unit')),
             ),
             TextField(
               controller: quantity,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Quantity'),
+              decoration: InputDecoration(labelText: tx('Quantity')),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tx('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Add'),
+            child: Text(tx('Add')),
           ),
         ],
       ),
@@ -345,7 +404,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
   Future<void> _startVoice({required String target}) async {
     if (!_speechReady) {
       _speechReady = await _speech.initialize(
-        onError: (error) => debugPrint('Speech error: ${error.errorMsg}'),
+        onError: (error) => debugPrint(tx('Speech error: ${error.errorMsg}')),
       );
     }
     if (!_speechReady) {
@@ -417,7 +476,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
           final quantity = int.tryParse(argument);
           if (quantity != null && quantity > 0 && _lines.isNotEmpty) {
             _lines.last['quantity'] = quantity;
-            AppToast.show(context, 'Quantity set to $quantity');
+            AppToast.show(context, tx('Quantity set to $quantity'));
           }
           return;
         case 'discount':
@@ -454,7 +513,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
           children: [
             const Icon(Icons.mic_none_rounded, color: _darkGreen),
             const SizedBox(width: 8),
-            Text(tr('voiceHelpTitle')),
+            Text(tx(tr('voiceHelpTitle'))),
           ],
         ),
         content: SingleChildScrollView(
@@ -462,7 +521,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(tr('voiceHelpIntro')),
+              Text(tx(tr('voiceHelpIntro'))),
               const SizedBox(height: 12),
               for (final line in [
                 tr('voiceHelpStep1'),
@@ -480,13 +539,13 @@ class _NewBillScreenState extends State<NewBillScreen> {
                         size: 18,
                         color: _darkGreen,
                       ),
-                      Expanded(child: Text(line)),
+                      Expanded(child: Text(tx(line))),
                     ],
                   ),
                 ),
               const Divider(height: 22),
               Text(
-                tr('voiceCommands'),
+                tx(tr('voiceCommands')),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
@@ -512,7 +571,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          entry.$1,
+                          tx(entry.$1),
                           style: const TextStyle(
                             fontFamily: 'monospace',
                             fontSize: 12,
@@ -523,7 +582,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          entry.$2,
+                          tx(entry.$2),
                           style: const TextStyle(fontSize: 12),
                         ),
                       ),
@@ -532,7 +591,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                 ),
               const SizedBox(height: 10),
               Text(
-                tr('voiceHelpSpeakSlash'),
+                tx(tr('voiceHelpSpeakSlash')),
                 style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
               ),
             ],
@@ -541,117 +600,26 @@ class _NewBillScreenState extends State<NewBillScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(tr('close')),
+            child: Text(tx(tr('close'))),
           ),
         ],
       ),
     );
   }
 
+  /// "Bulk stock": bring stock in from a file exported by the shop's old
+  /// software (CSV, Excel or JSON). The file is checked and corrected on its
+  /// own screen, and stock is only added when the owner confirms there.
   Future<void> _bulkAddStock() async {
-    final controller = TextEditingController();
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Bulk add stock'),
-        content: SizedBox(
-          width: dialogWidth(dialogContext, 540),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'One medicine per line:\n'
-                'Name | barcode | batch | expiry (YYYY-MM-DD) | qty | price | reorder',
-                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: controller,
-                minLines: 6,
-                maxLines: 10,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  hintText: 'Dolo 650 | 8901234567890 | DL2241 | 2028-08-31 | 20 | 30 | 5',
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Upload'),
-          ),
-        ],
-      ),
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const BulkStockScreen()),
     );
-    if (result != true) {
-      controller.dispose();
-      return;
-    }
-    final items = <Map<String, dynamic>>[];
-    for (final raw in controller.text.split('\n')) {
-      final line = raw.trim();
-      if (line.isEmpty) continue;
-      final parts = line.split(RegExp(r'[|\t]')).map((p) => p.trim()).toList();
-      if (parts.length < 6) continue;
-      final quantity = int.tryParse(parts[4]);
-      final price = double.tryParse(parts[5]);
-      if (quantity == null || price == null) continue;
-      items.add({
-        'medicineName': parts[0],
-        'barcode': parts[1],
-        'batchNumber': parts[2],
-        'expiryDate': parts[3],
-        'quantity': quantity,
-        'sellingPrice': price,
-        'reorderLevel': parts.length > 6 ? int.tryParse(parts[6]) ?? 10 : 10,
-      });
-    }
-    controller.dispose();
-    if (items.isEmpty) {
-      if (mounted) {
-        AppToast.show(context, 'No valid lines found', success: false);
-      }
-      return;
-    }
-    try {
-      final response = await http
-          .post(
-            Uri.parse('$_apiBaseUrl/api/inventory/items/bulk'),
-            headers: ApiSession.headers,
-            body: jsonEncode({'items': items}),
-          )
-          .timeout(const Duration(seconds: 20));
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      if (response.statusCode == 201) {
-        final failed = (data['failed'] as List<dynamic>?)?.length ?? 0;
-        if (mounted) {
-          AppToast.show(
-            context,
-            'Added ${data['created']} items'
-            '${failed > 0 ? ' · $failed skipped' : ''}',
-            success: failed == 0,
-          );
-        }
-      } else {
-        throw Exception(data['message'] ?? 'Bulk upload failed');
-      }
-    } catch (error) {
-      if (mounted) {
-        AppToast.show(context, 'Bulk upload failed: $error', success: false);
-      }
-    }
   }
+
 
   Future<void> _saveBill() async {
     if (_lines.isEmpty) {
-      AppToast.show(context, 'Add at least one medicine', success: false);
+      AppToast.show(context, tx('Add at least one medicine'), success: false);
       return;
     }
     setState(() => _isSaving = true);
@@ -692,7 +660,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
         // No connection: the bill is saved on this device and will be sent
         // (and stock deducted) automatically when the connection returns.
         if (!mounted) return;
-        AppToast.show(context, 'Offline: bill saved and will sync automatically');
+        AppToast.show(context, tx('Offline: bill saved and will sync automatically'));
         setState(() {
           _lines.clear();
           _notes.clear();
@@ -759,7 +727,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
           color: _darkGreen,
           size: 42,
         ),
-        title: Text(bill['invoiceNumber']?.toString() ?? 'Bill saved'),
+        title: Text(tx(bill['invoiceNumber']?.toString() ?? 'Bill saved')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -773,7 +741,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
               if (billUpi != null) ...[
                 const SizedBox(height: 12),
                 Text(
-                  tr('scanToPay'),
+                  tx(tr('scanToPay')),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 Text(
@@ -794,7 +762,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   ),
                 ),
                 Text(
-                  _upiId,
+                  tx(_upiId),
                   style: const TextStyle(
                     fontSize: 12,
                     color: Color(0xFF64748B),
@@ -807,12 +775,26 @@ class _NewBillScreenState extends State<NewBillScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Done'),
+            child: Text(tx('Done')),
+          ),
+          // The saved bill: payments, collect what is due, print the invoice.
+          OutlinedButton.icon(
+            key: const Key('new_bill_view'),
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => BillDetailScreen(billId: bill['id'].toString()),
+                ),
+              );
+            },
+            icon: const Icon(Icons.receipt_long_outlined),
+            label: Text(tx('View bill')),
           ),
           FilledButton.icon(
             onPressed: () => _downloadInvoice(bill, messenger),
             icon: const Icon(Icons.picture_as_pdf_rounded),
-            label: const Text('Invoice PDF'),
+            label: Text(tx('Invoice PDF')),
           ),
         ],
       ),
@@ -943,7 +925,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                       children: [
                         pw.Text(
-                          'Total',
+                          tx('Total'),
                           style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                         ),
                         pw.Text(
@@ -958,7 +940,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                       children: [
                         pw.Text(
-                          'Payment',
+                          tx('Payment'),
                           style: const pw.TextStyle(fontSize: 9),
                         ),
                         pw.Text(
@@ -997,7 +979,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                         height: 84,
                       ),
                       pw.Text(
-                        'Scan to pay · $_upiId',
+                        tx('Scan to pay · $_upiId'),
                         style: const pw.TextStyle(
                           fontSize: 8,
                           color: PdfColors.grey700,
@@ -1011,7 +993,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
             pw.Spacer(),
             pw.Divider(),
             pw.Text(
-              'Thank you. Generated by MediManage.',
+              tx('Thank you. Generated by MediManage.'),
               style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
             ),
           ],
@@ -1027,12 +1009,12 @@ class _NewBillScreenState extends State<NewBillScreen> {
         mimeType: MimeType.pdf,
       );
       messenger.showSnackBar(
-        const SnackBar(content: Text('Invoice PDF saved')),
+        SnackBar(content: Text(tx('Invoice PDF saved'))),
       );
     } catch (error) {
       debugPrint('Invoice save failed: $error');
       messenger.showSnackBar(
-        const SnackBar(content: Text('Could not save invoice PDF')),
+        SnackBar(content: Text(tx('Could not save invoice PDF'))),
       );
     }
   }
@@ -1091,9 +1073,9 @@ class _NewBillScreenState extends State<NewBillScreen> {
                           )
                         : const Icon(Icons.receipt_long_rounded),
                     label: Text(
-                      _isSaving
+                      tx(_isSaving
                           ? 'Saving…'
-                          : 'Save bill · ₹${_total.toStringAsFixed(2)}',
+                          : tx('Save bill · ₹${_total.toStringAsFixed(2)}')),
                     ),
                     style: FilledButton.styleFrom(
                       backgroundColor: _darkGreen,
@@ -1124,12 +1106,12 @@ class _NewBillScreenState extends State<NewBillScreen> {
         children: [
           const Icon(Icons.receipt_long_rounded, color: Colors.white, size: 30),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'New bill',
+                  tx('New bill'),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 20,
@@ -1137,7 +1119,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   ),
                 ),
                 Text(
-                  'Customer, medicines and payment in one screen',
+                  tx('Customer, medicines and payment in one screen'),
                   style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
@@ -1146,7 +1128,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
           OutlinedButton.icon(
             onPressed: _bulkAddStock,
             icon: const Icon(Icons.upload_file_rounded, size: 18),
-            label: const Text('Bulk stock'),
+            label: Text(tx('Bulk stock')),
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.white,
               side: const BorderSide(color: Colors.white54),
@@ -1172,8 +1154,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
           children: [
             Row(
               children: [
-                const Text(
-                  'Customer',
+                Text(
+                  tx('Customer'),
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                 ),
                 const Spacer(),
@@ -1181,7 +1163,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   TextButton.icon(
                     onPressed: _clearCustomer,
                     icon: const Icon(Icons.person_remove_outlined, size: 16),
-                    label: const Text('Change'),
+                    label: Text(tx('Change')),
                   ),
               ],
             ),
@@ -1190,10 +1172,10 @@ class _NewBillScreenState extends State<NewBillScreen> {
               controller: _customerSearch,
               onChanged: (value) => _debounced(() => _searchCustomers(value)),
               decoration: InputDecoration(
-                labelText: 'Search saved customer',
+                labelText: tx('Search saved customer'),
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: IconButton(
-                  tooltip: 'Speak customer name',
+                  tooltip: tx('Speak customer name'),
                   onPressed: () => _startVoice(target: 'customer'),
                   icon: Icon(
                     _listening && _listeningFor == 'customer'
@@ -1218,8 +1200,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
                       ListTile(
                         dense: true,
                         leading: const Icon(Icons.person_outline, size: 20),
-                        title: Text(raw['name']?.toString() ?? ''),
-                        subtitle: Text(raw['phone']?.toString() ?? 'No phone'),
+                        title: Text(tx(raw['name']?.toString() ?? '')),
+                        subtitle: Text(tx(raw['phone']?.toString() ?? 'No phone')),
                         trailing: Text(
                           '₹${(raw['balance'] as num?)?.toStringAsFixed(2) ?? '0.00'}',
                           style: const TextStyle(fontWeight: FontWeight.w700),
@@ -1255,8 +1237,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
                 Expanded(
                   child: TextField(
                     controller: _customerName,
-                    decoration: const InputDecoration(
-                      labelText: 'Customer name',
+                    decoration: InputDecoration(
+                      labelText: tx('Customer name'),
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -1266,8 +1248,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   child: TextField(
                     controller: _customerPhone,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Phone (10 digits)',
+                    decoration: InputDecoration(
+                      labelText: tx('Phone (10 digits)'),
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -1297,8 +1279,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
               children: [
                 const Icon(Icons.history_rounded, color: _darkGreen, size: 18),
                 const SizedBox(width: 6),
-                const Text(
-                  'Customer history',
+                Text(
+                  tx('Customer history'),
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: _darkGreen,
@@ -1361,8 +1343,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
           children: [
             Row(
               children: [
-                const Text(
-                  'Medicines',
+                Text(
+                  tx('Medicines'),
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                 ),
                 const Spacer(),
@@ -1374,7 +1356,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                 TextButton.icon(
                   onPressed: _addManualLine,
                   icon: const Icon(Icons.edit_note_rounded, size: 18),
-                  label: const Text('Manual'),
+                  label: Text(tx('Manual')),
                 ),
               ],
             ),
@@ -1382,10 +1364,10 @@ class _NewBillScreenState extends State<NewBillScreen> {
               controller: _medicineSearch,
               onChanged: (value) => _debounced(() => _searchMedicines(value)),
               decoration: InputDecoration(
-                labelText: 'Search stock or speak medicine name',
+                labelText: tx('Search stock or speak medicine name'),
                 prefixIcon: const Icon(Icons.medication_outlined),
                 suffixIcon: IconButton(
-                  tooltip: 'Speak medicine name',
+                  tooltip: tx('Speak medicine name'),
                   onPressed: () => _startVoice(target: 'medicine'),
                   icon: Icon(
                     _listening && _listeningFor == 'medicine'
@@ -1413,26 +1395,50 @@ class _NewBillScreenState extends State<NewBillScreen> {
                           Icons.inventory_2_outlined,
                           size: 20,
                         ),
-                        title: Text(raw['medicineName']?.toString() ?? ''),
+                        title: Text(tx(raw['medicineName']?.toString() ?? '')),
                         subtitle: Text(
-                          'Batch ${raw['batchNumber']} · ₹${raw['sellingPrice']} · ${raw['quantity']} left',
+                          tx(raw['expiredOnly'] == true
+                              ? 'Only expired stock left · ${billExpiryLabel(raw['expiryDate'])}'
+                              : [
+                                  'Batch ${raw['batchNumber']}',
+                                  billExpiryLabel(raw['expiryDate']),
+                                  '₹${raw['sellingPrice']}',
+                                  '${raw['quantity']} left',
+                                ].where((s) => s.isNotEmpty).join(' · ')),
                         ),
-                        trailing: TextButton(
-                          onPressed: () =>
-                              _addInventoryLine(raw as Map<String, dynamic>),
-                          child: const Text('Add'),
-                        ),
+                        trailing: raw['expiredOnly'] == true
+                            ? Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFDECEC),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  tx('Expired'),
+                                  style: TextStyle(
+                                    color: Color(0xFFB42318),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              )
+                            : TextButton(
+                                onPressed: () => _addInventoryLine(
+                                    raw as Map<String, dynamic>),
+                                child: Text(tx('Add')),
+                              ),
                       ),
                   ],
                 ),
               ),
             const SizedBox(height: 8),
             if (_lines.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 18),
                 child: Center(
                   child: Text(
-                    'No medicines added yet',
+                    tx('No medicines added yet'),
                     style: TextStyle(color: Color(0xFF64748B)),
                   ),
                 ),
@@ -1463,7 +1469,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  line['medicineName']?.toString() ?? '',
+                  tx(line['medicineName']?.toString() ?? ''),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 Text(
@@ -1524,13 +1530,13 @@ class _NewBillScreenState extends State<NewBillScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Payment',
+            Text(
+              tx('Payment'),
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
             const SizedBox(height: 10),
             Text(
-              tr('paymentMode'),
+              tx(tr('paymentMode')),
               style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 6),
@@ -1540,13 +1546,13 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   ButtonSegment(
                     value: 'CASH',
                     icon: const Icon(Icons.payments_outlined, size: 18),
-                    label: Text(tr('cash')),
+                    label: Text(tx(tr('cash'))),
                   ),
                 if (_onlineEnabled)
                   ButtonSegment(
                     value: 'ONLINE',
                     icon: const Icon(Icons.qr_code_2_rounded, size: 18),
-                    label: Text(tr('online')),
+                    label: Text(tx(tr('online'))),
                   ),
               ],
               selected: {_paymentMethod},
@@ -1559,15 +1565,15 @@ class _NewBillScreenState extends State<NewBillScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              tr('paymentStatus'),
+              tx(tr('paymentStatus')),
               style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 6),
             SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'PAID', label: Text('Paid')),
-                ButtonSegment(value: 'PARTIAL', label: Text('Part')),
-                ButtonSegment(value: 'CREDIT', label: Text('Udhaar')),
+              segments: [
+                ButtonSegment(value: 'PAID', label: Text(tx('Paid'))),
+                ButtonSegment(value: 'PARTIAL', label: Text(tx('Part'))),
+                ButtonSegment(value: 'CREDIT', label: Text(tx('Udhaar'))),
               ],
               selected: {_paymentStatus},
               onSelectionChanged: (selection) =>
@@ -1589,8 +1595,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
                     controller: _discount,
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Discount ₹',
+                    decoration: InputDecoration(
+                      labelText: tx('Discount ₹'),
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -1601,8 +1607,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
                     controller: _tax,
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Tax %',
+                    decoration: InputDecoration(
+                      labelText: tx('Tax %'),
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -1615,8 +1621,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
                 controller: _paid,
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Amount paid now ₹',
+                decoration: InputDecoration(
+                  labelText: tx('Amount paid now ₹'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -1624,8 +1630,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
             const SizedBox(height: 10),
             TextField(
               controller: _notes,
-              decoration: const InputDecoration(
-                labelText: 'Notes (optional)',
+              decoration: InputDecoration(
+                labelText: tx('Notes (optional)'),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -1658,7 +1664,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                tr('onlineNothingDue'),
+                tx(tr('onlineNothingDue')),
                 style: const TextStyle(fontSize: 13),
               ),
             ),
@@ -1689,7 +1695,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      tr('upiNotConfigured'),
+                      tx(tr('upiNotConfigured')),
                       style: const TextStyle(
                         fontSize: 13,
                         color: Color(0xFF92400E),
@@ -1705,7 +1711,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   await _loadShop();
                 },
                 icon: const Icon(Icons.settings_outlined, size: 16),
-                label: Text(tr('openPaymentSettings')),
+                label: Text(tx(tr('openPaymentSettings'))),
               ),
             ],
           ),
@@ -1721,7 +1727,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
         child: Column(
           children: [
             Text(
-              tr('scanToPay'),
+              tx(tr('scanToPay')),
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
             ),
             Text(
@@ -1744,7 +1750,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              tr('customerScansWithUpi'),
+              tx(tr('customerScansWithUpi')),
               style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
             ),
           ],
@@ -1761,7 +1767,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
       child: Column(
         children: [
           Text(
-            tr('scanToPay'),
+            tx(tr('scanToPay')),
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
           const SizedBox(height: 4),
@@ -1789,15 +1795,15 @@ class _NewBillScreenState extends State<NewBillScreen> {
                 eyeShape: QrEyeShape.square,
                 color: _darkGreen,
               ),
-              errorStateBuilder: (context, error) => const Padding(
+              errorStateBuilder: (context, error) => Padding(
                 padding: EdgeInsets.all(12),
-                child: Text('Could not build the UPI QR'),
+                child: Text(tx('Could not build the UPI QR')),
               ),
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            _payeeName.isEmpty ? _upiId : '$_payeeName · $_upiId',
+            tx(_payeeName.isEmpty ? _upiId : '$_payeeName · $_upiId'),
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
           ),
@@ -1814,7 +1820,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                 icon: const Icon(Icons.copy_rounded, size: 18),
               ),
               Text(
-                tr('customerScansWithUpi'),
+                tx(tr('customerScansWithUpi')),
                 style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
               ),
             ],
@@ -1831,7 +1837,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            label,
+            tx(label),
             style: TextStyle(
               fontWeight: strong ? FontWeight.w800 : FontWeight.w500,
               fontSize: strong ? 16 : 13,

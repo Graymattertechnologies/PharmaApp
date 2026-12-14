@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'reminder_texts.dart';
 
 bool isValidPhone(String? phone) =>
     phone != null && RegExp(r'^[6-9]\d{9}$').hasMatch(phone);
@@ -121,6 +122,10 @@ String buildMessage(
         : refill.quantity.toString();
     return refill.medicineName + ' (' + quantity + ' ' + refill.unit + ')';
   }).join(', ');
+  final other = medicineList.isEmpty
+      ? ReminderTexts.contact(customer.language, customer.name, shopName)
+      : ReminderTexts.ready(customer.language, customer.name, medicineList, shopName);
+  if (other != null) return other;
   if (customer.language == 'te') {
     if (medicineList.isEmpty) {
       return '\u0C28\u0C2E\u0C38\u0C4D\u0C24\u0C47 ' + customer.name +
@@ -187,6 +192,8 @@ class ReminderMessageBuilder {
     String shopName,
   ) {
     final medicineText = medicines.join(', ');
+    final other = ReminderTexts.ready(language, name, medicineText, shopName);
+    if (other != null) return other;
     if (language == 'te') {
       return 'నమస్తే $name గారు, మీ $medicineText మందులు సిద్ధంగా ఉన్నాయి. — $shopName';
     }
@@ -200,6 +207,8 @@ class ReminderMessageBuilder {
     String date,
     String shopName,
   ) {
+    final other = ReminderTexts.udhaar(language, name, '$amount', date, shopName);
+    if (other != null) return other;
     if (language == 'te') {
       return 'నమస్కారం $name గారు, మీ ₹$amount బాకీ $date నుండి ఉంది. వీలైనప్పుడు చెల్లించగలరు. — $shopName';
     }

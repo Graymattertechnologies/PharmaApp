@@ -16,6 +16,7 @@ import '../widgets/po_status_badge.dart';
 import 'create_po_screen.dart';
 import 'goods_receipt_flow_screen.dart';
 import 'order_tracking_timeline_screen.dart';
+import '../../../l10n/catalog.dart';
 
 class PODetailScreen extends StatefulWidget {
   final String poId;
@@ -110,7 +111,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Could not generate Purchase Order PDF: $error'),
+            content: Text(tx('Could not generate Purchase Order PDF: $error')),
             backgroundColor: AppColors.crimson,
           ),
         );
@@ -159,18 +160,18 @@ class _PODetailScreenState extends State<PODetailScreen> {
     if (!mounted) return;
     final msg = switch (result.status) {
       PoWhatsAppStatus.opened => autoTriggeredOnSend
-          ? 'Purchase order ${po.poNumber} sent & opened in WhatsApp!'
-          : 'Opening WhatsApp for ${po.supplierName}...',
+          ? tx('Purchase order ${po.poNumber} sent & opened in WhatsApp!')
+          : tx('Opening WhatsApp for ${po.supplierName}...'),
       PoWhatsAppStatus.invalidPhone => autoTriggeredOnSend
-          ? 'Purchase order ${po.poNumber} marked Sent. Add a valid mobile number for ${po.supplierName} to send via WhatsApp.'
-          : 'No valid mobile number on file for ${po.supplierName}.',
+          ? tx('Purchase order ${po.poNumber} marked Sent. Add a valid mobile number for ${po.supplierName} to send via WhatsApp.')
+          : tx('No valid mobile number on file for ${po.supplierName}.'),
       PoWhatsAppStatus.failed => autoTriggeredOnSend
-          ? 'Purchase order ${po.poNumber} marked Sent. Tap "Share / Resend PO" below to open WhatsApp.'
+          ? tx('Purchase order ${po.poNumber} marked Sent. Tap "Share / Resend PO" below to open WhatsApp.')
           : 'Could not open WhatsApp on this device.',
     };
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg),
+        content: Text(tx(msg)),
         backgroundColor:
             result.status == PoWhatsAppStatus.opened || autoTriggeredOnSend
                 ? AppColors.matchaDeep
@@ -183,16 +184,16 @@ class _PODetailScreenState extends State<PODetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Send Purchase Order?'),
-        content: const Text(
-          'Transitioning to SENT opens WhatsApp with the order details for the supplier and enables recording physical goods receipts upon delivery.',
+        title: Text(tx('Send Purchase Order?')),
+        content: Text(
+          tx('Transitioning to SENT opens WhatsApp with the order details for the supplier and enables recording physical goods receipts upon delivery.'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tx('Cancel'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.matchaDeep, foregroundColor: Colors.white),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Send Order'),
+            child: Text(tx('Send Order')),
           ),
         ],
       ),
@@ -212,7 +213,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(_provider.errorMessage ?? 'Failed to send'),
+              content: Text(tx(_provider.errorMessage ?? 'Failed to send')),
               backgroundColor: AppColors.crimson,
             ),
           );
@@ -225,16 +226,16 @@ class _PODetailScreenState extends State<PODetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Cancel Purchase Order?'),
-        content: const Text(
-          'Are you sure you want to cancel this purchase order? This action cannot be undone.',
+        title: Text(tx('Cancel Purchase Order?')),
+        content: Text(
+          tx('Are you sure you want to cancel this purchase order? This action cannot be undone.'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep Order')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tx('Keep Order'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.crimson, foregroundColor: Colors.white),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Cancel Order'),
+            child: Text(tx('Cancel Order')),
           ),
         ],
       ),
@@ -245,7 +246,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(success ? 'Purchase order cancelled.' : (_provider.errorMessage ?? 'Failed to cancel')),
+            content: Text(tx(success ? 'Purchase order cancelled.' : (_provider.errorMessage ?? 'Failed to cancel'))),
             backgroundColor: success ? AppColors.inkSoft : AppColors.crimson,
           ),
         );
@@ -260,7 +261,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
     if (_isLoading) {
       return Scaffold(
         backgroundColor: AppColors.canvas,
-        appBar: AppBar(title: const Text('Purchase Order Details')),
+        appBar: AppBar(title: Text(tx('Purchase Order Details'))),
         body: const Center(child: CircularProgressIndicator(color: AppColors.matchaDeep)),
       );
     }
@@ -268,16 +269,16 @@ class _PODetailScreenState extends State<PODetailScreen> {
     if (po == null) {
       return Scaffold(
         backgroundColor: AppColors.canvas,
-        appBar: AppBar(title: const Text('Purchase Order Details')),
+        appBar: AppBar(title: Text(tx('Purchase Order Details'))),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.error_outline_rounded, size: 48, color: AppColors.crimson),
               const SizedBox(height: 12),
-              const Text('Purchase order not found'),
+              Text(tx('Purchase order not found')),
               const SizedBox(height: 12),
-              ElevatedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Back')),
+              ElevatedButton(onPressed: () => Navigator.of(context).pop(), child: Text(tx('Back'))),
             ],
           ),
         ),
@@ -291,14 +292,14 @@ class _PODetailScreenState extends State<PODetailScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        title: Text(po.poNumber),
+        title: Text(tx(po.poNumber)),
         backgroundColor: AppColors.matchaDeep,
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
           IconButton(
             icon: const Icon(Icons.timeline_rounded),
-            tooltip: 'Audit Timeline',
+            tooltip: tx('Audit Timeline'),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -310,7 +311,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
           if (po.canEdit)
             IconButton(
               icon: const Icon(Icons.edit_rounded),
-              tooltip: 'Edit PO',
+              tooltip: tx('Edit PO'),
               onPressed: () async {
                 final changed = await Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => CreatePOScreen(editPO: po)),
@@ -339,7 +340,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(po.poNumber, style: AppTypography.screenTitle.copyWith(fontSize: 18)),
+                      Text(tx(po.poNumber), style: AppTypography.screenTitle.copyWith(fontSize: 18)),
                       POStatusBadge(status: po.status),
                     ],
                   ),
@@ -350,7 +351,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          po.supplierName,
+                          tx(po.supplierName),
                           style: AppTypography.bodyStrong.copyWith(fontSize: 15),
                         ),
                       ),
@@ -358,7 +359,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Created on $dateStr • ${po.items.length} line items',
+                    tx('Created on $dateStr • ${po.items.length} line items'),
                     style: AppTypography.caption.copyWith(color: AppColors.inkSoft),
                   ),
                   if (po.sentAt != null) ...[
@@ -374,9 +375,9 @@ class _PODetailScreenState extends State<PODetailScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Fulfillment Progress', style: AppTypography.caption.copyWith(fontWeight: FontWeight.w700)),
+                      Text(tx('Fulfillment Progress'), style: AppTypography.caption.copyWith(fontWeight: FontWeight.w700)),
                       Text(
-                        '${po.totalReceivedUnits} / ${po.totalOrderedUnits} units (${(po.progressPercentage * 100).toInt()}%)',
+                        tx('${po.totalReceivedUnits} / ${po.totalOrderedUnits} units (${(po.progressPercentage * 100).toInt()}%)'),
                         style: AppTypography.caption.copyWith(
                           fontWeight: FontWeight.w700,
                           color: po.isFulfilled ? AppColors.matchaDeep : AppColors.ink,
@@ -412,7 +413,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Estimated Order Total:', style: TextStyle(fontWeight: FontWeight.w600)),
+                  Text(tx('Estimated Order Total:'), style: TextStyle(fontWeight: FontWeight.w600)),
                   Text(
                     '₹${po.estimatedTotalRupees.toStringAsFixed(2)}',
                     style: const TextStyle(
@@ -430,11 +431,11 @@ class _PODetailScreenState extends State<PODetailScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Line Items (${po.items.length})', style: AppTypography.section),
+                Text(tx('Line Items (${po.items.length})'), style: AppTypography.section),
                 if (po.canEdit)
                   TextButton.icon(
                     icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Add Item'),
+                    label: Text(tx('Add Item')),
                     style: TextButton.styleFrom(foregroundColor: AppColors.matchaDeep),
                     onPressed: () {
                       AddItemDialog.show(
@@ -477,7 +478,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
             // Notes
             if (po.notes != null && po.notes!.isNotEmpty) ...[
               const SizedBox(height: 16),
-              const Text('Notes', style: AppTypography.section),
+              Text(tx('Notes'), style: AppTypography.section),
               const SizedBox(height: 6),
               Container(
                 width: double.infinity,
@@ -487,14 +488,14 @@ class _PODetailScreenState extends State<PODetailScreen> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.outline),
                 ),
-                child: Text(po.notes!, style: AppTypography.body),
+                child: Text(tx(po.notes!), style: AppTypography.body),
               ),
             ],
 
             // Goods Receipts Section
             if (_provider.currentReceipts.isNotEmpty) ...[
               const SizedBox(height: 24),
-              Text('Goods Receipts Notes (${_provider.currentReceipts.length})', style: AppTypography.section),
+              Text(tx('Goods Receipts Notes (${_provider.currentReceipts.length})'), style: AppTypography.section),
               const SizedBox(height: 8),
               ..._provider.currentReceipts.map((gr) {
                 return Container(
@@ -511,14 +512,14 @@ class _PODetailScreenState extends State<PODetailScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(gr.receiptNumber, style: AppTypography.bodyStrong),
+                          Text(tx(gr.receiptNumber), style: AppTypography.bodyStrong),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: AppColors.matcha.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text('Received In Stock',
+                            child: Text(tx('Received In Stock'),
                                 style: TextStyle(fontSize: 11, color: AppColors.matchaDeep, fontWeight: FontWeight.w700)),
                           ),
                         ],
@@ -532,7 +533,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
                       ...gr.itemsReceived.map((rec) => Padding(
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
-                              '• ${rec.productName}: ${rec.acceptedQuantity} ${rec.unit} (Batch: ${rec.batchNumber}, Exp: ${rec.expiryDate})',
+                              tx('• ${rec.productName}: ${rec.acceptedQuantity} ${rec.unit} (Batch: ${rec.batchNumber}, Exp: ${rec.expiryDate})'),
                               style: const TextStyle(fontSize: 12),
                             ),
                           )),
@@ -566,12 +567,12 @@ class _PODetailScreenState extends State<PODetailScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            PurchaseOrderPdfService()
+                            tx(PurchaseOrderPdfService()
                                     .getCachedPdf(po.id)
                                     ?.fileName ??
                                 PurchaseOrderPdfService.buildFileName(
                                   po.poNumber,
-                                ),
+                                )),
                             style: AppTypography.bodyStrong,
                           ),
                         ),
@@ -584,7 +585,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
                       children: [
                         OutlinedButton.icon(
                           icon: const Icon(Icons.visibility_outlined, size: 16),
-                          label: const Text('Preview PDF'),
+                          label: Text(tx('Preview PDF')),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.matchaDeep,
                             side: const BorderSide(color: AppColors.matchaDeep),
@@ -601,7 +602,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
                                 if (!mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('Downloaded $saved'),
+                                    content: Text(tx('Downloaded $saved')),
                                     backgroundColor: AppColors.matchaDeep,
                                   ),
                                 );
@@ -616,7 +617,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
                         ),
                         ElevatedButton.icon(
                           icon: const Icon(Icons.download_rounded, size: 16),
-                          label: const Text('Download PDF'),
+                          label: Text(tx('Download PDF')),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.matchaDeep,
                             foregroundColor: Colors.white,
@@ -630,7 +631,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
                               if (!mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Downloaded $saved'),
+                                  content: Text(tx('Downloaded $saved')),
                                   backgroundColor: AppColors.matchaDeep,
                                 ),
                               );
@@ -638,7 +639,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
                               if (!mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Download failed: $e'),
+                                  content: Text(tx('Download failed: $e')),
                                   backgroundColor: AppColors.crimson,
                                 ),
                               );
@@ -647,7 +648,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
                         ),
                         TextButton.icon(
                           icon: const Icon(Icons.refresh_rounded, size: 16),
-                          label: const Text('Regenerate PDF'),
+                          label: Text(tx('Regenerate PDF')),
                           onPressed: () async {
                             final pdf = await _ensureModulePoPdf(
                               po,
@@ -658,7 +659,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  'Regenerated ${pdf.fileName} from saved order.',
+                                  tx('Regenerated ${pdf.fileName} from saved order.'),
                                 ),
                                 backgroundColor: AppColors.matchaDeep,
                               ),
@@ -675,8 +676,8 @@ class _PODetailScreenState extends State<PODetailScreen> {
             if (po.canReceive) ...[
               OutlinedButton.icon(
                 icon: const Icon(Icons.chat_outlined, color: AppColors.matchaDeep),
-                label: const Text(
-                  'Share / Resend PO',
+                label: Text(
+                  tx('Share / Resend PO'),
                   style: TextStyle(
                     color: AppColors.matchaDeep,
                     fontWeight: FontWeight.w700,
@@ -695,7 +696,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
               const SizedBox(height: 10),
               ElevatedButton.icon(
                 icon: const Icon(Icons.receipt_long_rounded),
-                label: const Text('Record Goods Receipt (Inward Stock)', style: TextStyle(fontWeight: FontWeight.w700)),
+                label: Text(tx('Record Goods Receipt (Inward Stock)'), style: TextStyle(fontWeight: FontWeight.w700)),
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   backgroundColor: AppColors.matchaDeep,
@@ -715,7 +716,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
             if (po.isDraft) ...[
               ElevatedButton.icon(
                 icon: const Icon(Icons.send_rounded),
-                label: const Text('Send Purchase Order', style: TextStyle(fontWeight: FontWeight.w700)),
+                label: Text(tx('Send Purchase Order'), style: TextStyle(fontWeight: FontWeight.w700)),
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   backgroundColor: AppColors.matchaDeep,
@@ -730,7 +731,7 @@ class _PODetailScreenState extends State<PODetailScreen> {
             if (po.canCancel) ...[
               OutlinedButton.icon(
                 icon: const Icon(Icons.cancel_outlined, color: AppColors.crimson),
-                label: const Text('Cancel Purchase Order', style: TextStyle(color: AppColors.crimson)),
+                label: Text(tx('Cancel Purchase Order'), style: TextStyle(color: AppColors.crimson)),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   side: const BorderSide(color: AppColors.crimson),

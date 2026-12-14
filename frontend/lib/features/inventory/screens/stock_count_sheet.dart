@@ -9,6 +9,7 @@ import '../../../core/ui/quantity_stepper.dart';
 import '../../../core/ui/difference_preview_card.dart';
 import '../../../core/ui/confirm_sheet.dart';
 import '../../../core/ui/inline_banner.dart';
+import '../../../l10n/catalog.dart';
 
 /// Interactive Stock Count & Adjustment Sheet - Section 8
 /// Follows strict 10-step stock-count workflow and immutable ledger rules.
@@ -87,9 +88,9 @@ class _StockCountSheetState extends State<StockCountSheet> {
   void _onConfirmAdjustment() async {
     if (_difference != 0 && _effectiveReason.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Please select or specify a reason for the discrepancy.',
+            tx('Please select or specify a reason for the discrepancy.'),
           ),
         ),
       );
@@ -98,10 +99,10 @@ class _StockCountSheetState extends State<StockCountSheet> {
 
     final confirmed = await ConfirmSheet.show(
       context,
-      title: 'Post Stock Adjustment?',
+      title: tx('Post Stock Adjustment?'),
       message:
           'This will post an append-only ${_difference > 0 ? 'ADJUST_IN' : 'ADJUST_OUT'} movement (${_difference.abs()} ${widget.medicine.saleUnit}s) for Batch ${_selectedBatch.batchNumber} to the inventory stock ledger.',
-      confirmLabel: 'Confirm & Post Movement',
+      confirmLabel: tx('Confirm & Post Movement'),
     );
 
     if (confirmed == true) {
@@ -158,7 +159,7 @@ class _StockCountSheetState extends State<StockCountSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Physical Stock Count & Audit',
+                        tx('Physical Stock Count & Audit'),
                         style: AppTypography.title.copyWith(fontSize: 17),
                       ),
                       Text(
@@ -180,7 +181,7 @@ class _StockCountSheetState extends State<StockCountSheet> {
 
             // Batch selection if multiple batches exist
             if (widget.medicine.batches.length > 1) ...[
-              Text('Select Batch to Count:', style: AppTypography.label),
+              Text(tx('Select Batch to Count:'), style: AppTypography.label),
               const SizedBox(height: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -197,7 +198,7 @@ class _StockCountSheetState extends State<StockCountSheet> {
                       return DropdownMenuItem(
                         value: b,
                         child: Text(
-                          'Batch ${b.batchNumber} (Recorded: ${b.quantity} ${widget.medicine.saleUnit}s • Exp: ${b.expiryFormatted})',
+                          tx('Batch ${b.batchNumber} (Recorded: ${b.quantity} ${widget.medicine.saleUnit}s • Exp: ${b.expiryFormatted})'),
                           style: AppTypography.caption.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -221,7 +222,7 @@ class _StockCountSheetState extends State<StockCountSheet> {
 
             // Step 1: Physical Count Entry with Stepper and numeric field
             Text(
-              'Enter Physically Counted Quantity:',
+              tx('Enter Physically Counted Quantity:'),
               style: AppTypography.label,
             ),
             const SizedBox(height: 8),
@@ -240,7 +241,7 @@ class _StockCountSheetState extends State<StockCountSheet> {
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
                         labelText:
-                            'Direct Count (${widget.medicine.saleUnit}s)',
+                            tx('Direct Count (${widget.medicine.saleUnit}s)'),
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -290,7 +291,7 @@ class _StockCountSheetState extends State<StockCountSheet> {
             // Step 3: Mandatory Discrepancy Reason if difference != 0
             if (_difference != 0) ...[
               Text(
-                'Discrepancy Reason (Mandatory):',
+                tx('Discrepancy Reason (Mandatory):'),
                 style: AppTypography.label,
               ),
               const SizedBox(height: 6),
@@ -308,7 +309,7 @@ class _StockCountSheetState extends State<StockCountSheet> {
                     items: _reasonOptions.map((r) {
                       return DropdownMenuItem(
                         value: r,
-                        child: Text(r, style: AppTypography.caption),
+                        child: Text(tx(r), style: AppTypography.caption),
                       );
                     }).toList(),
                     onChanged: (val) {
@@ -321,8 +322,8 @@ class _StockCountSheetState extends State<StockCountSheet> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: _customReasonController,
-                  decoration: const InputDecoration(
-                    hintText: 'Enter specific reason for discrepancy...',
+                  decoration: InputDecoration(
+                    hintText: tx('Enter specific reason for discrepancy...'),
                     isDense: true,
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: 10,
@@ -347,7 +348,7 @@ class _StockCountSheetState extends State<StockCountSheet> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
+                    child: Text(tx('Cancel')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -356,9 +357,9 @@ class _StockCountSheetState extends State<StockCountSheet> {
                   child: ElevatedButton.icon(
                     icon: const Icon(Icons.check_circle_outline, size: 16),
                     label: Text(
-                      _difference == 0
+                      tx(_difference == 0
                           ? 'Verified (No Change)'
-                          : 'Confirm & Post Movement',
+                          : 'Confirm & Post Movement'),
                     ),
                     onPressed: _difference == 0
                         ? () => Navigator.of(context).pop(false)

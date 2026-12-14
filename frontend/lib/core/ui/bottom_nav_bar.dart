@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 import '../localization/app_localizations.dart';
@@ -89,7 +90,7 @@ class BottomNavBar extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          strings.navScan,
+                          tx(strings.navScan),
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -160,7 +161,7 @@ class BottomNavBar extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                label,
+                tx(label),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,

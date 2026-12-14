@@ -15,6 +15,8 @@ import '../widgets/sales_line_card.dart';
 import 'sales_report_detail_screen.dart';
 import 'package:pharmacy_app/core/api/api_client.dart';
 import '../../../core/stock_store.dart';
+import '../../../core/utils/scan_document_picker.dart';
+import '../../../l10n/catalog.dart';
 
 /// Interactive Outward Sales Report Scanning & Verification Workflow per Member 7 prompt.
 /// 5-Step Workflow matching the interactive web preview:
@@ -45,6 +47,30 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
   // Step 0 Form State
   String _reportReference = '';
   DateTime _reportDate = DateTime.now();
+  DateTime? _postedAt;
+
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  static String _formatDay(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}-${_months[d.month - 1]}-${d.year}';
+
+  /// Sum of the sale values printed on the register; a dash when the
+  /// register has no amounts (e.g. a handwritten list).
+  String _salesTotalLabel() {
+    final amounts = (_activeReport?.lines ?? const <SalesLineItem>[])
+        .map((l) => l.amount)
+        .whereType<double>()
+        .toList();
+    if (amounts.isEmpty) return '—';
+    final total = amounts.fold<double>(0, (a, b) => a + b);
+    return '₹${total.toStringAsFixed(total.truncateToDouble() == total ? 0 : 2)}';
+  }
+
+  static String _formatPostedAt(DateTime d) {
+    final hour = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    final minute = d.minute.toString().padLeft(2, '0');
+    return '${d.day} ${_months[d.month - 1]} ${d.year}, $hour:$minute ${d.hour < 12 ? 'AM' : 'PM'}';
+  }
   String? _selectedFileName;
   MockOcrScenario _selectedScenario = MockOcrScenario.standardMixed;
   bool _isProcessingOcr = false;
@@ -101,29 +127,29 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
     } catch (e) {
       setState(() {
         _isProcessingOcr = false;
-        _postingErrorMessage = 'Failed to process document: $e';
+        _postingErrorMessage = tx('Failed to process document: $e');
       });
     }
   }
 
   Future<void> _pickAndScanImage() async {
-    final image = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1024,
-      maxHeight: 1024,
-      imageQuality: 75,
-    );
+    final PickedScanDocument? image;
+    try {
+      image = await pickScanFile(dialogTitle: 'Pick a photo or PDF of the sales register');
+    } catch (e) {
+      setState(() => _postingErrorMessage = tx('Could not open the file: $e'));
+      return;
+    }
     if (image == null) return;
     setState(() {
       _isProcessingOcr = true;
       _postingErrorMessage = null;
     });
     try {
-      final bytes = await image.readAsBytes();
       final response = await ApiClient().scanDocumentImage(
-        imageBytes: bytes,
+        imageBytes: image.bytes,
         fileName: image.name,
-        mimeType: image.mimeType ?? 'image/jpeg',
+        mimeType: image.mimeType,
         documentType: 'sales_report',
       );
       if (!mounted) return;
@@ -149,7 +175,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
       if (!mounted) return;
       setState(() {
         _isProcessingOcr = false;
-        _postingErrorMessage = 'Unexpected error during image scan: $e';
+        _postingErrorMessage = tx('Unexpected error during image scan: $e');
       });
     }
   }
@@ -159,6 +185,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
     final backendDraftId = response['sales_report_id']?.toString();
     if (backendDraftId != null && backendDraftId.isNotEmpty) {
       _backendSalesReportId = backendDraftId;
+      _reportReference = backendDraftId;
     }
 
     final extracted = (response['items'] as List<dynamic>? ??
@@ -289,6 +316,9 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
         batchNumber: medicine['batch_number']?.toString(),
         reviewStatus: status,
         validationError: error,
+        shopStock: (medicine['available_quantity'] as num?)?.toInt(),
+        shopStockProductId: backendMatchedId,
+        amount: (medicine['amount'] as num?)?.toDouble(),
       );
     }).toList();
 
@@ -339,10 +369,10 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Removed "${line.matchedProductName.isEmpty ? line.originalOcrText : line.matchedProductName}"',
+          tx('Removed "${line.matchedProductName.isEmpty ? line.originalOcrText : line.matchedProductName}"'),
         ),
         action: SnackBarAction(
-          label: 'Undo',
+          label: tx('Undo'),
           onPressed: () {
             setState(() {
               _activeReport!.lines.insert(index, line);
@@ -389,7 +419,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
     if (unresolved.isNotEmpty) {
       setState(() {
         _postingErrorMessage =
-            'Cannot post report: ${unresolved.length} unresolved medicine line(s). Please match each medicine to your inventory.';
+            tx('Cannot post report: ${unresolved.length} unresolved medicine line(s). Please match each medicine to your inventory.');
       });
       return;
     }
@@ -401,7 +431,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
     if (unclearUnit.isNotEmpty) {
       setState(() {
         _postingErrorMessage =
-            'Cannot confirm transaction: ${unclearUnit.length} item(s) have unconfirmed units. Please confirm whether the unit is Strip or Tablet.';
+            tx('Cannot confirm transaction: ${unclearUnit.length} item(s) have unconfirmed units. Please confirm whether the unit is Strip or Tablet.');
       });
       return;
     }
@@ -413,13 +443,15 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
     if (invalidQty.isNotEmpty) {
       setState(() {
         _postingErrorMessage =
-            'Cannot post report: ${invalidQty.length} medicine(s) have unclear or zero quantity. Please enter the correct quantity sold.';
+            tx('Cannot post report: ${invalidQty.length} medicine(s) have unclear or zero quantity. Please enter the correct quantity sold.');
       });
       return;
     }
 
-    // Guard 4: Check combined stock availability across generic medicine groups (Requirement 3 & 4)
-    for (final line in _activeReport!.lines) {
+    // Guard 4: Check combined stock availability across generic medicine groups (Requirement 3 & 4).
+    // Scanned reports are checked by the server against the shop's real
+    // batches (all-or-nothing), so this local check only covers local drafts.
+    for (final line in _backendSalesReportId == null ? _activeReport!.lines : const <SalesLineItem>[]) {
       final availableStock = _mockDataService.getCombinedStockForGeneric(
         line.genericName,
         fallbackProductId: line.matchedProductId,
@@ -429,7 +461,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
         final displayName = line.genericName.isNotEmpty ? line.genericName : line.matchedProductName;
         setState(() {
           _postingErrorMessage =
-              'Insufficient combined stock for $displayName: available $availableStock tablets, required $requiredLoose tablets (${line.unitExplanation}). Please adjust quantity before confirming.';
+              tx('Insufficient combined stock for $displayName: available $availableStock tablets, required $requiredLoose tablets (${line.unitExplanation}). Please adjust quantity before confirming.');
         });
         return;
       }
@@ -452,7 +484,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
           final backendLines = _activeReport!.lines.asMap().entries.map((entry) {
             final idx = entry.key + 1;
             final l = entry.value;
-            final fallbackId = l.matchedProductId.isNotEmpty ? l.matchedProductId : 'med-000101';
+            final fallbackId = l.matchedProductId.isNotEmpty ? l.matchedProductId : '';
             return {
               'line_number': idx,
               'raw_text': l.originalOcrText.isNotEmpty ? l.originalOcrText : l.matchedProductName,
@@ -492,7 +524,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
               'source_number': _activeReport!.reportReference,
               'posted_by': 'pharmacist_operator',
               'items': _activeReport!.lines.map((l) => {
-                'product_id': l.matchedProductId.isNotEmpty ? l.matchedProductId : 'med-000101',
+                'product_id': l.matchedProductId.isNotEmpty ? l.matchedProductId : '',
                 'generic_name': l.genericName,
                 'medicine_name': l.matchedProductName,
                 'quantity_entered': l.quantity > 0 ? l.quantity : 1,
@@ -512,7 +544,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
             'source_number': _activeReport!.reportReference,
             'posted_by': 'pharmacist_operator',
             'items': _activeReport!.lines.map((l) => {
-              'product_id': l.matchedProductId.isNotEmpty ? l.matchedProductId : 'med-000101',
+              'product_id': l.matchedProductId.isNotEmpty ? l.matchedProductId : '',
               'generic_name': l.genericName,
               'medicine_name': l.matchedProductName,
               'quantity_entered': l.quantity > 0 ? l.quantity : 1,
@@ -529,6 +561,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
       );
 
       _activeReport!.status = SalesReportStatus.posted;
+      _postedAt = DateTime.now();
       _activeReport!.transactionReference ??=
           'TXN-OUT-${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}${DateTime.now().day.toString().padLeft(2, '0')}-${DateTime.now().millisecond}';
       _ocrAdapter.addCounterSaleReport(_activeReport!);
@@ -553,7 +586,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
     } catch (e) {
       setState(() {
         _isPosting = false;
-        _postingErrorMessage = 'Transaction failed: $e. Retrying is safe (idempotency key preserved).';
+        _postingErrorMessage = tx('Transaction failed: $e. Retrying is safe (idempotency key preserved).');
       });
     }
   }
@@ -629,10 +662,10 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Upload Document', style: AppTypography.screenTitle),
+                Text(tx('Upload Document'), style: AppTypography.screenTitle),
                 const SizedBox(height: 4),
-                const Text(
-                  'Sales Report Scanning (Stock Out) • Scan daily sales register and deduct stock from inventory',
+                Text(
+                  tx('Sales Report Scanning (Stock Out) • Scan daily sales register and deduct stock from inventory'),
                   style: TextStyle(color: AppColors.inkSoft, fontSize: 12),
                 ),
                 const SizedBox(height: 18),
@@ -643,8 +676,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                 ],
                 _buildUploadOptionCard(
                   icon: Icons.camera_alt_outlined,
-                  title: 'Take Photo',
-                  subtitle: 'Use camera to capture POS daily register',
+                  title: tx('Take Photo'),
+                  subtitle: tx('Use camera to capture POS daily register'),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
@@ -660,8 +693,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                 // Option 2: Choose from Gallery
                 _buildUploadOptionCard(
                   icon: Icons.photo_library_outlined,
-                  title: 'Choose from Gallery',
-                  subtitle: 'Select register screenshot from gallery',
+                  title: tx('Upload photo or PDF'),
+                  subtitle: tx('Register photo, screenshot or PDF'),
                   onTap: _pickAndScanImage,
                 ),
                 // "Upload Register File" was a demo that loaded sample data
@@ -708,7 +741,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    title,
+                    tx(title),
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
@@ -717,7 +750,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    subtitle,
+                    tx(subtitle),
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: AppColors.inkSoft,
@@ -742,7 +775,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
   // =========================================================================
   Widget _buildStep1ReviewExtractedLines() {
     if (_activeReport == null)
-      return const Center(child: Text('No active draft report.'));
+      return Center(child: Text(tx('No active draft report.')));
     final report = _activeReport!;
 
     return Column(
@@ -774,9 +807,9 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                         color: AppColors.matchaDeep,
                       ),
                       const SizedBox(width: 6),
-                      const Text(
-                        '12-Oct-2026',
-                        style: TextStyle(
+                      Text(
+                        tx(_formatDay(_reportDate)),
+                        style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 12.5,
                           color: Color(0xFF0F172A),
@@ -791,7 +824,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            _reportReference.isNotEmpty ? _reportReference : 'SR-1012',
+                            tx(_reportReference.isNotEmpty ? _reportReference : 'SR-1012'),
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 11,
@@ -811,7 +844,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Extracted Items (${report.lines.length})',
+                        tx('Extracted Items (${report.lines.length})'),
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
@@ -827,8 +860,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       ),
                       icon: const Icon(Icons.add_circle_outline_rounded, size: 15),
-                      label: const Text(
-                        'Add Item',
+                      label: Text(
+                        tx('Add Item'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                       ),
                       onPressed: _addNewLineItem,
@@ -864,7 +897,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => setState(() => _currentStep = 0),
-                  child: const Text('Back'),
+                  child: Text(tx('Back')),
                 ),
               ),
               const SizedBox(width: 12),
@@ -876,8 +909,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   onPressed: () => setState(() => _currentStep = 2),
-                  child: const Text(
-                    'Continue to Matching ›',
+                  child: Text(
+                    tx('Continue to Matching ›'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -896,26 +929,26 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Edit Generic Medicine Name',
+        title: Text(
+          tx('Edit Generic Medicine Name'),
           style: AppTypography.subheading,
         ),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Generic Name (e.g. Paracetamol, Amoxicillin)',
+          decoration: InputDecoration(
+            labelText: tx('Generic Name (e.g. Paracetamol, Amoxicillin)'),
             isDense: true,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: Text(tx('Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
-            child: const Text('Save'),
+            child: Text(tx('Save')),
           ),
         ],
       ),
@@ -948,7 +981,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
   // =========================================================================
   Widget _buildStep2MatchToCatalogue() {
     if (_activeReport == null)
-      return const Center(child: Text('No active draft report.'));
+      return Center(child: Text(tx('No active draft report.')));
     final report = _activeReport!;
     final unmatchedCount = report.lines.where((l) => !l.isMatched).length;
 
@@ -968,7 +1001,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Match to Catalogue', style: AppTypography.section),
+                    Text(tx('Match to Catalogue'), style: AppTypography.section),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -981,9 +1014,9 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        unmatchedCount > 0
-                            ? 'Unmatched ($unmatchedCount)'
-                            : 'Unmatched (0)',
+                        tx(unmatchedCount > 0
+                            ? tx('Unmatched ($unmatchedCount)')
+                            : 'Unmatched (0)'),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -999,7 +1032,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                 TextField(
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.search_rounded),
-                    hintText: 'Search medicine name or product ID...',
+                    hintText: tx('Search medicine name or product ID...'),
                     isDense: true,
                     filled: true,
                     fillColor: AppColors.surface,
@@ -1051,8 +1084,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                                   ),
                                 ),
                                 onPressed: () => _openCataloguePickerForLine(l),
-                                child: const Text(
-                                  'Find Match',
+                                child: Text(
+                                  tx('Find Match'),
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
@@ -1068,13 +1101,13 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                             IconButton(
                               icon: const Icon(Icons.edit_outlined, size: 16),
                               color: AppColors.inkSoft,
-                              tooltip: 'Edit / Re-match',
+                              tooltip: tx('Edit / Re-match'),
                               onPressed: () => _openCataloguePickerForLine(l),
                             ),
                             IconButton(
                               icon: const Icon(Icons.delete_outline, size: 16),
                               color: AppColors.dangerFg,
-                              tooltip: 'Delete Item',
+                              tooltip: tx('Delete Item'),
                               onPressed: () => _deleteLine(l),
                             ),
                           ],
@@ -1085,9 +1118,9 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                isUnmatched
-                                    ? 'Unknown Item / ${l.originalOcrText}'
-                                    : (l.genericName.isNotEmpty ? l.genericName : l.matchedProductName),
+                                tx(isUnmatched
+                                    ? tx('Unknown Item / ${l.originalOcrText}')
+                                    : (l.genericName.isNotEmpty ? l.genericName : l.matchedProductName)),
                                 style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13,
@@ -1098,9 +1131,9 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                isUnmatched
+                                tx(isUnmatched
                                     ? 'Unmatched Item • Match to inventory'
-                                    : 'Generic Group • Brands: ${l.matchedProductName} • Qty Sold: ${l.quantity} ${l.unit} (-${l.calculatedLooseUnits} tabs)',
+                                    : tx('Generic Group • Brands: ${l.matchedProductName} • Qty Sold: ${l.quantity} ${l.unit} (-${l.calculatedLooseUnits} tabs)')),
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: AppColors.inkSoft,
@@ -1123,9 +1156,9 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    isUnmatched
-                                        ? 'Unknown Item / ${l.originalOcrText}'
-                                        : (l.genericName.isNotEmpty ? l.genericName : l.matchedProductName),
+                                    tx(isUnmatched
+                                        ? tx('Unknown Item / ${l.originalOcrText}')
+                                        : (l.genericName.isNotEmpty ? l.genericName : l.matchedProductName)),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 13,
@@ -1136,9 +1169,9 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    isUnmatched
+                                    tx(isUnmatched
                                         ? 'Unmatched Item • Match to inventory'
-                                        : 'Generic Group • Brands: ${l.matchedProductName} • Qty Sold: ${l.quantity} ${l.unit} (-${l.calculatedLooseUnits} tabs)',
+                                        : tx('Generic Group • Brands: ${l.matchedProductName} • Qty Sold: ${l.quantity} ${l.unit} (-${l.calculatedLooseUnits} tabs)')),
                                     style: const TextStyle(
                                       fontSize: 11,
                                       color: AppColors.inkSoft,
@@ -1183,8 +1216,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 14),
                           ),
                           onPressed: () => setState(() => _currentStep = 3),
-                          child: const Text(
-                            'Continue to Confirm ›',
+                          child: Text(
+                            tx('Continue to Confirm ›'),
                             style: TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
@@ -1197,7 +1230,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 12),
                           ),
                           onPressed: () => setState(() => _currentStep = 1),
-                          child: const Text('Back'),
+                          child: Text(tx('Back')),
                         ),
                       ),
                     ],
@@ -1209,7 +1242,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => setState(() => _currentStep = 1),
-                        child: const Text('Back'),
+                        child: Text(tx('Back')),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -1222,8 +1255,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
                         onPressed: () => setState(() => _currentStep = 3),
-                        child: const Text(
-                          'Continue to Confirm ›',
+                        child: Text(
+                          tx('Continue to Confirm ›'),
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -1243,7 +1276,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
   // =========================================================================
   Widget _buildStep3ConfirmStockDeduction() {
     if (_activeReport == null)
-      return const Center(child: Text('No active report.'));
+      return Center(child: Text(tx('No active report.')));
     final report = _activeReport!;
     final totalLines = report.lines.length;
     final totalLooseUnits = report.totalLooseUnitsDeducted;
@@ -1285,8 +1318,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                               ),
                             ),
                             const SizedBox(height: 2),
-                            const Text(
-                              'Items Sold',
+                            Text(
+                              tx('Items Sold'),
                               style: AppTypography.caption,
                             ),
                           ],
@@ -1304,17 +1337,17 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                           border: Border.all(color: AppColors.outline),
                         ),
                         child: Column(
-                          children: const [
+                          children: [
                             Text(
-                              '₹4,890',
-                              style: TextStyle(
+                              tx(_salesTotalLabel()),
+                              style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.carob,
                               ),
                             ),
-                            SizedBox(height: 2),
-                            Text('Total Sales', style: AppTypography.caption),
+                            const SizedBox(height: 2),
+                            Text(tx('Total Sales'), style: AppTypography.caption),
                           ],
                         ),
                       ),
@@ -1339,8 +1372,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                               ),
                             ),
                             const SizedBox(height: 2),
-                            const Text(
-                              'Total Units',
+                            Text(
+                              tx('Total Units'),
                               style: AppTypography.caption,
                             ),
                           ],
@@ -1360,7 +1393,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                     border: Border.all(color: const Color(0xFFFCA5A5)),
                   ),
                   child: Row(
-                    children: const [
+                    children: [
                       Icon(
                         Icons.warning_amber_rounded,
                         color: Color(0xFFB91C1C),
@@ -1369,7 +1402,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'This will deduct stock from active inventory based on the sales report.',
+                          tx('This will deduct stock from active inventory based on the sales report.'),
                           style: TextStyle(
                             color: Color(0xFF7F1D1D),
                             fontWeight: FontWeight.w600,
@@ -1403,7 +1436,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Row(
-                              children: const [
+                              children: [
                                 Icon(
                                   Icons.shield_outlined,
                                   size: 16,
@@ -1411,7 +1444,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                                 ),
                                 SizedBox(width: 8),
                                 Text(
-                                  'Pre-Deduction Inventory Audit',
+                                  tx('Pre-Deduction Inventory Audit'),
                                   style: TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 12.5,
@@ -1431,9 +1464,9 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                unmatchedCount == 0
+                                tx(unmatchedCount == 0
                                     ? 'Passed'
-                                    : 'Action Required',
+                                    : 'Action Required'),
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
@@ -1456,13 +1489,13 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                               icon: Icons.inventory_2_outlined,
                               iconBg: const Color(0xFFFEE2E2),
                               iconFg: const Color(0xFFB91C1C),
-                              title: 'Outward Line Reconciliation',
+                              title: tx('Outward Line Reconciliation'),
                               subtitle: unmatchedCount == 0
-                                  ? 'All $totalLines sold medicines mapped to active batch inventory'
-                                  : '$matchedCount of $totalLines items mapped ($unmatchedCount pending)',
+                                  ? tx('All $totalLines sold medicines mapped to active batch inventory')
+                                  : tx('$matchedCount of $totalLines items mapped ($unmatchedCount pending)'),
                               badgeText: unmatchedCount == 0
-                                  ? '$totalLines/$totalLines Mapped'
-                                  : '$unmatchedCount Pending',
+                                  ? tx('$totalLines/$totalLines Mapped')
+                                  : tx('$unmatchedCount Pending'),
                               badgeBg: unmatchedCount == 0
                                   ? AppColors.matcha.withValues(alpha: 0.2)
                                   : const Color(0xFFFEF3C7),
@@ -1475,8 +1508,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                               icon: Icons.check_circle_outline_rounded,
                               iconBg: AppColors.matcha.withValues(alpha: 0.16),
                               iconFg: AppColors.matchaDeep,
-                              title: 'Shelf Stock Availability',
-                              subtitle: 'Sufficient on-hand quantity confirmed • 0 stockout hazards',
+                              title: tx('Shelf Stock Availability'),
+                              subtitle: tx('Sufficient on-hand quantity confirmed • 0 stockout hazards'),
                               badgeText: 'Stock OK',
                               badgeBg: AppColors.matcha.withValues(alpha: 0.2),
                               badgeFg: AppColors.matchaDeep,
@@ -1486,9 +1519,9 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                               icon: Icons.schedule_rounded,
                               iconBg: AppColors.matcha.withValues(alpha: 0.16),
                               iconFg: AppColors.matchaDeep,
-                              title: 'Register Reference & FIFO Rule',
+                              title: tx('Register Reference & FIFO Rule'),
                               subtitle:
-                                  'Daily Sales $_reportReference • Oldest expiry batch depletion applied',
+                                  tx('Daily Sales $_reportReference • Oldest expiry batch depletion applied'),
                               badgeText: 'FIFO Validated',
                               badgeBg: AppColors.matcha.withValues(alpha: 0.2),
                               badgeFg: AppColors.matchaDeep,
@@ -1498,7 +1531,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                               icon: Icons.remove_circle_outline_rounded,
                               iconBg: const Color(0xFFFEE2E2),
                               iconFg: const Color(0xFFB91C1C),
-                              title: 'Stock Ledger Debit',
+                              title: tx('Stock Ledger Debit'),
                               subtitle:
                                   '-$totalLooseUnits units will be debited from dispensary warehouse ledger',
                               badgeText: 'Ready to Debit',
@@ -1531,7 +1564,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            _postingErrorMessage!,
+                            tx(_postingErrorMessage!),
                             style: const TextStyle(
                               color: Color(0xFF7F1D1D),
                               fontWeight: FontWeight.w600,
@@ -1561,7 +1594,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                   onPressed: _isPosting
                       ? null
                       : () => setState(() => _currentStep = 2),
-                  child: const Text('Back'),
+                  child: Text(tx('Back')),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1582,8 +1615,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text(
-                          'Post Sales Report',
+                      : Text(
+                          tx('Post Sales Report'),
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                 ),
@@ -1623,7 +1656,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                title,
+                tx(title),
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 12.5,
@@ -1631,7 +1664,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
               ),
               const SizedBox(height: 2),
               Text(
-                subtitle,
+                tx(subtitle),
                 style: const TextStyle(fontSize: 11, color: AppColors.inkSoft),
               ),
             ],
@@ -1645,7 +1678,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
-            badgeText,
+            tx(badgeText),
             style: TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 11,
@@ -1684,10 +1717,10 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            Text('Stock Removed Successfully', style: AppTypography.screenTitle),
+            Text(tx('Stock Removed Successfully'), style: AppTypography.screenTitle),
             const SizedBox(height: 4),
             Text(
-              'Stock debited and sale transaction recorded in sales report for $_reportReference.',
+              tx('Stock debited and sale transaction recorded in sales report for $_reportReference.'),
               textAlign: TextAlign.center,
               style: AppTypography.caption,
             ),
@@ -1706,7 +1739,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                   const Divider(height: 16),
                   _buildResultRow(
                     'Items Deducted',
-                    '${report?.lines.length ?? 12} items',
+                    tx('${report?.lines.length ?? 12} items'),
                   ),
                   const Divider(height: 16),
                   _buildResultRow(
@@ -1715,9 +1748,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                     isDanger: true,
                   ),
                   const Divider(height: 16),
-                  _buildResultRow('Total Value', '₹4,890.00'),
-                  const Divider(height: 16),
-                  _buildResultRow('Posted At', '12 Oct 2026, 04:15 PM'),
+                  _buildResultRow('Posted At', _formatPostedAt(_postedAt ?? DateTime.now())),
                 ],
               ),
             ),
@@ -1736,7 +1767,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                   );
                 }
               },
-              child: const Text('View Report'),
+              child: Text(tx('View Report')),
             ),
             const SizedBox(height: 8),
             OutlinedButton(
@@ -1744,7 +1775,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                 minimumSize: const Size(double.infinity, 44),
               ),
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('View Stock Movements'),
+              child: Text(tx('View Stock Movements')),
             ),
             const SizedBox(height: 8),
             ElevatedButton(
@@ -1753,8 +1784,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                 backgroundColor: AppColors.matchaDeep,
               ),
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text(
-                'Done / Back to Home',
+              child: Text(
+                tx('Done / Back to Home'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -1769,11 +1800,11 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          label,
+          tx(label),
           style: const TextStyle(color: AppColors.inkSoft, fontSize: 12.5),
         ),
         Text(
-          value,
+          tx(value),
           style: TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 12.5,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 
 enum LegalDocument { terms, privacy }
 
@@ -76,7 +77,7 @@ class LegalInformationScreen extends StatelessWidget {
     final sections = isTerms ? _termsSections : _privacySections;
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(tx(title))),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -85,9 +86,9 @@ class LegalInformationScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
               children: [
                 Text(
-                  isTerms
+                  tx(isTerms
                       ? 'Rules for using MediManage'
-                      : 'How pharmacy and account information is handled',
+                      : 'How pharmacy and account information is handled'),
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF173B3A),
@@ -95,7 +96,7 @@ class LegalInformationScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'These pages describe the application’s intended use and data flows. The organization operating this deployment is responsible for reviewing them against its actual configuration and applicable requirements.',
+                  tx('These pages describe the application’s intended use and data flows. The organization operating this deployment is responsible for reviewing them against its actual configuration and applicable requirements.'),
                   style: Theme.of(context).textTheme.bodyMedium
                       ?.copyWith(height: 1.5, color: const Color(0xFF475569)),
                 ),
@@ -109,12 +110,12 @@ class LegalInformationScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            heading,
+                            tx(heading),
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 8),
-                          Text(content, style: const TextStyle(height: 1.5)),
+                          Text(tx(content), style: const TextStyle(height: 1.5)),
                         ],
                       ),
                     ),

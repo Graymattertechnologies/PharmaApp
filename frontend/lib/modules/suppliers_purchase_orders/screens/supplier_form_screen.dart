@@ -4,6 +4,7 @@ import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../models/supplier.dart';
 import '../providers/supplier_po_provider.dart';
+import '../../../l10n/catalog.dart';
 
 class SupplierFormScreen extends StatefulWidget {
   final Supplier? editSupplier;
@@ -101,7 +102,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
         if (success) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(widget.editSupplier != null ? 'Supplier updated!' : 'Supplier created!'),
+              content: Text(tx(widget.editSupplier != null ? 'Supplier updated!' : 'Supplier created!')),
               backgroundColor: AppColors.matchaDeep,
             ),
           );
@@ -109,7 +110,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(_provider.errorMessage ?? 'Failed to save supplier'),
+              content: Text(tx(_provider.errorMessage ?? 'Failed to save supplier')),
               backgroundColor: AppColors.crimson,
             ),
           );
@@ -127,14 +128,14 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Supplier?'),
+        title: Text(tx('Delete Supplier?')),
         content: Text(
-          'Are you sure you want to delete "${sup.name}"? This action will remove the supplier from active records.',
+          tx('Are you sure you want to delete "${sup.name}"? This action will remove the supplier from active records.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tx('Cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -142,7 +143,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
+            child: Text(tx('Delete')),
           ),
         ],
       ),
@@ -156,7 +157,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
         if (success) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Supplier "${sup.name}" deleted successfully'),
+              content: Text(tx('Supplier "${sup.name}" deleted successfully')),
               backgroundColor: AppColors.inkSoft,
             ),
           );
@@ -164,7 +165,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(_provider.errorMessage ?? 'Failed to delete supplier'),
+              content: Text(tx(_provider.errorMessage ?? 'Failed to delete supplier')),
               backgroundColor: AppColors.crimson,
             ),
           );
@@ -180,7 +181,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        title: Text(isEditing ? 'Edit Supplier' : 'Register Supplier'),
+        title: Text(tx(isEditing ? 'Edit Supplier' : 'Register Supplier')),
         backgroundColor: AppColors.matchaDeep,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -188,7 +189,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
           if (isEditing)
             IconButton(
               icon: const Icon(Icons.delete_outline_rounded),
-              tooltip: 'Delete Supplier',
+              tooltip: tx('Delete Supplier'),
               onPressed: _isSaving ? null : _handleDelete,
             ),
         ],
@@ -200,13 +201,13 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Distributor Information', style: AppTypography.section),
+              Text(tx('Distributor Information'), style: AppTypography.section),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Supplier / Business Name *',
-                  hintText: 'e.g. Sri Venkateswara Pharma Distributors',
+                decoration: InputDecoration(
+                  labelText: tx('Supplier / Business Name *'),
+                  hintText: tx('e.g. Sri Venkateswara Pharma Distributors'),
                   border: OutlineInputBorder(),
                 ),
                 validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter supplier name' : null,
@@ -217,9 +218,9 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _contactCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Contact Person',
-                        hintText: 'e.g. K. Ramesh',
+                      decoration: InputDecoration(
+                        labelText: tx('Contact Person'),
+                        hintText: tx('e.g. K. Ramesh'),
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -229,8 +230,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                     child: TextFormField(
                       controller: _phoneCtrl,
                       keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Phone Number *',
+                      decoration: InputDecoration(
+                        labelText: tx('Phone Number *'),
                         hintText: '9848012345',
                         border: OutlineInputBorder(),
                       ),
@@ -246,9 +247,9 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
               TextFormField(
                 controller: _emailCtrl,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email Address',
-                  hintText: 'orders@distributor.com',
+                decoration: InputDecoration(
+                  labelText: tx('Email Address'),
+                  hintText: tx('orders@distributor.com'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -259,9 +260,9 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                     flex: 2,
                     child: TextFormField(
                       controller: _addressCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Address',
-                        hintText: 'e.g. Governorpet',
+                      decoration: InputDecoration(
+                        labelText: tx('Address'),
+                        hintText: tx('e.g. Governorpet'),
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -270,8 +271,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _cityCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'City',
+                      decoration: InputDecoration(
+                        labelText: tx('City'),
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -284,8 +285,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _gstCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'GST Number',
+                      decoration: InputDecoration(
+                        labelText: tx('GST Number'),
                         hintText: '37AAAAA0000A1Z5',
                         border: OutlineInputBorder(),
                       ),
@@ -295,11 +296,11 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       initialValue: _termsList.contains(_paymentTerms) ? _paymentTerms : _termsList.first,
-                      decoration: const InputDecoration(
-                        labelText: 'Payment Terms',
+                      decoration: InputDecoration(
+                        labelText: tx('Payment Terms'),
                         border: OutlineInputBorder(),
                       ),
-                      items: _termsList.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
+                      items: _termsList.map((t) => DropdownMenuItem(value: t, child: Text(tx(t)))).toList(),
                       onChanged: (val) {
                         if (val != null) setState(() => _paymentTerms = val);
                       },
@@ -311,17 +312,17 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
               TextFormField(
                 controller: _notesCtrl,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Notes',
-                  hintText: 'e.g. Primary agency for acute antibiotics',
+                decoration: InputDecoration(
+                  labelText: tx('Notes'),
+                  hintText: tx('e.g. Primary agency for acute antibiotics'),
                   border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Active Supplier', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Active suppliers can be selected for new purchase orders'),
+                title: Text(tx('Active Supplier'), style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(tx('Active suppliers can be selected for new purchase orders')),
                 value: _active,
                 activeThumbColor: AppColors.matchaDeep,
                 onChanged: (val) => setState(() => _active = val),
@@ -338,7 +339,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: _saveSupplier,
-                  child: Text(isEditing ? 'Update Supplier' : 'Register Supplier',
+                  child: Text(tx(isEditing ? 'Update Supplier' : 'Register Supplier'),
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 ),
             ],

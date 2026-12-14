@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/catalog.dart';
 import 'package:pharmacy_app/app_scope.dart';
 
 import '../theme.dart';
@@ -40,14 +41,14 @@ class StateMessage extends StatelessWidget {
         children: [
           Icon(icon, size: 48, color: scheme.onSurfaceVariant),
           const SizedBox(height: 16),
-          Text(title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600), textAlign: TextAlign.center),
+          Text(tx(title), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600), textAlign: TextAlign.center),
           if (body.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(body, style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant), textAlign: TextAlign.center),
+            Text(tx(body), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant), textAlign: TextAlign.center),
           ],
           if (actionLabel != null) ...[
             const SizedBox(height: 24),
-            OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
+            OutlinedButton(onPressed: onAction, child: Text(tx(actionLabel!))),
           ],
         ],
       ),
@@ -74,7 +75,7 @@ class StatusBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (icon != null) ...[Icon(icon, size: 18, color: fg), const SizedBox(width: 8)],
-          Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: fg))),
+          Expanded(child: Text(tx(text), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: fg))),
         ],
       ),
     );
@@ -114,7 +115,7 @@ class StatusPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
       child: Text(
-        label,
+        tx(label),
         style: Theme.of(context).textTheme.labelMedium?.copyWith(color: fg, fontWeight: FontWeight.w600),
       ),
     );
@@ -130,7 +131,7 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 8, bottom: 8),
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+    child: Text(tx(text), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
   );
 }
 

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import '../../../../l10n/catalog.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/auth_session.dart';
@@ -136,7 +137,7 @@ class ApiClient {
     return ApiHttpException(
       res.statusCode ?? 0,
       err?['code'] as String? ?? 'HTTP_${res.statusCode}',
-      err?['message'] as String? ?? 'The server returned an error (${res.statusCode}).',
+      err?['message'] as String? ?? tx('The server returned an error (${res.statusCode}).'),
       retryAfter: retryAfterHeader == null ? null : Duration(seconds: retryAfterHeader),
       requestId: err?['requestId'] as String?,
     );

@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../../../l10n/catalog.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -125,7 +126,7 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
 
   void _snack(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(SnackBar(content: Text(tx(text))));
 
   Future<void> _submit() async {
     setState(() => _showErrors = true);
@@ -189,14 +190,14 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
     final discard = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(TicketStrings.discardTitle),
-        content: Text(TicketStrings.discardBody),
+        title: Text(tx(TicketStrings.discardTitle)),
+        content: Text(tx(TicketStrings.discardBody)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(TicketStrings.keepEditing)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx(TicketStrings.keepEditing))),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(TicketStrings.discard),
+            child: Text(tx(TicketStrings.discard)),
           ),
         ],
       ),
@@ -218,7 +219,7 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
         if (await _confirmDiscard() && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(TicketStrings.newTicket), automaticallyImplyLeading: _created == null),
+        appBar: AppBar(title: Text(tx(TicketStrings.newTicket)), automaticallyImplyLeading: _created == null),
         body: _draft == null
             ? const Center(child: CircularProgressIndicator())
             : _created != null
@@ -236,7 +237,7 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
 
     Widget label(String s) => Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text(s, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+          child: Text(tx(s), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
         );
 
     return AbsorbPointer(
@@ -281,7 +282,7 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
             children: [
               Icon(Icons.lock_outline_rounded, size: 16, color: scheme.onSurfaceVariant),
               const SizedBox(width: 6),
-              Expanded(child: Text(TicketStrings.secretsWarning, style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant))),
+              Expanded(child: Text(tx(TicketStrings.secretsWarning), style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant))),
             ],
           ),
           const SizedBox(height: 16),
@@ -289,9 +290,9 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
           DropdownButtonFormField<TicketCategory>(
             initialValue: _category,
             isExpanded: true,
-            hint: Text(TicketStrings.selectCategory),
+            hint: Text(tx(TicketStrings.selectCategory)),
             decoration: InputDecoration(border: border, errorText: _showErrors ? _categoryError : null),
-            items: [for (final c in TicketCategory.values) DropdownMenuItem(value: c, child: Text(TicketStrings.categoryName(c)))],
+            items: [for (final c in TicketCategory.values) DropdownMenuItem(value: c, child: Text(tx(TicketStrings.categoryName(c))))],
             onChanged: (c) {
               _category = c;
               _changed();
@@ -301,7 +302,7 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
           label(TicketStrings.priority),
           SegmentedButton<TicketPriority>(
             showSelectedIcon: false,
-            segments: [for (final p in TicketPriority.values) ButtonSegment(value: p, label: Text(TicketStrings.priorityLabel(p)))],
+            segments: [for (final p in TicketPriority.values) ButtonSegment(value: p, label: Text(tx(TicketStrings.priorityLabel(p))))],
             selected: {_priority},
             onSelectionChanged: (s) {
               _priority = s.first;
@@ -330,8 +331,8 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
                     f.failed ? Icons.error_outline_rounded : Icons.attach_file_rounded,
                     color: f.failed ? scheme.error : null,
                   ),
-                  title: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(f.uploading ? TicketStrings.uploading : f.failed ? TicketStrings.uploadFailed : TicketStrings.fileSize(f.size)),
+                  title: Text(tx(f.name), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(tx(f.uploading ? TicketStrings.uploading : f.failed ? TicketStrings.uploadFailed : TicketStrings.fileSize(f.size))),
                   trailing: IconButton(
                     tooltip: TicketStrings.removeAttachment,
                     icon: const Icon(Icons.close_rounded),
@@ -344,12 +345,12 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
             OutlinedButton.icon(
               onPressed: online ? _addFile : null,
               icon: const Icon(Icons.upload_file_rounded),
-              label: Text(TicketStrings.addFile),
+              label: Text(tx(TicketStrings.addFile)),
             ),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: _submitting ? null : _submit,
-            child: Text(_submitting ? TicketStrings.submitting : TicketStrings.submit),
+            child: Text(tx(_submitting ? TicketStrings.submitting : TicketStrings.submit)),
           ),
           const SizedBox(height: 24),
         ],
@@ -369,7 +370,7 @@ class _RelatedOperation extends ConsumerWidget {
     final t = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     if (operationId == null) {
-      return Text(TicketStrings.relatedOperationHelp, style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant));
+      return Text(tx(TicketStrings.relatedOperationHelp), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant));
     }
     final op = ref.watch(operationOnceProvider(operationId!)).value;
     final catalog = ref.watch(offlineCatalogProvider);
@@ -384,7 +385,7 @@ class _RelatedOperation extends ConsumerWidget {
         children: [
           Icon(Icons.link_rounded, size: 18, color: context.status.offlineFg),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: t.bodyMedium?.copyWith(color: context.status.offlineFg))),
+          Expanded(child: Text(tx(text), style: t.bodyMedium?.copyWith(color: context.status.offlineFg))),
           IconButton(tooltip: TicketStrings.removeRelated, onPressed: onClear, icon: const Icon(Icons.close_rounded)),
         ],
       ),
@@ -410,25 +411,25 @@ class _Success extends StatelessWidget {
         Icon(Icons.check_circle_rounded, size: 56, color: context.status.onlineFg),
         const SizedBox(height: 16),
         Text(
-          TicketStrings.created(ticket.ticketNumber),
+          tx(TicketStrings.created(ticket.ticketNumber)),
           style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 8),
-        Text(TicketStrings.createdBody, style: t.bodyLarge, textAlign: TextAlign.center),
+        Text(tx(TicketStrings.createdBody), style: t.bodyLarge, textAlign: TextAlign.center),
         const SizedBox(height: 8),
         Text(
-          TicketStrings.createdMeta(ticket),
+          tx(TicketStrings.createdMeta(ticket)),
           style: t.bodyMedium,
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 32),
         FilledButton(
           onPressed: () => context.pushReplacement('/support/tickets/${ticket.id}'),
-          child: Text(TicketStrings.viewTicket),
+          child: Text(tx(TicketStrings.viewTicket)),
         ),
         const SizedBox(height: 12),
-        OutlinedButton(onPressed: () => context.go('/support'), child: Text(TicketStrings.backToList)),
+        OutlinedButton(onPressed: () => context.go('/support'), child: Text(tx(TicketStrings.backToList))),
       ],
     );
   }

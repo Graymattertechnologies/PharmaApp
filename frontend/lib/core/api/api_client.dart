@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../stock_store.dart';
+import '../../api_session.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
@@ -591,6 +592,11 @@ class ApiClient {
     for (final base in candidateBases) {
       final uri = Uri.parse('$base/ocr/scan-image').replace(queryParameters: {'document_type': documentType});
       final request = http.MultipartRequest('POST', uri);
+      // Signed-in scans are matched against this shop's own stock.
+      final token = (_authToken?.isNotEmpty ?? false) ? _authToken : ApiSession.accessToken;
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
       request.files.add(http.MultipartFile.fromBytes(
         'file',
         imageBytes,

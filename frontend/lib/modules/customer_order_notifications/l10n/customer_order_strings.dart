@@ -1,4 +1,5 @@
 import '../data/special_order_models.dart';
+import '../../../l10n/catalog.dart';
 
 /// Telugu / English labels for this module, same pattern as
 /// `lib/l10n/app_strings.dart` (`t(te, en)`). Kept in the module so the shared
@@ -12,7 +13,11 @@ class CustomerOrderStrings {
 
   bool get isTelugu => language == 'te';
 
-  String t(String te, String en) => isTelugu ? te : en;
+  String t(String te, String en) => switch (language) {
+    'te' => te,
+    'en' => en,
+    _ => tx(en, language),
+  };
 
   // ---- screens ---------------------------------------------------------
   String get moduleTitle => t('కస్టమర్ ఆర్డర్లు', 'Customer orders');

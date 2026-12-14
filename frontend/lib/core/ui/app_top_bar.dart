@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/brand_colors.dart';
 import '../theme/text_styles.dart';
 import 'language_toggle.dart';
+import '../../l10n/catalog.dart';
 
 /// AppTopBar: left-aligned title, subtitle, actions and language toggle (PART 4.7).
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
@@ -38,7 +39,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                   color: BrandColors.onHeader,
                   size: 22,
                 ),
-                tooltip: 'Back',
+                tooltip: tx('Back'),
                 onPressed: () => Navigator.of(context).maybePop(),
               )
             : null);
@@ -64,7 +65,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
+                      tx(title),
                       style: AppTypography.title.copyWith(
                         fontSize: 18,
                         color: BrandColors.onHeader,
@@ -75,7 +76,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                     if (subtitle != null) ...[
                       const SizedBox(height: 1),
                       Text(
-                        subtitle!,
+                        tx(subtitle!),
                         style: AppTypography.caption.copyWith(
                           color: Colors.white70,
                           fontWeight: FontWeight.w500,

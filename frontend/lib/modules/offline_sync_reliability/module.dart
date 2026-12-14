@@ -29,6 +29,7 @@ import 'l10n/language_controller.dart';
 import 'l10n/language_repository.dart';
 import 'l10n/translations.dart';
 import 'main.dart';
+import '../../l10n/catalog.dart';
 
 String _resolveApiBaseUrl() {
   final base = AppConfig.baseUrl;
@@ -112,12 +113,12 @@ class _OfflineSyncReliabilityScreenState
         if (snapshot.hasError) {
           return Scaffold(
             appBar: AppBar(
-              title: const Text('Offline Sync, Integration & Reliability'),
+              title: Text(tx('Offline Sync, Integration & Reliability')),
             ),
             body: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('Could not initialize Offline Sync: ${snapshot.error}'),
+                child: Text(tx('Could not initialize Offline Sync: ${snapshot.error}')),
               ),
             ),
           );

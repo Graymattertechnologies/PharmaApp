@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../api_session.dart';
 import '../core/stock_store.dart';
 import '../features/dashboard/screens/dashboard_frame.dart';
+import '../l10n/catalog.dart';
 
 const Color _green = Color(0xFF0B4F3A);
 
@@ -89,12 +90,12 @@ class _TodayReportsCardState extends State<TodayReportsCard> {
     final routine = (counts['routine'] as num?)?.toInt() ?? 0;
     final done = (counts['done_today'] as num?)?.toInt() ?? 0;
     if (urgent + soon + routine == 0) {
-      return done > 0 ? 'All caught up — $done done today' : 'All caught up for today';
+      return done > 0 ? tx('All caught up — $done done today') : 'All caught up for today';
     }
     return [
-      if (urgent > 0) '$urgent urgent',
-      if (soon > 0) '$soon soon',
-      if (routine > 0) '$routine routine',
+      if (urgent > 0) tx('$urgent urgent'),
+      if (soon > 0) tx('$soon soon'),
+      if (routine > 0) tx('$routine routine'),
     ].join(' · ');
   }
 
@@ -133,13 +134,13 @@ class _TodayReportsCardState extends State<TodayReportsCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Today & reports',
+                      Text(
+                        tx('Today & reports'),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        _headline,
+                        tx(_headline),
                         style: TextStyle(
                           fontSize: 13,
                           color: urgent > 0 ? const Color(0xFFB42318) : Colors.black54,
@@ -195,9 +196,9 @@ class _TodayReportsCardState extends State<TodayReportsCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              Text(tx(value), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
-              Text(label,
+              Text(tx(label),
                   maxLines: 2,
                   style: const TextStyle(fontSize: 11, color: Colors.black54)),
             ],
@@ -220,7 +221,7 @@ class _TodayReportsCardState extends State<TodayReportsCard> {
             children: [
               Icon(icon, size: 20),
               const SizedBox(height: 4),
-              Text(label,
+              Text(tx(label),
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             ],

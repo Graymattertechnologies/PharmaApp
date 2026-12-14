@@ -7,6 +7,7 @@ import '../../../core/theme/colors.dart';
 import '../../../core/ui/confirm_sheet.dart';
 import '../../../core/ui/inline_banner.dart';
 import '../../../core/stock_store.dart';
+import '../../../l10n/catalog.dart';
 
 /// Design tokens specifically conforming to the Pixel-Precise reference specification.
 abstract class _AddMedicineTokens {
@@ -164,7 +165,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
     if (_duplicateWarning != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_duplicateWarning!),
+          content: Text(tx(_duplicateWarning!)),
           backgroundColor: AppColors.dangerFg,
         ),
       );
@@ -222,7 +223,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
           isActive: _active,
         );
         service.updateMedicine(updated);
-        _showSaved('${updated.name} updated. Product ID ${updated.productId} was preserved.');
+        _showSaved(tx('${updated.name} updated. Product ID ${updated.productId} was preserved.'));
       } else {
         final created = await api.createMedicineStrict(payload);
         final id = created['id']?.toString();
@@ -270,14 +271,14 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
           isActive: _active,
         );
         service.addMedicine(medicine);
-        _showSaved('${medicine.name} added to the catalogue and database.');
+        _showSaved(tx('${medicine.name} added to the catalogue and database.'));
       }
       if (mounted) Navigator.of(context).pop();
     } on ApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(error.message),
+            content: Text(tx(error.message)),
             backgroundColor: AppColors.dangerFg,
           ),
         );
@@ -286,7 +287,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Could not save medicine: $error'),
+            content: Text(tx('Could not save medicine: $error')),
             backgroundColor: AppColors.dangerFg,
           ),
         );
@@ -327,7 +328,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
   void _showSaved(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
+        content: Text(tx(message)),
         backgroundColor: _AddMedicineTokens.primary,
       ),
     );
@@ -337,10 +338,10 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
     if (!_dirty) return true;
     final result = await ConfirmSheet.show(
       context,
-      title: 'Discard Changes?',
+      title: tx('Discard Changes?'),
       message:
-          'You have unsaved changes in this medicine record. Are you sure you want to discard them?',
-      confirmLabel: 'Discard',
+          tx('You have unsaved changes in this medicine record. Are you sure you want to discard them?'),
+      confirmLabel: tx('Discard'),
       isDestructive: true,
     );
     return result == true;
@@ -458,7 +459,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _isEdit ? 'Edit Medicine' : 'Add Medicine',
+                  tx(_isEdit ? 'Edit Medicine' : 'Add Medicine'),
                   style: TextStyle(
                     fontSize: titleFontSize,
                     fontWeight: FontWeight.w700,
@@ -471,9 +472,9 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  _isEdit
+                  tx(_isEdit
                       ? 'Update medicine details in your inventory'
-                      : 'Add medicine details to your inventory',
+                      : 'Add medicine details to your inventory'),
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w400,
@@ -583,15 +584,15 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Product ID',
+                Text(
+                  tx('Product ID'),
                   style: TextStyle(
                     fontSize: 12,
                     color: _AddMedicineTokens.textSecondary,
                   ),
                 ),
                 Text(
-                  widget.medicineToEdit!.productId,
+                  tx(widget.medicineToEdit!.productId),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -607,8 +608,8 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
               color: const Color(0xFFF1EDE4),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Text(
-              'Permanent',
+            child: Text(
+              tx('Permanent'),
               style: TextStyle(
                 color: _AddMedicineTokens.labelBrown,
                 fontWeight: FontWeight.w600,
@@ -630,10 +631,10 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
       children: [
         // Field 1: Name (Required, Full width, single field)
         _buildInputField(
-          label: 'Name',
+          label: tx('Name'),
           isRequired: true,
           controller: _name,
-          hint: 'e.g. Paracetamol',
+          hint: tx('e.g. Paracetamol'),
           leadingIcon: Icons.medication_outlined,
           validator: (v) =>
               v == null || v.trim().isEmpty ? 'Medicine name is required' : null,
@@ -644,17 +645,17 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
         _buildTwoColumnPair(
           isNarrow: isNarrow,
           first: _buildInputField(
-            label: 'Strength',
+            label: tx('Strength'),
             isRequired: true,
             controller: _strength,
-            hint: 'e.g. 650',
+            hint: tx('e.g. 650'),
             trailingText: 'mg',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             validator: (v) =>
                 v == null || v.trim().isEmpty ? 'Strength is required' : null,
           ),
           second: _buildDropdownField(
-            label: 'Dosage Form',
+            label: tx('Dosage Form'),
             isRequired: true,
             controller: _form,
             items: MedicineForms.all,
@@ -666,17 +667,17 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
         _buildTwoColumnPair(
           isNarrow: isNarrow,
           first: _buildDropdownField(
-            label: 'Category',
+            label: tx('Category'),
             isRequired: true,
             controller: _category,
             items: MedicineCategories.all,
             leadingIcon: Icons.folder_outlined,
           ),
           second: _buildInputField(
-            label: 'Manufacturer',
+            label: tx('Manufacturer'),
             isRequired: true,
             controller: _manufacturer,
-            hint: 'e.g. GSK Pharmaceuticals',
+            hint: tx('e.g. GSK Pharmaceuticals'),
             leadingIcon: Icons.local_pharmacy_outlined,
             validator: (v) =>
                 v == null || v.trim().isEmpty ? 'Manufacturer is required' : null,
@@ -731,9 +732,9 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
+                  children: [
                     Text(
-                      'Pack & Unit Configuration',
+                      tx('Pack & Unit Configuration'),
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -743,7 +744,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Define how the medicine is packed',
+                      tx('Define how the medicine is packed'),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w400,
@@ -762,14 +763,14 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
           _buildTwoColumnPair(
             isNarrow: isNarrow,
             first: _buildDropdownField(
-              label: 'Pack Unit',
+              label: tx('Pack Unit'),
               isRequired: true,
               controller: _packUnit,
               items: packUnitsList,
               leadingIcon: Icons.all_inbox_outlined,
             ),
             second: _buildInputField(
-              label: 'Units per Pack',
+              label: tx('Units per Pack'),
               isRequired: true,
               controller: _unitsPerPack,
               hint: '10',
@@ -794,7 +795,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
+              children: [
                 Icon(
                   Icons.info_outline_rounded,
                   size: 18,
@@ -803,7 +804,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Stock is always tracked in smallest sale units. Inward purchasing uses pack units.',
+                    tx('Stock is always tracked in smallest sale units. Inward purchasing uses pack units.'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w400,
@@ -848,8 +849,8 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            const Text(
-              'Opening Quantity',
+            Text(
+              tx('Opening Quantity'),
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -910,9 +911,9 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          _isEdit
+          tx(_isEdit
               ? 'Use Purchase Invoice or Receive Stock to change inventory.'
-              : 'Initial stock in the smallest sale unit.',
+              : 'Initial stock in the smallest sale unit.'),
           style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w400,
@@ -1033,7 +1034,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    _active ? 'Active' : 'Inactive',
+                    tx(_active ? 'Active' : 'Inactive'),
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -1117,7 +1118,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                       ),
                       const SizedBox(width: 10),
                       Text(
-                        _isEdit ? 'Update Medicine' : 'Add Medicine',
+                        tx(_isEdit ? 'Update Medicine' : 'Add Medicine'),
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -1139,7 +1140,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
     return Row(
       children: [
         Text(
-          text,
+          tx(text),
           style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
@@ -1308,7 +1309,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                 (item) => DropdownMenuItem(
                   value: item,
                   child: Text(
-                    item,
+                    tx(item),
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 14,

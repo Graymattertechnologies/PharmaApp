@@ -16,6 +16,7 @@ import '../../../core/ui/money_text.dart';
 import '../../../core/ui/confirm_sheet.dart';
 import '../../../core/utils/po_whatsapp_launcher.dart';
 import 'po_detail_screen.dart';
+import '../../../l10n/catalog.dart';
 
 /// Screen 5 — Purchase Order Review and Confirmation
 /// Provides a dedicated review screen before the user confirms an order.
@@ -131,7 +132,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Draft order $newPoNumber saved. Stock is unchanged.'),
+        content: Text(tx('Draft order $newPoNumber saved. Stock is unchanged.')),
         backgroundColor: AppColors.matchaDeep,
         behavior: SnackBarBehavior.floating,
       ),
@@ -150,12 +151,12 @@ class _POReviewScreenState extends State<POReviewScreen> {
     final strings = AppStrings.of(context);
     final confirmed = await ConfirmSheet.show(
       context,
-      title: 'Confirm Purchase Order?',
+      title: tx('Confirm Purchase Order?'),
       message:
           'Place this purchase order with ${widget.supplier.name} for $_totalUnits units? '
           'Order status will transition to Sent and open WhatsApp with the order details. '
           'Note: Inventory stock will NOT increase until physical goods receipt.',
-      confirmLabel: 'Confirm & Place Order',
+      confirmLabel: tx('Confirm & Place Order'),
       cancelLabel: strings.cancel,
     );
 
@@ -247,19 +248,19 @@ class _POReviewScreenState extends State<POReviewScreen> {
       if (!mounted) return;
       final baseSnack = switch (waResult.status) {
         PoWhatsAppStatus.opened =>
-          'Order $newPoNumber marked Sent, PDF generated & opened in WhatsApp!',
+          tx('Order $newPoNumber marked Sent, PDF generated & opened in WhatsApp!'),
         PoWhatsAppStatus.invalidPhone =>
-          'Order $newPoNumber marked Sent & PDF generated. Add a valid mobile number for ${widget.supplier.name} to send via WhatsApp.',
+          tx('Order $newPoNumber marked Sent & PDF generated. Add a valid mobile number for ${widget.supplier.name} to send via WhatsApp.'),
         PoWhatsAppStatus.failed =>
-          'Order $newPoNumber marked Sent & PDF generated. Tap "Share / Resend PO" below to open WhatsApp.',
+          tx('Order $newPoNumber marked Sent & PDF generated. Tap "Share / Resend PO" below to open WhatsApp.'),
       };
       final snackText = pdfFailed
-          ? 'Order $newPoNumber marked Sent, but PDF generation failed. Use "Regenerate PDF" on the order screen.'
+          ? tx('Order $newPoNumber marked Sent, but PDF generation failed. Use "Regenerate PDF" on the order screen.')
           : baseSnack;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(snackText),
+          content: Text(tx(snackText)),
           backgroundColor:
               pdfFailed ? AppColors.dangerFg : AppColors.matchaDeep,
           behavior: SnackBarBehavior.floating,
@@ -280,7 +281,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppTopBar(
-        title: 'Review Purchase Order',
+        title: tx('Review Purchase Order'),
         showLanguageToggle: false,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
@@ -303,7 +304,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
             Expanded(
               child: OutlinedButton(
                 onPressed: _isSubmitting ? null : _saveDraft,
-                child: Text(strings.saveAsDraft),
+                child: Text(tx(strings.saveAsDraft)),
               ),
             ),
             const SizedBox(width: 12),
@@ -315,7 +316,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
                   backgroundColor: AppColors.matcha,
                 ),
                 icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
-                label: const Text('Confirm & Place Order'),
+                label: Text(tx('Confirm & Place Order')),
                 onPressed: _isSubmitting ? null : _confirmAndSendOrder,
               ),
             ),
@@ -358,7 +359,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
             const SizedBox(height: 16),
 
             // 1. SUPPLIER SUMMARY CARD
-            Text('Distributor / Supplier', style: AppTypography.section),
+            Text(tx('Distributor / Supplier'), style: AppTypography.section),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(14),
@@ -374,7 +375,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        widget.supplier.name,
+                        tx(widget.supplier.name),
                         style: AppTypography.title.copyWith(fontSize: 16),
                       ),
                       StatusChip(
@@ -385,12 +386,12 @@ class _POReviewScreenState extends State<POReviewScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Phone: +91 ${widget.supplier.phone}',
+                    tx('Phone: +91 ${widget.supplier.phone}'),
                     style: AppTypography.body,
                   ),
                   if (widget.supplier.contactPerson != null)
                     Text(
-                      'Contact Person: ${widget.supplier.contactPerson}',
+                      tx('Contact Person: ${widget.supplier.contactPerson}'),
                       style: AppTypography.caption,
                     ),
                   if (widget.supplier.address != null ||
@@ -409,7 +410,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
             const SizedBox(height: 16),
 
             // 2. ORDER DATES CARD
-            Text('Order Schedule', style: AppTypography.section),
+            Text(tx('Order Schedule'), style: AppTypography.section),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(14),
@@ -424,7 +425,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Order Date', style: AppTypography.caption),
+                        Text(tx('Order Date'), style: AppTypography.caption),
                         Text(
                           '${widget.orderDate.day}/${widget.orderDate.month}/${widget.orderDate.year}',
                           style: AppTypography.bodyStrong,
@@ -438,11 +439,11 @@ class _POReviewScreenState extends State<POReviewScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Expected Delivery', style: AppTypography.caption),
+                        Text(tx('Expected Delivery'), style: AppTypography.caption),
                         Text(
-                          widget.expectedDeliveryDate != null
+                          tx(widget.expectedDeliveryDate != null
                               ? '${widget.expectedDeliveryDate!.day}/${widget.expectedDeliveryDate!.month}/${widget.expectedDeliveryDate!.year}'
-                              : 'Standard (2-3 days)',
+                              : 'Standard (2-3 days)'),
                           style: AppTypography.bodyStrong,
                         ),
                       ],
@@ -458,11 +459,11 @@ class _POReviewScreenState extends State<POReviewScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Line Items (${widget.items.length})',
+                  tx('Line Items (${widget.items.length})'),
                   style: AppTypography.section,
                 ),
                 Text(
-                  '$_totalUnits Total Units',
+                  tx('$_totalUnits Total Units'),
                   style: AppTypography.caption.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -490,12 +491,12 @@ class _POReviewScreenState extends State<POReviewScreen> {
                         top: Radius.circular(9),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
                         Expanded(
                           flex: 3,
                           child: Text(
-                            'Medicine',
+                            tx('Medicine'),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -505,7 +506,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
                         Expanded(
                           flex: 1,
                           child: Text(
-                            'Qty',
+                            tx('Qty'),
                             textAlign: TextAlign.right,
                             style: TextStyle(
                               fontSize: 11,
@@ -516,7 +517,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
                         Expanded(
                           flex: 1,
                           child: Text(
-                            'Rate',
+                            tx('Rate'),
                             textAlign: TextAlign.right,
                             style: TextStyle(
                               fontSize: 11,
@@ -527,7 +528,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
                         Expanded(
                           flex: 2,
                           child: Text(
-                            'Total',
+                            tx('Total'),
                             textAlign: TextAlign.right,
                             style: TextStyle(
                               fontSize: 11,
@@ -560,7 +561,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  item.productName,
+                                  tx(item.productName),
                                   style: AppTypography.bodyStrong.copyWith(
                                     fontSize: 13,
                                   ),
@@ -608,7 +609,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Estimated Order Total',
+                              tx('Estimated Order Total'),
                               style: AppTypography.bodyStrong,
                             ),
                             MoneyText(
@@ -629,7 +630,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
 
             // 4. NOTES
             if (widget.notes != null && widget.notes!.isNotEmpty) ...[
-              Text('Order Notes', style: AppTypography.section),
+              Text(tx('Order Notes'), style: AppTypography.section),
               const SizedBox(height: 6),
               Container(
                 width: double.infinity,
@@ -639,13 +640,13 @@ class _POReviewScreenState extends State<POReviewScreen> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.outline),
                 ),
-                child: Text(widget.notes!, style: AppTypography.body),
+                child: Text(tx(widget.notes!), style: AppTypography.body),
               ),
               const SizedBox(height: 16),
             ],
 
             // 5. VALIDATION CHECKLIST
-            Text('Verification Checklist', style: AppTypography.section),
+            Text(tx('Verification Checklist'), style: AppTypography.section),
             const SizedBox(height: 8),
             _buildChecklistItem(
               'Supplier active and selected for procurement',
@@ -685,7 +686,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              title,
+              tx(title),
               style: AppTypography.caption.copyWith(color: AppColors.inkSoft),
             ),
           ),

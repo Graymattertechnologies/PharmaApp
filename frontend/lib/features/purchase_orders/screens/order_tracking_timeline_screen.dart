@@ -11,6 +11,7 @@ import '../../../core/ui/money_text.dart';
 import '../../../core/ui/progress_bar_segmented.dart';
 import 'goods_receipt_flow_screen.dart';
 import 'po_review_screen.dart';
+import '../../../l10n/catalog.dart';
 
 enum MilestoneState { completed, current, pending, cancelled }
 
@@ -68,16 +69,16 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                     color: AppColors.inkSoft,
                   ),
                   const SizedBox(height: 12),
-                  Text('Purchase Order Not Found', style: AppTypography.title),
+                  Text(tx('Purchase Order Not Found'), style: AppTypography.title),
                   const SizedBox(height: 6),
                   Text(
-                    'Unable to locate order tracking data.',
+                    tx('Unable to locate order tracking data.'),
                     style: AppTypography.caption,
                   ),
                   const SizedBox(height: 16),
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Back to Orders'),
+                    child: Text(tx('Back to Orders')),
                   ),
                 ],
               ),
@@ -127,7 +128,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                               Icons.fact_check_outlined,
                               size: 18,
                             ),
-                            label: Text(strings.reviewOrder),
+                            label: Text(tx(strings.reviewOrder)),
                             onPressed: () {
                               final supplier = service.suppliers.firstWhere(
                                 (s) => s.id == po.supplierId,
@@ -155,7 +156,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                               Icons.inventory_2_outlined,
                               size: 18,
                             ),
-                            label: Text(strings.recordGoodsReceipt),
+                            label: Text(tx(strings.recordGoodsReceipt)),
                             onPressed: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
@@ -190,7 +191,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            po.purchaseOrderNumber,
+                            tx(po.purchaseOrderNumber),
                             style: AppTypography.title.copyWith(fontSize: 18),
                           ),
                           StatusChip(status: _mapPOStatus(po.status)),
@@ -207,7 +208,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              po.supplierName,
+                              tx(po.supplierName),
                               style: AppTypography.bodyStrong.copyWith(
                                 color: AppColors.matchaDeep,
                               ),
@@ -223,13 +224,13 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Created on: ${po.orderDate.day}/${po.orderDate.month}/${po.orderDate.year}',
+                        tx('Created on: ${po.orderDate.day}/${po.orderDate.month}/${po.orderDate.year}'),
                         style: AppTypography.caption,
                       ),
                       if (po.expectedDeliveryDate != null) ...[
                         const SizedBox(height: 2),
                         Text(
-                          'Expected Delivery: ${po.expectedDeliveryDate!.day}/${po.expectedDeliveryDate!.month}/${po.expectedDeliveryDate!.year}',
+                          tx('Expected Delivery: ${po.expectedDeliveryDate!.day}/${po.expectedDeliveryDate!.month}/${po.expectedDeliveryDate!.year}'),
                           style: AppTypography.caption.copyWith(
                             color: AppColors.carob,
                             fontWeight: FontWeight.w600,
@@ -250,12 +251,12 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
 
                 // 2. TIMELINE MILESTONES HEADER
                 Text(
-                  'Order Progression (8 Milestones)',
+                  tx('Order Progression (8 Milestones)'),
                   style: AppTypography.section,
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Track all purchasing and verification stages in sequence.',
+                  tx('Track all purchasing and verification stages in sequence.'),
                   style: AppTypography.caption,
                 ),
                 const SizedBox(height: 16),
@@ -319,7 +320,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Timeline statuses are synchronized with verified physical goods receipts.',
+                          tx('Timeline statuses are synchronized with verified physical goods receipts.'),
                           style: AppTypography.caption,
                         ),
                       ),
@@ -432,7 +433,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                m.description,
+                tx(m.description),
                 style: AppTypography.caption.copyWith(
                   color: m.state == MilestoneState.pending
                       ? AppColors.inkSoft.withOpacity(0.7)
@@ -455,7 +456,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
       _MilestoneItem(
         title: strings.draftCreatedMilestone,
         description:
-            'Purchase order initiated with ${po.items.length} line items.',
+            tx('Purchase order initiated with ${po.items.length} line items.'),
         timestamp: po.orderDate,
         state: isCancelled && po.sentAt == null
             ? MilestoneState.cancelled
@@ -466,7 +467,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
       // 2. Order Reviewed
       _MilestoneItem(
         title: strings.orderReviewedMilestone,
-        description: 'Quantities, units and purchase rates verified.',
+        description: tx('Quantities, units and purchase rates verified.'),
         timestamp: po.orderDate.add(const Duration(minutes: 5)),
         state: isCancelled
             ? MilestoneState.cancelled
@@ -479,7 +480,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
       // 3. Order Confirmed
       _MilestoneItem(
         title: strings.orderConfirmedMilestone,
-        description: 'Draft validated and confirmed for supplier transmission.',
+        description: tx('Draft validated and confirmed for supplier transmission.'),
         timestamp: po.orderDate.add(const Duration(minutes: 10)),
         state: isCancelled
             ? MilestoneState.cancelled
@@ -493,7 +494,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
       _MilestoneItem(
         title: strings.orderPlacedMilestone,
         description: po.sentAt != null
-            ? 'Order transmitted to ${po.supplierName}.'
+            ? tx('Order transmitted to ${po.supplierName}.')
             : 'Order will be transmitted upon sending.',
         timestamp: po.sentAt,
         state: isCancelled
@@ -508,7 +509,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
       _MilestoneItem(
         title: strings.deliveryInProgressMilestone,
         description: po.expectedDeliveryDate != null
-            ? 'Supplier dispatching goods. ETA: ${po.expectedDeliveryDate!.day}/${po.expectedDeliveryDate!.month}/${po.expectedDeliveryDate!.year}'
+            ? tx('Supplier dispatching goods. ETA: ${po.expectedDeliveryDate!.day}/${po.expectedDeliveryDate!.month}/${po.expectedDeliveryDate!.year}')
             : 'Supplier dispatching goods to pharmacy premises.',
         timestamp: po.sentAt?.add(const Duration(hours: 4)),
         state: isCancelled
@@ -526,7 +527,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
       _MilestoneItem(
         title: strings.partialDeliveryMilestone,
         description: po.status == POStatus.partiallyReceived
-            ? '${po.totalReceivedQuantity} of ${po.totalOrderedQuantity} units received across ${po.receipts.length} delivery batches.'
+            ? tx('${po.totalReceivedQuantity} of ${po.totalOrderedQuantity} units received across ${po.receipts.length} delivery batches.')
             : (po.status == POStatus.received
                   ? 'All initial deliveries accepted.'
                   : 'Awaiting first physical delivery receipt.'),
@@ -545,8 +546,8 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
       _MilestoneItem(
         title: strings.deliveryCompletedMilestone,
         description: po.status == POStatus.received
-            ? 'Full ordered quantity (${po.totalOrderedQuantity} units) received and accepted.'
-            : 'Pending remaining ${po.totalRemainingQuantity} units.',
+            ? tx('Full ordered quantity (${po.totalOrderedQuantity} units) received and accepted.')
+            : tx('Pending remaining ${po.totalRemainingQuantity} units.'),
         timestamp: po.status == POStatus.received && po.receipts.isNotEmpty
             ? po.receipts.last.receivedAt
             : null,

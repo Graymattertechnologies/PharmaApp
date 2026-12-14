@@ -8,6 +8,7 @@ import '../l10n/strings.dart';
 import '../utils/toast.dart';
 import 'owner_setup_screen.dart';
 import 'dashboard_screen.dart';
+import '../l10n/catalog.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -73,12 +74,12 @@ class _LoginScreenState extends State<LoginScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(Icons.celebration_rounded, color: Color(0xFF0B4F3A)),
-        title: Text(trf('welcomeBack', {'name': name})),
-        content: Text(tr('welcomeMessage')),
+        title: Text(tx(trf('welcomeBack', {'name': name}))),
+        content: Text(tx(tr('welcomeMessage'))),
         actions: [
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(tr('goToDashboard')),
+            child: Text(tx(tr('goToDashboard'))),
           ),
         ],
       ),
@@ -106,7 +107,11 @@ class _LoginScreenState extends State<LoginScreen> {
         ApiSession.updateFromResponse(data);
         // Restore the language saved on the account so notifications and all
         // screens open in the owner's choice after a restart.
-        AppLanguage.set(ApiSession.userLanguage ?? 'en');
+        // A choice made on this device wins; otherwise use the account's.
+        final accountLanguage = ApiSession.userLanguage;
+        if (accountLanguage != null && accountLanguage.isNotEmpty && !AppLanguage.hasSavedChoice) {
+          AppLanguage.set(accountLanguage);
+        }
         final role = ApiSession.user['role'] as String?;
         if (!mounted) return;
         if (role == 'SHOP_OWNER' || role == 'SUPER_ADMIN') {
@@ -172,7 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  tr('signInTitle'),
+                  tx(tr('signInTitle')),
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -181,7 +186,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  tr('signInSubtitle'),
+                  tx(tr('signInSubtitle')),
                   style: const TextStyle(
                     fontSize: 14,
                     color: Color(0xFF64748B),
@@ -200,7 +205,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      _error!,
+                      tx(_error!),
                       style: const TextStyle(color: Colors.white, fontSize: 14),
                       textAlign: TextAlign.center,
                     ),
@@ -274,7 +279,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           child: Text(
-                            tr('signIn'),
+                            tx(tr('signIn')),
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -290,7 +295,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
-                          tr('quickDemo'),
+                          tx(tr('quickDemo')),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
@@ -324,7 +329,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               Icons.admin_panel_settings_outlined,
                             ),
                             label: Text(
-                              tr('superAdmin'),
+                              tx(tr('superAdmin')),
                               overflow: TextOverflow.ellipsis,
                             ),
                             style: OutlinedButton.styleFrom(
@@ -341,7 +346,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: OutlinedButton.icon(
                             icon: const Icon(Icons.storefront_outlined),
                             label: Text(
-                              tr('medicalOwner'),
+                              tx(tr('medicalOwner')),
                               overflow: TextOverflow.ellipsis,
                             ),
                             style: OutlinedButton.styleFrom(
@@ -364,12 +369,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     TextButton(
                       onPressed: () =>
                           Navigator.of(context).pushNamed('/terms'),
-                      child: const Text('Terms of Use'),
+                      child: Text(tx('Terms of Use')),
                     ),
                     TextButton(
                       onPressed: () =>
                           Navigator.of(context).pushNamed('/privacy'),
-                      child: const Text('Privacy Policy'),
+                      child: Text(tx('Privacy Policy')),
                     ),
                   ],
                 ),

@@ -9,6 +9,7 @@ import '../widgets/message_state.dart';
 import '../widgets/status_chip.dart';
 import '../widgets/summary_card.dart';
 import 'batch_disposal_screen.dart';
+import '../l10n/catalog.dart';
 
 class ExpiryDashboardScreen extends StatelessWidget {
   const ExpiryDashboardScreen({super.key});
@@ -68,7 +69,7 @@ class _ExpiryViewState extends State<_ExpiryView> with SingleTickerProviderState
     final s = p.summary;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Expiry')),
+      appBar: AppBar(title: Text(tx('Expiry'))),
       body: RefreshIndicator(
         onRefresh: p.load,
         child: CustomScrollView(
@@ -93,7 +94,7 @@ class _ExpiryViewState extends State<_ExpiryView> with SingleTickerProviderState
             onChanged: p.setQuery,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'Search medicine or batch number',
+              hintText: tx('Search medicine or batch number'),
               prefixIcon: const Icon(Icons.search),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               isDense: true,
@@ -103,21 +104,21 @@ class _ExpiryViewState extends State<_ExpiryView> with SingleTickerProviderState
           Row(
             children: [
               SummaryCard(
-                label: 'Expired',
+                label: tx('Expired'),
                 count: s?.expired,
                 color: ExpiryStatus.expired.color,
                 onTap: () => _selectTab(0),
               ),
               const SizedBox(width: 8),
               SummaryCard(
-                label: 'Critical',
+                label: tx('Critical'),
                 count: s?.critical,
                 color: ExpiryStatus.critical.color,
                 onTap: () => _selectTab(1),
               ),
               const SizedBox(width: 8),
               SummaryCard(
-                label: 'Warning',
+                label: tx('Warning'),
                 count: s?.warning,
                 color: ExpiryStatus.warning.color,
                 onTap: () => _selectTab(1),
@@ -129,9 +130,9 @@ class _ExpiryViewState extends State<_ExpiryView> with SingleTickerProviderState
             controller: _tabs,
             onTap: (i) => p.setTab(ExpiryTab.values[i]),
             tabs: [
-              Tab(text: s == null ? 'Expired' : 'Expired (${s.expired})'),
-              Tab(text: s == null ? 'Expiring soon' : 'Expiring soon (${s.critical + s.warning})'),
-              const Tab(text: 'All'),
+              Tab(text: s == null ? 'Expired' : tx('Expired (${s.expired})')),
+              Tab(text: s == null ? 'Expiring soon' : tx('Expiring soon (${s.critical + s.warning})')),
+              Tab(text: tx('All')),
             ],
           ),
           if (p.tab == ExpiryTab.all) ...[
@@ -141,7 +142,7 @@ class _ExpiryViewState extends State<_ExpiryView> with SingleTickerProviderState
               children: [
                 for (final st in ExpiryStatus.values)
                   FilterChip(
-                    label: Text(st.label),
+                    label: Text(tx(st.label)),
                     selected: p.allTabFilter.contains(st),
                     onSelected: (_) => p.toggleFilter(st),
                   ),
@@ -170,9 +171,9 @@ class _ExpiryViewState extends State<_ExpiryView> with SingleTickerProviderState
         SliverToBoxAdapter(
           child: MessageState(
             icon: Icons.cloud_off,
-            title: 'Could not load batches',
+            title: tx('Could not load batches'),
             message: p.error!,
-            actionLabel: 'Retry',
+            actionLabel: tx('Retry'),
             onAction: p.load,
           ),
         ),

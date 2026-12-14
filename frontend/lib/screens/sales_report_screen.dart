@@ -8,6 +8,7 @@ import '../api_session.dart';
 import '../utils/report_exporter.dart';
 import '../utils/responsive.dart';
 import '../widgets/app_shell.dart';
+import '../l10n/catalog.dart';
 
 const Color _darkGreen = Color(0xFF0B4F3A);
 
@@ -93,7 +94,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
     await ReportExporter.exportPdf(
       context,
       fileName: 'sales-report-$_dateParam',
-      title: 'Sales report · $_dateParam',
+      title: tx('Sales report · $_dateParam'),
       headers: const ['Metric', 'Value'],
       rows: [
         ['Revenue', '₹${(sales['revenue'] as num?)?.toStringAsFixed(2) ?? '0.00'}'],
@@ -132,12 +133,12 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(_error!),
+                  Text(tx(_error!)),
                   const SizedBox(height: 10),
                   FilledButton.icon(
                     onPressed: _load,
                     icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('Retry'),
+                    label: Text(tx('Retry')),
                   ),
                 ],
               ),
@@ -173,8 +174,8 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Sales & stock report',
+                  Text(
+                    tx('Sales & stock report'),
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
@@ -191,11 +192,11 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
             OutlinedButton.icon(
               onPressed: _pickDate,
               icon: const Icon(Icons.calendar_month_rounded, size: 18),
-              label: Text(_dateParam),
+              label: Text(tx(_dateParam)),
             ),
             const SizedBox(width: 8),
             IconButton(
-              tooltip: 'Export PDF',
+              tooltip: tx('Export PDF'),
               onPressed: _exportPdf,
               icon: const Icon(Icons.picture_as_pdf_rounded, color: _darkGreen),
             ),
@@ -205,11 +206,11 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'daily', label: Text('Daily')),
-              ButtonSegment(value: 'weekly', label: Text('Weekly')),
-              ButtonSegment(value: 'monthly', label: Text('Monthly')),
-              ButtonSegment(value: 'yearly', label: Text('Yearly')),
+            segments: [
+              ButtonSegment(value: 'daily', label: Text(tx('Daily'))),
+              ButtonSegment(value: 'weekly', label: Text(tx('Weekly'))),
+              ButtonSegment(value: 'monthly', label: Text(tx('Monthly'))),
+              ButtonSegment(value: 'yearly', label: Text(tx('Yearly'))),
             ],
             selected: {_period},
             onSelectionChanged: (selection) {
@@ -262,7 +263,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        card.$2,
+                        tx(card.$2),
                         style: TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w800,
@@ -270,7 +271,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                         ),
                       ),
                       Text(
-                        card.$1,
+                        tx(card.$1),
                         style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                       ),
                     ],
@@ -295,7 +296,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
           : value,
     );
     return _panel(
-      title: 'Last 7 days',
+      title: tx('Last 7 days'),
       child: SizedBox(
         height: 190,
         child: BarChart(
@@ -332,7 +333,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                     return Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
-                        date.length >= 10 ? date.substring(8) : date,
+                        tx(date.length >= 10 ? date.substring(8) : date),
                         style: const TextStyle(fontSize: 10),
                       ),
                     );
@@ -353,11 +354,11 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
   Widget _topMedicinesCard() {
     final top = _report!['topMedicines'] as List<dynamic>? ?? [];
     return _panel(
-      title: 'Top medicines today',
+      title: tx('Top medicines today'),
       child: top.isEmpty
-          ? const Padding(
+          ? Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('No sales recorded for this day.'),
+              child: Text(tx('No sales recorded for this day.')),
             )
           : Column(
               children: [
@@ -368,7 +369,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            raw['medicineName']?.toString() ?? '',
+                            tx(raw['medicineName']?.toString() ?? ''),
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
@@ -393,7 +394,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
     final inventory = _report!['inventory'] as Map<String, dynamic>? ?? {};
     final customers = _report!['customers'] as Map<String, dynamic>? ?? {};
     return _panel(
-      title: 'Stock & customers',
+      title: tx('Stock & customers'),
       child: Column(
         children: [
           _kv('Stock value', '₹${(inventory['stockValue'] as num?)?.toStringAsFixed(2) ?? '0.00'}'),
@@ -413,8 +414,8 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(tx(label), style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+          Text(tx(value), style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -434,7 +435,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              title,
+              tx(title),
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 15,

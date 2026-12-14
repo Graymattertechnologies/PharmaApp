@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/catalog.dart';
 
 import '../theme/colors.dart';
 import '../theme/text_styles.dart';
@@ -40,7 +41,7 @@ class EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              title,
+              tx(title),
               style: AppTypography.section.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -49,7 +50,7 @@ class EmptyState extends StatelessWidget {
             if (message != null) ...[
               const SizedBox(height: 6),
               Text(
-                message!,
+                tx(message!),
                 style: AppTypography.body.copyWith(
                   color: AppColors.inkSoft,
                   fontSize: 13,
@@ -59,7 +60,7 @@ class EmptyState extends StatelessWidget {
             ],
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 20),
-              ElevatedButton(onPressed: onAction, child: Text(actionLabel!)),
+              ElevatedButton(onPressed: onAction, child: Text(tx(actionLabel!))),
             ],
           ],
         ),

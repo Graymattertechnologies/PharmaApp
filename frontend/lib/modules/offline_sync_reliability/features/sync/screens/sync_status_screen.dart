@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../l10n/catalog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -41,14 +42,14 @@ class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
     };
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: Text(tx(text))));
   }
 
   @override
   Widget build(BuildContext context) {
     final counts = ref.watch(syncCountsProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(SyncStrings.syncStatus)),
+      appBar: AppBar(title: Text(tx(SyncStrings.syncStatus))),
       body: counts.when(
         loading: () => const _Loading(),
         error: (_, _) => Center(
@@ -90,7 +91,7 @@ class _Body extends ConsumerWidget {
 
     final syncNowButton = FilledButton(
       onPressed: online && !syncing ? () => onSync(manual: false) : null,
-      child: Text(online ? SyncStrings.syncNow : SyncStrings.syncNowOffline, textAlign: TextAlign.center),
+      child: Text(tx(online ? SyncStrings.syncNow : SyncStrings.syncNowOffline), textAlign: TextAlign.center),
     );
 
     // B3 — empty
@@ -98,7 +99,7 @@ class _Body extends ConsumerWidget {
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(SyncStrings.lastSync(last, now), style: t.bodyMedium),
+          Text(tx(SyncStrings.lastSync(last, now)), style: t.bodyMedium),
           StateMessage(
             icon: Icons.cloud_done_rounded,
             title: SyncStrings.allSynced,
@@ -119,7 +120,7 @@ class _Body extends ConsumerWidget {
           StatusBanner(text: SyncStrings.offlinePaused, tone: BannerTone.neutral, icon: Icons.cloud_off_rounded),
           const SizedBox(height: 12),
         ],
-        Text(SyncStrings.lastSync(last, now), style: t.bodyMedium),
+        Text(tx(SyncStrings.lastSync(last, now)), style: t.bodyMedium),
         const SizedBox(height: 12),
         GridView.count(
           crossAxisCount: 2,
@@ -152,7 +153,7 @@ class _Body extends ConsumerWidget {
               Expanded(
                 child: OutlinedButton(
                   onPressed: counts.retryWait > 0 && !syncing ? () => onSync(manual: true) : null,
-                  child: Text(SyncStrings.retryEligible),
+                  child: Text(tx(SyncStrings.retryEligible)),
                 ),
               ),
             ],
@@ -160,7 +161,7 @@ class _Body extends ConsumerWidget {
         ),
         if (syncing) ...[
           const SizedBox(height: 16),
-          Text(SyncStrings.progress(progress.done, progress.total), style: t.bodyMedium),
+          Text(tx(SyncStrings.progress(progress.done, progress.total)), style: t.bodyMedium),
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
@@ -205,7 +206,7 @@ class _Tile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(label, style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                Text(tx(label), style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
                 Text('$value', style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
               ],
             ),

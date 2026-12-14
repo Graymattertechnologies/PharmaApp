@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../services/inventory_service.dart';
+import '../../../l10n/catalog.dart';
 
 class AddBatchDialog extends StatefulWidget {
   final InventoryService service;
@@ -113,7 +114,7 @@ class _AddBatchDialogState extends State<AddBatchDialog> {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Batch ${batchNum.toUpperCase()} registered & posted to ledger.'),
+          content: Text(tx('Batch ${batchNum.toUpperCase()} registered & posted to ledger.')),
           backgroundColor: AppTheme.primaryTeal,
           behavior: SnackBarBehavior.floating,
         ),
@@ -142,11 +143,11 @@ class _AddBatchDialogState extends State<AddBatchDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Register New Batch',
+                      tx('Register New Batch'),
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -154,7 +155,7 @@ class _AddBatchDialogState extends State<AddBatchDialog> {
                       ),
                     ),
                     Text(
-                      'Inward Lot & Stock Ledger Ingestion',
+                      tx('Inward Lot & Stock Ledger Ingestion'),
                       style: TextStyle(fontSize: 11, color: AppTheme.slateMuted),
                     ),
                   ],
@@ -180,7 +181,7 @@ class _AddBatchDialogState extends State<AddBatchDialog> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        _errorMessage!,
+                        tx(_errorMessage!),
                         style: const TextStyle(
                           color: AppTheme.roseDanger,
                           fontSize: 12,
@@ -195,8 +196,8 @@ class _AddBatchDialogState extends State<AddBatchDialog> {
             ],
 
             // Medicine Selector
-            const Text(
-              'Select Medicine',
+            Text(
+              tx('Select Medicine'),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
             ),
             const SizedBox(height: 6),
@@ -238,16 +239,16 @@ class _AddBatchDialogState extends State<AddBatchDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Batch / Lot Number',
+                      Text(
+                        tx('Batch / Lot Number'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _batchNumberController,
                         textCapitalization: TextCapitalization.characters,
-                        decoration: const InputDecoration(
-                          hintText: 'e.g. DL-25X01',
+                        decoration: InputDecoration(
+                          hintText: tx('e.g. DL-25X01'),
                         ),
                       ),
                     ],
@@ -258,8 +259,8 @@ class _AddBatchDialogState extends State<AddBatchDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Expiry Date',
+                      Text(
+                        tx('Expiry Date'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
                       ),
                       const SizedBox(height: 6),
@@ -298,8 +299,8 @@ class _AddBatchDialogState extends State<AddBatchDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Initial Qty (Base Unit)',
+                      Text(
+                        tx('Initial Qty (Base Unit)'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
                       ),
                       const SizedBox(height: 6),
@@ -318,8 +319,8 @@ class _AddBatchDialogState extends State<AddBatchDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'MRP (₹)',
+                      Text(
+                        tx('MRP (₹)'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
                       ),
                       const SizedBox(height: 6),
@@ -338,8 +339,8 @@ class _AddBatchDialogState extends State<AddBatchDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Cost Rate (₹)',
+                      Text(
+                        tx('Cost Rate (₹)'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
                       ),
                       const SizedBox(height: 6),
@@ -358,15 +359,15 @@ class _AddBatchDialogState extends State<AddBatchDialog> {
             const SizedBox(height: 12),
 
             // Invoice Number reference
-            const Text(
-              'Supplier Invoice Number',
+            Text(
+              tx('Supplier Invoice Number'),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateHeading),
             ),
             const SizedBox(height: 6),
             TextField(
               controller: _invoiceNumController,
-              decoration: const InputDecoration(
-                hintText: 'e.g. INV-2026-904',
+              decoration: InputDecoration(
+                hintText: tx('e.g. INV-2026-904'),
               ),
             ),
             const SizedBox(height: 20),
@@ -374,7 +375,7 @@ class _AddBatchDialogState extends State<AddBatchDialog> {
             ElevatedButton.icon(
               onPressed: _submit,
               icon: const Icon(Icons.check_circle_outline, size: 18),
-              label: const Text('Register Batch & Post Inward to Ledger'),
+              label: Text(tx('Register Batch & Post Inward to Ledger')),
             ),
           ],
         ),

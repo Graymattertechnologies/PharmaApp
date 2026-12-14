@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../api_session.dart';
 import '../utils/app_sounds.dart';
 import '../utils/toast.dart';
+import '../l10n/catalog.dart';
 
 // The pending steps for the signed-in user. The same list drives the banner,
 // the popup and the action-required emails on the server.
@@ -109,7 +110,7 @@ class _ActionRequiredBannerState extends State<ActionRequiredBanner> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Action required (${_actions.length})',
+                  '${tx('Action required')} (${_actions.length})',
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     color: Color(0xFFB45309),
@@ -117,7 +118,7 @@ class _ActionRequiredBannerState extends State<ActionRequiredBanner> {
                 ),
                 const Spacer(),
                 IconButton(
-                  tooltip: 'Refresh',
+                  tooltip: tx('Refresh'),
                   icon: const Icon(
                     Icons.refresh,
                     size: 18,
@@ -137,19 +138,19 @@ class _ActionRequiredBannerState extends State<ActionRequiredBanner> {
                   size: 18,
                 ),
                 title: Text(
-                  action['title']?.toString() ?? 'Action required',
+                  tx(action['title']?.toString() ?? 'Action required'),
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
                   ),
                 ),
                 subtitle: Text(
-                  action['message']?.toString() ?? '',
+                  tx(action['message']?.toString() ?? ''),
                   style: const TextStyle(fontSize: 12),
                 ),
                 trailing: TextButton(
                   onPressed: () => _open(action['route']?.toString()),
-                  child: const Text('Do it'),
+                  child: Text(tx('Do it')),
                 ),
               ),
           ],
@@ -182,7 +183,7 @@ Future<void> showActionRequiredPopup(BuildContext context) async {
       context: context,
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(Icons.error_outline_rounded, color: Color(0xFFB45309)),
-        title: const Text('Action required'),
+        title: Text(tx('Action required')),
         content: SizedBox(
           width: 420,
           child: Column(
@@ -197,10 +198,10 @@ Future<void> showActionRequiredPopup(BuildContext context) async {
                     color: const Color(0xFFB45309),
                   ),
                   title: Text(
-                    action['title']?.toString() ?? '',
+                    tx(action['title']?.toString() ?? ''),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  subtitle: Text(action['message']?.toString() ?? ''),
+                  subtitle: Text(tx(action['message']?.toString() ?? '')),
                 ),
             ],
           ),
@@ -208,14 +209,14 @@ Future<void> showActionRequiredPopup(BuildContext context) async {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Later'),
+            child: Text(tx('Later')),
           ),
           FilledButton(
             onPressed: () {
               final route = items.first['route']?.toString();
               Navigator.of(dialogContext).pop(route);
             },
-            child: const Text('Open now'),
+            child: Text(tx('Open now')),
           ),
         ],
       ),
@@ -228,7 +229,7 @@ Future<void> showActionRequiredPopup(BuildContext context) async {
     if (context.mounted) {
       AppToast.show(
         context,
-        'Could not load action required steps',
+        tx('Could not load action required steps'),
         success: false,
       );
     }

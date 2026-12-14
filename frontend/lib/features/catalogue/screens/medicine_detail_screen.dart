@@ -12,6 +12,7 @@ import '../../../core/ui/metric_strip.dart';
 import '../widgets/pack_unit_converter_card.dart';
 import '../../inventory/screens/stock_count_sheet.dart';
 import 'add_edit_medicine_screen.dart';
+import '../../../l10n/catalog.dart';
 
 /// Screen 3 — Medicine Detail Screen
 /// Displays full product specifications, pack/sale unit rules, batch summaries,
@@ -62,7 +63,7 @@ class MedicineDetailScreen extends StatelessWidget {
             actions: [
               IconButton(
                 icon: const Icon(Icons.edit_outlined),
-                tooltip: 'Edit Medicine',
+                tooltip: tx('Edit Medicine'),
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
@@ -106,8 +107,8 @@ class MedicineDetailScreen extends StatelessWidget {
                       if (med.isActive) {
                         final confirmed = await ConfirmSheet.show(
                           context,
-                          title: 'Deactivate ${med.name}?',
-                          message: 'This medicine will no longer appear in search or in new orders. Old invoices and sales that use it will still show its name.',
+                          title: tx('Deactivate ${med.name}?'),
+                          message: tx('This medicine will no longer appear in search or in new orders. Old invoices and sales that use it will still show its name.'),
                           confirmLabel: strings.deactivate,
                           isDestructive: true,
                         );
@@ -117,7 +118,7 @@ class MedicineDetailScreen extends StatelessWidget {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  '${med.name} deactivated. Product ID ${med.productId} preserved.',
+                                  tx('${med.name} deactivated. Product ID ${med.productId} preserved.'),
                                 ),
                                 backgroundColor: AppColors.carob,
                               ),
@@ -129,7 +130,7 @@ class MedicineDetailScreen extends StatelessWidget {
                           context,
                           title: strings.reactivateMedicine,
                           message:
-                              'Reactivate ${med.name} for active procurement and sales dispensing?',
+                              tx('Reactivate ${med.name} for active procurement and sales dispensing?'),
                           confirmLabel: strings.reactivate,
                         );
                         if (confirmed == true) {
@@ -138,7 +139,7 @@ class MedicineDetailScreen extends StatelessWidget {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  '${med.name} reactivated successfully.',
+                                  tx('${med.name} reactivated successfully.'),
                                 ),
                                 backgroundColor: AppColors.matchaDeep,
                               ),
@@ -148,9 +149,9 @@ class MedicineDetailScreen extends StatelessWidget {
                       }
                     },
                     child: Text(
-                      med.isActive
+                      tx(med.isActive
                           ? strings.deactivateMedicine
-                          : strings.reactivateMedicine,
+                          : strings.reactivateMedicine),
                     ),
                   ),
                 ),
@@ -158,7 +159,7 @@ class MedicineDetailScreen extends StatelessWidget {
                 Expanded(
                   child: ElevatedButton.icon(
                     icon: const Icon(Icons.edit_outlined, size: 16),
-                    label: const Text('Edit Details'),
+                    label: Text(tx('Edit Details')),
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
@@ -201,7 +202,7 @@ class MedicineDetailScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              med.productId,
+                              tx(med.productId),
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
@@ -235,7 +236,7 @@ class MedicineDetailScreen extends StatelessWidget {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              'Generic: ${med.genericName}',
+                              tx('Generic: ${med.genericName}'),
                               style: AppTypography.bodyStrong.copyWith(
                                 color: AppColors.ink,
                               ),
@@ -253,7 +254,7 @@ class MedicineDetailScreen extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'Manufacturer: ${med.manufacturer}',
+                            tx('Manufacturer: ${med.manufacturer}'),
                             style: AppTypography.caption,
                           ),
                         ],
@@ -268,7 +269,7 @@ class MedicineDetailScreen extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'Category: ${med.category} • Form: ${med.form}',
+                            tx('Category: ${med.category} • Form: ${med.form}'),
                             style: AppTypography.caption,
                           ),
                         ],
@@ -282,15 +283,15 @@ class MedicineDetailScreen extends StatelessWidget {
                 MetricStrip(
                   items: [
                     MetricItem(
-                      label: 'Stock (${med.saleUnit}s)',
+                      label: tx('Stock (${med.saleUnit}s)'),
                       value: '${med.currentStock}',
                     ),
                     MetricItem(
-                      label: 'Pack Equivalent',
+                      label: tx('Pack Equivalent'),
                       value: '$packEquivalent ${med.packUnit}s',
                     ),
                     MetricItem(
-                      label: 'Batches Active',
+                      label: tx('Batches Active'),
                       value: '${med.batches.length}',
                     ),
                   ],
@@ -299,7 +300,7 @@ class MedicineDetailScreen extends StatelessWidget {
 
                 // 3. SCREEN 4: PACK & UNIT CONFIGURATION CARD
                 Text(
-                  'Pack Sizes & Unit Rules (Screen 4)',
+                  tx('Pack Sizes & Unit Rules (Screen 4)'),
                   style: AppTypography.section,
                 ),
                 const SizedBox(height: 8),
@@ -316,7 +317,7 @@ class MedicineDetailScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Batches & Physical Stock (${med.batches.length})',
+                      tx('Batches & Physical Stock (${med.batches.length})'),
                       style: AppTypography.section,
                     ),
                     TextButton.icon(
@@ -325,7 +326,7 @@ class MedicineDetailScreen extends StatelessWidget {
                         minimumSize: Size.zero,
                       ),
                       icon: const Icon(Icons.checklist_rtl_rounded, size: 16),
-                      label: const Text('Stock Count'),
+                      label: Text(tx('Stock Count')),
                       onPressed: () {
                         StockCountSheet.show(context, medicine: med);
                       },
@@ -345,7 +346,7 @@ class MedicineDetailScreen extends StatelessWidget {
                     ),
                     child: Center(
                       child: Text(
-                        'No physical batches currently logged in inventory.',
+                        tx('No physical batches currently logged in inventory.'),
                         style: AppTypography.caption,
                       ),
                     ),
@@ -377,12 +378,12 @@ class MedicineDetailScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Batch: ${b.batchNumber}',
+                                tx('Batch: ${b.batchNumber}'),
                                 style: AppTypography.bodyStrong,
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Expiry: $expText',
+                                tx('Expiry: $expText'),
                                 style: AppTypography.caption.copyWith(
                                   color: badgeColor ?? AppColors.inkSoft,
                                   fontWeight: badgeColor != null
@@ -393,7 +394,7 @@ class MedicineDetailScreen extends StatelessWidget {
                               if (b.supplierName != null) ...[
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Supplier: ${b.supplierName}',
+                                  tx('Supplier: ${b.supplierName}'),
                                   style: AppTypography.caption,
                                 ),
                               ],

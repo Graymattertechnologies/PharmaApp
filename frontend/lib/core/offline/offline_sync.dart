@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../../api_session.dart';
 import 'offline_storage.dart';
+import '../../l10n/catalog.dart';
 
 /// One action the app could not send because the server was unreachable.
 class PendingAction {
@@ -323,7 +324,7 @@ class OfflineSync extends ChangeNotifier {
     if (sent > 0) {
       _toast('Back online. Synced $sent offline action${sent == 1 ? '' : 's'}.');
     } else if (!quiet && _pending.isEmpty && _failed.isEmpty) {
-      _toast('Everything is synced.');
+      _toast(tx('Everything is synced.'));
     }
   }
 
@@ -404,7 +405,7 @@ class OfflineSync extends ChangeNotifier {
     try {
       messengerKey.currentState
         ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+        ..showSnackBar(SnackBar(content: Text(tx(message))));
     } catch (_) {
       // No app on screen (e.g. background sync in tests): nothing to show.
     }

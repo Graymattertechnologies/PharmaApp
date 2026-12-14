@@ -4,6 +4,7 @@ import '../models/medicine_model.dart';
 import '../services/catalogue_service.dart';
 import 'add_edit_medicine_dialog.dart';
 import 'pack_unit_converter_card.dart';
+import '../../../l10n/catalog.dart';
 
 /// Modal bottom sheet showing complete details for a single medicine record.
 class MedicineDetailSheet extends StatelessWidget {
@@ -60,7 +61,7 @@ class MedicineDetailSheet extends StatelessWidget {
                             border: Border.all(color: AppTheme.primaryTeal.withValues(alpha: 0.3)),
                           ),
                           child: Text(
-                            currentMed.productId,
+                            tx(currentMed.productId),
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
@@ -76,7 +77,7 @@ class MedicineDetailSheet extends StatelessWidget {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            currentMed.isActive ? 'ACTIVE' : 'INACTIVE',
+                            tx(currentMed.isActive ? 'ACTIVE' : 'INACTIVE'),
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
@@ -102,7 +103,7 @@ class MedicineDetailSheet extends StatelessWidget {
                       children: [
                         // Medicine Name & Generic
                         Text(
-                          currentMed.name,
+                          tx(currentMed.name),
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
@@ -112,7 +113,7 @@ class MedicineDetailSheet extends StatelessWidget {
                         if (currentMed.genericName.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Text(
-                            currentMed.genericName,
+                            tx(currentMed.genericName),
                             style: const TextStyle(
                               fontSize: 14,
                               fontStyle: FontStyle.italic,
@@ -177,7 +178,7 @@ class MedicineDetailSheet extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Current Stock: ${currentMed.currentStock} ${currentMed.saleUnit}s',
+                                      tx('Current Stock: ${currentMed.currentStock} ${currentMed.saleUnit}s'),
                                       style: TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.bold,
@@ -186,13 +187,13 @@ class MedicineDetailSheet extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      'Equivalent to: ${currentMed.stockInPacksSummary}',
+                                      tx('Equivalent to: ${currentMed.stockInPacksSummary}'),
                                       style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
                                     ),
                                     if (currentMed.isLowStock) ...[
                                       const SizedBox(height: 4),
                                       Text(
-                                        'Below threshold of ${currentMed.lowStockThreshold} ${currentMed.saleUnit}s',
+                                        tx('Below threshold of ${currentMed.lowStockThreshold} ${currentMed.saleUnit}s'),
                                         style: const TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
@@ -225,7 +226,7 @@ class MedicineDetailSheet extends StatelessWidget {
                             Expanded(
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.edit_outlined, size: 16),
-                                label: const Text('Edit Item'),
+                                label: Text(tx('Edit Item')),
                                 onPressed: () {
                                   showModalBottomSheet(
                                     context: context,
@@ -249,7 +250,7 @@ class MedicineDetailSheet extends StatelessWidget {
                                   currentMed.isActive ? Icons.power_settings_new_rounded : Icons.check_circle_outline,
                                   size: 16,
                                 ),
-                                label: Text(currentMed.isActive ? 'Deactivate' : 'Reactivate'),
+                                label: Text(tx(currentMed.isActive ? 'Deactivate' : 'Reactivate')),
                                 onPressed: () async {
                                   final messenger = ScaffoldMessenger.of(context);
                                   try {
@@ -260,7 +261,7 @@ class MedicineDetailSheet extends StatelessWidget {
                                     }
                                   } catch (error) {
                                     messenger.showSnackBar(SnackBar(
-                                      content: Text(error.toString().replaceFirst('Exception: ', '')),
+                                      content: Text(tx(error.toString().replaceFirst('Exception: ', ''))),
                                     ));
                                   }
                                 },
@@ -284,9 +285,9 @@ class MedicineDetailSheet extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+        Text(tx(label), style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
         Text(
-          value,
+          tx(value),
           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark),
         ),
       ],

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
 import 'shop_details_screen.dart';
+import '../l10n/catalog.dart';
 
 class CreateShopScreen extends StatefulWidget {
   final Function(String shopId, String shopName)? onShopCreated;
@@ -123,7 +124,7 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final message = data['message'];
         setState(
-          () => _error = message is String ? message : 'Failed to create shop',
+          () => _error = message is String ? message : tx('Failed to create shop'),
         );
       }
     } catch (e) {
@@ -187,7 +188,7 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
       appBar: AppBar(
-        title: const Text('Create New Shop'),
+        title: Text(tx('Create New Shop')),
         backgroundColor: const Color(0xFF0B4F3A),
         foregroundColor: Colors.white,
         leading: IconButton(
@@ -217,7 +218,7 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          _successMessage!,
+                          tx(_successMessage!),
                           style: const TextStyle(color: Colors.white),
                           textAlign: TextAlign.center,
                         ),
@@ -236,8 +237,8 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Temporary Password for Owner:',
+                      Text(
+                        tx('Temporary Password for Owner:'),
                         style: TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
@@ -248,7 +249,7 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                         children: [
                           Expanded(
                             child: SelectableText(
-                              _tempPassword!,
+                              tx(_tempPassword!),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
@@ -257,7 +258,7 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                             ),
                           ),
                           IconButton(
-                            tooltip: 'Copy temporary password',
+                            tooltip: tx('Copy temporary password'),
                             onPressed: () async {
                               final messenger = ScaffoldMessenger.of(context);
                               await Clipboard.setData(
@@ -265,8 +266,8 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                               );
                               if (mounted) {
                                 messenger.showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Temporary password copied'),
+                                  SnackBar(
+                                    content: Text(tx('Temporary password copied')),
                                   ),
                                 );
                               }
@@ -276,8 +277,8 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Share this with the owner. They must change it on first login.',
+                      Text(
+                        tx('Share this with the owner. They must change it on first login.'),
                         style: TextStyle(
                           color: Color(0xFFB8D4E3),
                           fontSize: 12,
@@ -287,30 +288,30 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                   ),
                 ),
               if (_activationStatus == 'DELIVERY_NOT_CONFIGURED')
-                const ListTile(
+                ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
                     Icons.warning_amber_rounded,
                     color: Color(0xFFB45309),
                   ),
-                  title: Text('Owner credential delivery is not configured'),
+                  title: Text(tx('Owner credential delivery is not configured')),
                   subtitle: Text(
-                    'Configure a verified email or SMS provider before creating production owner accounts.',
+                    tx('Configure a verified email or SMS provider before creating production owner accounts.'),
                   ),
                 ),
               if (_createdShopId != null)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.badge_outlined),
-                  title: const Text('Shop ID'),
-                  subtitle: SelectableText(_createdShopId!),
+                  title: Text(tx('Shop ID')),
+                  subtitle: SelectableText(tx(_createdShopId!)),
                 ),
               if (_ownerLogin != null)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.person_outline),
-                  title: const Text('Owner login'),
-                  subtitle: SelectableText(_ownerLogin!),
+                  title: Text(tx('Owner login')),
+                  subtitle: SelectableText(tx(_ownerLogin!)),
                 ),
               if (_successMessage != null)
                 Wrap(
@@ -327,18 +328,18 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                               ),
                             ),
                       icon: const Icon(Icons.open_in_new),
-                      label: const Text('View Shop'),
+                      label: Text(tx('View Shop')),
                     ),
                     OutlinedButton.icon(
                       onPressed: () =>
                           Navigator.of(context).pushNamed('/shops'),
                       icon: const Icon(Icons.storefront_outlined),
-                      label: const Text('View All Shops'),
+                      label: Text(tx('View All Shops')),
                     ),
                     TextButton.icon(
                       onPressed: _resetForm,
                       icon: const Icon(Icons.add),
-                      label: const Text('Add Another'),
+                      label: Text(tx('Add Another')),
                     ),
                   ],
                 ),
@@ -356,7 +357,7 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          _error!,
+                          tx(_error!),
                           style: const TextStyle(color: Colors.white),
                           textAlign: TextAlign.center,
                         ),
@@ -364,8 +365,8 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                     ],
                   ),
                 ),
-              const Text(
-                'Shop Details',
+              Text(
+                tx('Shop Details'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -376,9 +377,9 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
               _pairedFields(
                 TextFormField(
                   controller: _shopNameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Shop Name *',
-                    hintText: 'e.g. Green Valley Pharmacy',
+                  decoration: InputDecoration(
+                    labelText: tx('Shop Name *'),
+                    hintText: tx('e.g. Green Valley Pharmacy'),
                     prefixIcon: Icon(Icons.storefront_rounded),
                     border: OutlineInputBorder(),
                   ),
@@ -391,9 +392,9 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                 ),
                 TextFormField(
                   controller: _licenseController,
-                  decoration: const InputDecoration(
-                    labelText: 'License ID *',
-                    hintText: 'e.g. DL-123456',
+                  decoration: InputDecoration(
+                    labelText: tx('License ID *'),
+                    hintText: tx('e.g. DL-123456'),
                     prefixIcon: Icon(Icons.business_rounded),
                     border: OutlineInputBorder(),
                   ),
@@ -409,9 +410,9 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
               _pairedFields(
                 TextFormField(
                   controller: _shopPhoneController,
-                  decoration: const InputDecoration(
-                    labelText: 'Shop Phone *',
-                    hintText: 'e.g. +919876543210',
+                  decoration: InputDecoration(
+                    labelText: tx('Shop Phone *'),
+                    hintText: tx('e.g. +919876543210'),
                     prefixIcon: Icon(Icons.phone_rounded),
                     border: OutlineInputBorder(),
                   ),
@@ -425,9 +426,9 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                 ),
                 TextFormField(
                   controller: _shopEmailController,
-                  decoration: const InputDecoration(
-                    labelText: 'Shop Email',
-                    hintText: 'e.g. shop@pharmacy.com',
+                  decoration: InputDecoration(
+                    labelText: tx('Shop Email'),
+                    hintText: tx('e.g. shop@pharmacy.com'),
                     prefixIcon: Icon(Icons.email_rounded),
                     border: OutlineInputBorder(),
                   ),
@@ -435,8 +436,8 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Owner Details',
+              Text(
+                tx('Owner Details'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -446,9 +447,9 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _ownerNameController,
-                decoration: const InputDecoration(
-                  labelText: "Owner's Full Name *",
-                  hintText: 'e.g. Ravi Kumar',
+                decoration: InputDecoration(
+                  labelText: tx("Owner's Full Name *"),
+                  hintText: tx('e.g. Ravi Kumar'),
                   prefixIcon: Icon(Icons.person_rounded),
                   border: OutlineInputBorder(),
                 ),
@@ -463,9 +464,9 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
               _pairedFields(
                 TextFormField(
                   controller: _ownerEmailController,
-                  decoration: const InputDecoration(
-                    labelText: "Owner's Email *",
-                    hintText: 'e.g. owner@pharmacy.com',
+                  decoration: InputDecoration(
+                    labelText: tx("Owner's Email *"),
+                    hintText: tx('e.g. owner@pharmacy.com'),
                     prefixIcon: Icon(Icons.email_rounded),
                     border: OutlineInputBorder(),
                   ),
@@ -482,9 +483,9 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                 ),
                 TextFormField(
                   controller: _ownerPhoneController,
-                  decoration: const InputDecoration(
-                    labelText: "Owner's Phone",
-                    hintText: 'e.g. +919876543210',
+                  decoration: InputDecoration(
+                    labelText: tx("Owner's Phone"),
+                    hintText: tx('e.g. +919876543210'),
                     prefixIcon: Icon(Icons.phone_rounded),
                     border: OutlineInputBorder(),
                   ),
@@ -492,8 +493,8 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Shop Address',
+              Text(
+                tx('Shop Address'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -503,9 +504,9 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _addressLine1Controller,
-                decoration: const InputDecoration(
-                  labelText: 'Address *',
-                  hintText: 'Enter shop address',
+                decoration: InputDecoration(
+                  labelText: tx('Address *'),
+                  hintText: tx('Enter shop address'),
                   prefixIcon: Icon(Icons.location_on_rounded),
                   border: OutlineInputBorder(),
                 ),
@@ -523,9 +524,9 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _cityController,
-                      decoration: const InputDecoration(
-                        labelText: 'City *',
-                        hintText: 'e.g. Hyderabad',
+                      decoration: InputDecoration(
+                        labelText: tx('City *'),
+                        hintText: tx('e.g. Hyderabad'),
                         prefixIcon: Icon(Icons.location_city_rounded),
                         border: OutlineInputBorder(),
                       ),
@@ -541,9 +542,9 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _stateController,
-                      decoration: const InputDecoration(
-                        labelText: 'State *',
-                        hintText: 'e.g. Telangana',
+                      decoration: InputDecoration(
+                        labelText: tx('State *'),
+                        hintText: tx('e.g. Telangana'),
                         prefixIcon: Icon(Icons.location_on_rounded),
                         border: OutlineInputBorder(),
                       ),
@@ -563,9 +564,9 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _postalCodeController,
-                      decoration: const InputDecoration(
-                        labelText: 'PIN Code *',
-                        hintText: 'e.g. 500001',
+                      decoration: InputDecoration(
+                        labelText: tx('PIN Code *'),
+                        hintText: tx('e.g. 500001'),
                         prefixIcon: Icon(Icons.pin_rounded),
                         border: OutlineInputBorder(),
                       ),
@@ -614,8 +615,8 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: const Text(
-                        'Cancel',
+                      child: Text(
+                        tx('Cancel'),
                         style: TextStyle(fontSize: 16),
                       ),
                     ),
@@ -640,8 +641,8 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                               ),
-                              child: const Text(
-                                'Create Shop',
+                              child: Text(
+                                tx('Create Shop'),
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,

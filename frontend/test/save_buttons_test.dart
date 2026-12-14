@@ -42,9 +42,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(find.byKey(const Key('save-customer'))).onPressed, isNotNull);
 
-    await tester.scrollUntilVisible(find.text('Telugu'), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('Telugu'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('reminder-language')), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('English'), findsOneWidget);
+    // The dropdown lists every language from Settings.
+    await tester.tap(find.byKey(const Key('reminder-language')));
+    await tester.pumpAndSettle();
+    for (final name in ['Hindi (हिन्दी)', 'Tamil (தமிழ்)', 'Telugu (తెలుగు)', 'Malayalam (മലയാളം)', 'Kannada (ಕನ್ನಡ)']) {
+      expect(find.text(name), findsWidgets);
+    }
+    await tester.tap(find.text('Telugu (తెలుగు)').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Telugu (తెలుగు)'), findsOneWidget);
     expect(find.text('Customer agrees to WhatsApp reminders'), findsOneWidget);
     expect(find.byKey(const Key('medicine-dropdown')), findsNothing);
     expect(find.text('+ Add this medicine'), findsNothing);

@@ -6,7 +6,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 TE = "te"
 EN = "en"
-LANGUAGES = (TE, EN)
+LANGUAGES = (EN, "hi", "ta", TE, "ml", "kn")
 DEFAULT_LANGUAGE = TE
 
 REMIND_ON_DUE_DAY = 0

@@ -364,7 +364,7 @@ def test_manual_invoice_entry_rejects_invalid_totals(mock_db):
 
 
 def test_purchase_invoice_ocr_returns_not_configured_without_state_changes(mock_db, monkeypatch):
-    monkeypatch.setattr("app.modules.purchase_invoice_scanning.ocr.find_tesseract_binary", lambda: None)
+    monkeypatch.setattr("app.modules.purchase_invoice_scanning.ocr.local_ocr_available", lambda: False)
     from app.core.config import get_settings
     curr_settings = get_settings()
     monkeypatch.setattr(curr_settings, "nvidia_api_key", "")
@@ -471,16 +471,47 @@ def test_upload_detects_duplicate_document(mock_db):
     assert res1.status_code == 201
     assert res1.json()["is_duplicate"] is False
 
-    # Second upload with identical bytes
+    # Second upload with identical bytes while the first is still an unsaved
+    # review draft: the draft is replaced so the same photo can be scanned again.
     res2 = client.post(
         "/api/v1/stores/store_01/purchase-invoices/upload",
         content=payload,
         headers={"Content-Type": content_type},
     )
-    assert res2.status_code == 409
-    assert res2.json()["detail"]["code"] == "DUPLICATE_INVOICE_FILE"
-    assert res2.json()["detail"]["invoice_id"] == res1.json()["invoice_id"]
+    assert res2.status_code == 201
+    assert res2.json()["invoice_id"] != res1.json()["invoice_id"]
+    from app.modules.purchase_invoice_scanning.router import _temp_invoices
+    assert res1.json()["invoice_id"] not in _temp_invoices
+    assert res2.json()["invoice_id"] in _temp_invoices
     assert mock_db.__getitem__.return_value.insert_one.await_count == 0
+
+
+def test_upload_rejects_document_already_saved(mock_db, monkeypatch):
+    """A bill that was confirmed and saved can never be uploaded again."""
+    app.state.db = mock_db
+    client = TestClient(app)
+
+    async def saved_invoice(_pool, _store_id, _file_hash):
+        return {"id": "PINV-2026-SAVED1"}
+
+    import importlib
+
+    router_module = importlib.import_module("app.modules.purchase_invoice_scanning.router")
+    monkeypatch.setattr(router_module, "find_invoice_by_file_hash", saved_invoice)
+    payload, content_type = create_multipart_payload(
+        field_name="file",
+        filename="invoice_saved.pdf",
+        content_type="application/pdf",
+        data=b"%PDF-1.4 already saved invoice\n%%EOF",
+    )
+    res = client.post(
+        "/api/v1/stores/store_01/purchase-invoices/upload",
+        content=payload,
+        headers={"Content-Type": content_type},
+    )
+    assert res.status_code == 409
+    assert res.json()["detail"]["code"] == "DUPLICATE_INVOICE_FILE"
+    assert res.json()["detail"]["invoice_id"] == "PINV-2026-SAVED1"
 
 
 def test_upload_rejects_duplicate_supplier_invoice_reference(mock_db):

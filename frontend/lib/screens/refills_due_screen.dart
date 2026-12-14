@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/catalog.dart';
 
 import '../core/theme/brand_colors.dart';
 
@@ -264,7 +265,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Text(
-              strings.remindersNote,
+              tx(strings.remindersNote),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontSize: 12,
@@ -293,9 +294,9 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                       ? null
                       : _startGuidedSend,
                   child: Text(
-                    _bulkPlan.recipients.isEmpty
+                    tx(_bulkPlan.recipients.isEmpty
                         ? strings.noRemindersToSend
-                        : strings.sendAll(_bulkPlan.recipients.length),
+                        : strings.sendAll(_bulkPlan.recipients.length)),
                   ),
                 ),
               ),
@@ -320,7 +321,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
             Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UdhaarScreen()));
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(strings.openBookNextRelease)),
+              SnackBar(content: Text(tx(strings.openBookNextRelease))),
             );
           }
         },
@@ -367,7 +368,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
         label: SizedBox(
           width: double.infinity,
           child: Center(
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: Text(tx(label), maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ),
         selected: selected,
@@ -418,9 +419,9 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                     child: Text(
-                      strings.sendToCustomers(
+                      tx(strings.sendToCustomers(
                         _bulkPlan.recipients.length + _bulkPlan.skipped.length,
-                      ),
+                      )),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -438,7 +439,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                               horizontal: 8,
                             ),
                             value: selected.contains(entry.customer.id),
-                            title: Text(entry.customer.name),
+                            title: Text(tx(entry.customer.name)),
                             subtitle: Text(
                               '${entry.medicines.join(', ')} · ${_dueText(entry, strings)}',
                             ),
@@ -463,7 +464,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                             children: _bulkPlan.skipped
                                 .map(
                                   (entry) => ListTile(
-                                    title: Text(entry.customer.name),
+                                    title: Text(tx(entry.customer.name)),
                                     subtitle: Text(
                                       '${entry.cycle.medicineName} · ${strings.skippedReason(entry.reason)}',
                                     ),
@@ -502,7 +503,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                                 borderRadius: BorderRadius.circular(8),
                               ),
                             ),
-                            child: Text(strings.startSendingLabel),
+                            child: Text(tx(strings.startSendingLabel)),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -515,7 +516,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                                 borderRadius: BorderRadius.circular(8),
                               ),
                             ),
-                            child: Text(strings.cancel),
+                            child: Text(tx(strings.cancel)),
                           ),
                         ),
                       ],
@@ -596,14 +597,14 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
             ? strings.invalidPhone
             : strings.couldNotOpenWhatsApp;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(messageText)),
+          SnackBar(content: Text(tx(messageText))),
         );
       }
     } catch (_) {
       _pendingCustomerReminder = null;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.couldNotOpenWhatsApp)),
+          SnackBar(content: Text(tx(strings.couldNotOpenWhatsApp))),
         );
       }
     } finally {
@@ -628,7 +629,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                strings.didYouSendIt,
+                tx(strings.didYouSendIt),
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
@@ -637,14 +638,14 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                   Expanded(
                     child: FilledButton(
                       onPressed: () => Navigator.pop(sheetContext, true),
-                      child: Text(strings.yesSent),
+                      child: Text(tx(strings.yesSent)),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(sheetContext, false),
-                      child: Text(strings.notYet),
+                      child: Text(tx(strings.notYet)),
                     ),
                   ),
                 ],
@@ -676,13 +677,13 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.remindersRecorded(1))),
+          SnackBar(content: Text(tx(strings.remindersRecorded(1)))),
         );
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.couldNotSaveReminder)),
+          SnackBar(content: Text(tx(strings.couldNotSaveReminder))),
         );
       }
     }
@@ -703,23 +704,23 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(customer.name + ' ' + strings.optedOutReason),
+              Text(tx(customer.name + ' ' + strings.optedOutReason)),
               const SizedBox(height: 8),
-              Text(strings.optedOutExplanation),
+              Text(tx(strings.optedOutExplanation)),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: FilledButton(
                       onPressed: () => Navigator.pop(sheetContext, true),
-                      child: Text(strings.agreesAgain),
+                      child: Text(tx(strings.agreesAgain)),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(sheetContext, false),
-                      child: Text(strings.close),
+                      child: Text(tx(strings.close)),
                     ),
                   ),
                 ],
@@ -753,13 +754,13 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(strings.invalidPhone),
+              Text(tx(strings.invalidPhone)),
               const SizedBox(height: 8),
-              Text(customer.name + ' garu. ' + strings.phoneEditHelp),
+              Text(tx(customer.name + ' garu. ' + strings.phoneEditHelp)),
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: () => Navigator.pop(sheetContext),
-                child: Text(strings.close),
+                child: Text(tx(strings.close)),
               ),
             ],
           ),
@@ -795,14 +796,14 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
         await _load();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppScope.of(context).strings.delivered)),
+            SnackBar(content: Text(tx(AppScope.of(context).strings.delivered))),
           );
         }
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppScope.of(context).strings.retry)),
+          SnackBar(content: Text(tx(AppScope.of(context).strings.retry))),
         );
       }
     } finally {
@@ -904,9 +905,9 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                 children: [
                   Expanded(
                     child: Text(
-                      refill.customerHonorific
+                      tx(refill.customerHonorific
                           ? refill.customerName + ' ' + strings.garu
-                          : refill.customerName,
+                          : refill.customerName),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -917,22 +918,22 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                 ],
               ),
               const SizedBox(height: 6),
-              Text(medicines),
+              Text(tx(medicines)),
               if (_bucket != 'delivered') ...[
                 const SizedBox(height: 2),
                 Text(
-                  count == 0
+                  tx(count == 0
                       ? strings.notRemindedYet
                       : noReply
                       ? strings.reminderSentNoReply(count)
-                      : strings.reminderSentNext(count),
+                      : strings.reminderSentNext(count)),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 if (!canSend)
                   Text(
-                    customer.whatsappConsent
+                    tx(customer.whatsappConsent
                         ? strings.invalidPhoneReason
-                        : strings.optedOutReason,
+                        : strings.optedOutReason),
                     style: Theme.of(context).textTheme.bodySmall,
                   )
                 else ...[
@@ -945,7 +946,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      message,
+                      tx(message),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
@@ -964,11 +965,11 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                           style: FilledButton.styleFrom(
                             minimumSize: const Size.fromHeight(44),
                           ),
-                          child: Text(noReply
+                          child: Text(tx(noReply
                               ? strings.call
                               : count == 0
                               ? strings.sendReminder
-                              : strings.sendNow),
+                              : strings.sendNow)),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -978,7 +979,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size.fromHeight(44),
                           ),
-                          child: Text(strings.delivered),
+                          child: Text(tx(strings.delivered)),
                         ),
                       ),
                     ],

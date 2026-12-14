@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../app/theme.dart';
 import 'admin_shell.dart';
+import '../../../l10n/catalog.dart';
 
 GoRouter buildAdminRouter() => GoRouter(
       routes: [
@@ -24,7 +25,7 @@ class _SupportConsoleAppState extends State<SupportConsoleApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
-        title: 'Support Console · Medical Store',
+        title: tx('Support Console · Medical Store'),
         debugShowCheckedModeBanner: false,
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),

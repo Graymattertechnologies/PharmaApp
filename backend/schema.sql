@@ -178,6 +178,59 @@ CREATE TABLE IF NOT EXISTS bills (
 );
 CREATE INDEX IF NOT EXISTS bills_store_created_idx ON bills (store_id, created_at DESC);
 
+-- Bill payments (from PR #15): every payment against a bill is a ledger row,
+-- so part payments and reversals keep their history and the bill's paid/due
+-- is always recalculated from the ledger.
+ALTER TABLE customer_payments ALTER COLUMN customer_id DROP NOT NULL;
+ALTER TABLE customer_payments ADD COLUMN IF NOT EXISTS bill_id UUID;
+ALTER TABLE customer_payments ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'CASH';
+ALTER TABLE customer_payments ADD COLUMN IF NOT EXISTS reference TEXT;
+ALTER TABLE customer_payments ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'SUCCESS';
+ALTER TABLE customer_payments ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
+ALTER TABLE customer_payments ADD COLUMN IF NOT EXISTS reversed_at TIMESTAMPTZ;
+ALTER TABLE customer_payments ADD COLUMN IF NOT EXISTS reversal_reason TEXT;
+CREATE INDEX IF NOT EXISTS customer_payments_bill_idx ON customer_payments (bill_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS customer_payments_idempotency_idx
+    ON customer_payments (store_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS customer_address JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+-- Master catalogue (from PR #15): the shared product list every shop can
+-- search and copy medicines from. Loaded from backend/data/master_catalog.csv.
+CREATE TABLE IF NOT EXISTS catalog_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    category TEXT NOT NULL,
+    name TEXT NOT NULL,
+    barcode TEXT,
+    default_price DOUBLE PRECISION NOT NULL DEFAULT 0,
+    reorder_level INTEGER NOT NULL DEFAULT 10,
+    unit TEXT NOT NULL DEFAULT 'pack',
+    prescription_required BOOLEAN NOT NULL DEFAULT FALSE,
+    notes TEXT NOT NULL DEFAULT '',
+    manufacturer TEXT NOT NULL DEFAULT '',
+    composition TEXT NOT NULL DEFAULT '',
+    dosage_form TEXT NOT NULL DEFAULT '',
+    pack TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT '',
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by UUID,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS catalog_items_barcode_idx
+    ON catalog_items (barcode) WHERE barcode IS NOT NULL;
+CREATE INDEX IF NOT EXISTS catalog_items_category_idx ON catalog_items (category);
+CREATE INDEX IF NOT EXISTS catalog_items_name_idx ON catalog_items (lower(name));
+CREATE INDEX IF NOT EXISTS catalog_items_composition_idx ON catalog_items (lower(composition));
+
+CREATE TABLE IF NOT EXISTS barcode_lookup_cache (
+    code TEXT PRIMARY KEY,
+    payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+    fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS barcode_lookup_cache_fetched_idx
+    ON barcode_lookup_cache (fetched_at DESC);
+-- end of PR #15 billing/catalogue tables
+
 CREATE TABLE IF NOT EXISTS prescriptions (
     id VARCHAR(64) PRIMARY KEY,
     store_id VARCHAR(128) NOT NULL DEFAULT '',

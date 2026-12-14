@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/catalog.dart';
 
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
@@ -46,7 +47,7 @@ class POStatusBadge extends StatelessWidget {
         border: Border.all(color: fg.withValues(alpha: 0.3), width: 1),
       ),
       child: Text(
-        label,
+        tx(label),
         style: AppTypography.caption.copyWith(
           color: fg,
           fontWeight: FontWeight.w700,

@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/api_client.dart';
 import 'dashboard_frame.dart';
+import '../../../l10n/catalog.dart';
 
 class SummaryScreen extends StatefulWidget {
   const SummaryScreen({
@@ -89,7 +90,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
               builder: (BuildContext context, AsyncSnapshot<TrendResponse> trendSnap) {
                 final Widget header = DashboardHeader(
                   storeId: widget.storeId,
-                  statusPill: '● Synced ${formatTime(DateTime.now())}',
+                  statusPill: tx('● Synced ${formatTime(DateTime.now())}'),
                   active: DashboardTab.summary,
                   onTab: _onTab,
                 );
@@ -102,7 +103,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
                       header,
                       const SizedBox(height: 24),
                       ErrorCard(
-                        title: 'Could not load the summary',
+                        title: tx('Could not load the summary'),
                         message:
                             'The app could not reach the server, so nothing is '
                             'shown rather than old numbers presented as current.',
@@ -119,12 +120,12 @@ class _SummaryScreenState extends State<SummaryScreen> {
                     children: <Widget>[
                       header,
                       const SizedBox(height: 20),
-                      const Text(
-                        'Daily summary',
+                      Text(
+                        tx('Daily summary'),
                         style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
                       ),
-                      const Text(
-                        'Figures come from confirmed reports and invoices only.',
+                      Text(
+                        tx('Figures come from confirmed reports and invoices only.'),
                         style: TextStyle(fontSize: 13, color: muted),
                       ),
                       const SizedBox(height: 12),
@@ -145,8 +146,8 @@ class _SummaryScreenState extends State<SummaryScreen> {
                           }
                           if (snap.hasError) {
                             return ErrorCard(
-                              title: 'Could not load this day',
-                              message: 'Check your connection and try again.',
+                              title: tx('Could not load this day'),
+                              message: tx('Check your connection and try again.'),
                               onRetry: _reload,
                             );
                           }
@@ -246,7 +247,7 @@ class _DayPicker extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
                       Text(
-                        formatDay(day).split(' ').first,
+                        tx(formatDay(day).split(' ').first),
                         style: TextStyle(
                           fontSize: 11,
                           color: _sameDay(day, selected) ? Colors.white70 : secondary,
@@ -286,13 +287,13 @@ class _Figures extends StatelessWidget {
   Widget _cell(String label, String value, String caption) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: <Widget>[
-      Text(label, style: const TextStyle(fontSize: 11, color: muted)),
+      Text(tx(label), style: const TextStyle(fontSize: 11, color: muted)),
       const SizedBox(height: 2),
       Text(
-        value,
+        tx(value),
         style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
       ),
-      Text(caption, style: const TextStyle(fontSize: 10, color: muted)),
+      Text(tx(caption), style: const TextStyle(fontSize: 10, color: muted)),
     ],
   );
 
@@ -320,7 +321,7 @@ class _Figures extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: muted),
             ),
-            child: Text(note, style: const TextStyle(fontSize: 12)),
+            child: Text(tx(note), style: const TextStyle(fontSize: 12)),
           ),
         ],
         if (summary.confirmed && summary.confirmedAt != null) ...<Widget>[
@@ -395,7 +396,7 @@ class _Figures extends StatelessWidget {
         const Divider(height: 24, color: hairline),
         _cell(
           'Low-stock SKUs',
-          summary.lowStockSkuCount == null ? '—' : '${summary.lowStockSkuCount} items',
+          summary.lowStockSkuCount == null ? '—' : tx('${summary.lowStockSkuCount} items'),
           'Below their reorder point',
         ),
       ],
@@ -433,8 +434,8 @@ class _TrendChart extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
-            'Last 7 days',
+          Text(
+            tx('Last 7 days'),
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
@@ -472,7 +473,7 @@ class _TrendChart extends StatelessWidget {
                             Container(height: 2, color: hairline),
                           const SizedBox(height: 4),
                           Text(
-                            formatDay(p.summaryDate),
+                            tx(formatDay(p.summaryDate)),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 9,
@@ -500,7 +501,7 @@ class _TrendChart extends StatelessWidget {
     children: <Widget>[
       Container(width: 10, height: 10, color: c),
       const SizedBox(width: 4),
-      Text(label, style: const TextStyle(fontSize: 10, color: secondary)),
+      Text(tx(label), style: const TextStyle(fontSize: 10, color: secondary)),
     ],
   );
 }
@@ -518,23 +519,23 @@ class _StockNow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const Text(
-          'Stock right now',
+        Text(
+          tx('Stock right now'),
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         Text(
-          s == null
+          tx(s == null
               ? 'Loading…'
               : (s.available
                     ? 'Not tied to the day above.'
-                    : (s.note ?? 'Not available yet.')),
+                    : (s.note ?? 'Not available yet.'))),
           style: const TextStyle(fontSize: 11, color: muted),
         ),
         const Divider(height: 16, color: hairline),
         _row(
           s?.available == true ? '${s!.expiring30 ?? '—'} batches' : '—',
           s?.available == true && s!.expiring30ValuePaise != null
-              ? 'Expires in 30 days, ${formatRupees(s.expiring30ValuePaise!)}'
+              ? tx('Expires in 30 days, ${formatRupees(s.expiring30ValuePaise!)}')
               : 'Expires in 30 days',
         ),
         const Divider(height: 16, color: hairline),
@@ -551,7 +552,7 @@ class _StockNow extends StatelessWidget {
         _row(
           s?.available == true ? '${s!.belowMinimum ?? '—'} items' : '—',
           s?.available == true && s!.outOfStock != null
-              ? 'Below minimum, ${s.outOfStock} out'
+              ? tx('Below minimum, ${s.outOfStock} out')
               : 'Below minimum',
         ),
       ],
@@ -563,12 +564,12 @@ class _StockNow extends StatelessWidget {
     children: <Widget>[
       Expanded(
         child: Text(
-          value,
+          tx(value),
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
       ),
       Expanded(
-        child: Text(label, style: const TextStyle(fontSize: 10, color: muted)),
+        child: Text(tx(label), style: const TextStyle(fontSize: 10, color: muted)),
       ),
     ],
   );

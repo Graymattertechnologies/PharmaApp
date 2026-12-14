@@ -13,6 +13,7 @@ import '../api_session.dart';
 import '../modules/purchase_invoice_scanning/module.dart';
 import '../utils/responsive.dart';
 import '../widgets/app_shell.dart';
+import '../l10n/catalog.dart';
 
 class ScanInventoryScreen extends StatefulWidget {
   const ScanInventoryScreen({super.key, required this.userRole, this.storeId});
@@ -200,7 +201,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          item == null ? 'Add inventory item' : 'Edit inventory item',
+          tx(item == null ? 'Add inventory item' : 'Edit inventory item'),
         ),
         content: SizedBox(
           width: dialogWidth(dialogContext, 440),
@@ -248,8 +249,8 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                   TextFormField(
                     controller: expiryController,
                     readOnly: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Expiry date',
+                    decoration: InputDecoration(
+                      labelText: tx('Expiry date'),
                       suffixIcon: Icon(Icons.calendar_today_outlined),
                     ),
                     onTap: () async {
@@ -277,7 +278,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
+            child: Text(tx('Cancel')),
           ),
           FilledButton(
             onPressed: () {
@@ -293,7 +294,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                     .toIso8601String(),
               });
             },
-            child: Text(item == null ? 'Save item' : 'Save changes'),
+            child: Text(tx(item == null ? 'Save item' : 'Save changes')),
           ),
         ],
       ),
@@ -359,7 +360,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final message = data['message'];
         throw Exception(
-          message is String ? message : 'Could not save inventory item',
+          message is String ? message : tx('Could not save inventory item'),
         );
       }
       await _loadItems();
@@ -370,7 +371,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              item == null ? 'Inventory item added' : 'Inventory item updated',
+              tx(item == null ? 'Inventory item added' : 'Inventory item updated'),
             ),
           ),
         );
@@ -406,13 +407,13 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
       if (templates.isEmpty) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('No templates available')));
+        ).showSnackBar(SnackBar(content: Text(tx('No templates available'))));
         return;
       }
       final selected = await showDialog<Map<String, dynamic>>(
         context: context,
         builder: (dialogContext) => SimpleDialog(
-          title: const Text('Add stock from template'),
+          title: Text(tx('Add stock from template')),
           children: [
             for (final template in templates)
               SimpleDialogOption(
@@ -425,11 +426,11 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        template['name']?.toString() ?? 'Template',
+                        tx(template['name']?.toString() ?? 'Template'),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       Text(
-                        template['description']?.toString() ?? '',
+                        tx(template['description']?.toString() ?? ''),
                         style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFF64748B),
@@ -453,7 +454,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not load templates. Try again.')),
+          SnackBar(content: Text(tx('Could not load templates. Try again.'))),
         );
       }
       debugPrint('Template load failed: $error');
@@ -490,7 +491,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Tick only the items your shop stocks. Prices, expiry and quantity can be edited after import.',
+                    tx('Tick only the items your shop stocks. Prices, expiry and quantity can be edited after import.'),
                     style: const TextStyle(
                       fontSize: 13,
                       color: Color(0xFF334155),
@@ -518,7 +519,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                         }),
                       ),
                       Text(
-                        '${selectedBarcodes.length} of ${items.length} items selected',
+                        tx('${selectedBarcodes.length} of ${items.length} items selected'),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ],
@@ -539,7 +540,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                                   item['barcode']?.toString(),
                                 ),
                                 title: Text(
-                                  item['medicineName']?.toString() ?? 'Item',
+                                  tx(item['medicineName']?.toString() ?? 'Item'),
                                 ),
                                 subtitle: Text('MRP ₹${item['sellingPrice']}'),
                                 onChanged: (checked) => setDialogState(() {
@@ -585,7 +586,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tx('Cancel')),
           ),
           FilledButton(
             onPressed: () {
@@ -593,7 +594,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                 Navigator.of(dialogContext).pop(true);
               }
             },
-            child: const Text('Import selection'),
+            child: Text(tx('Import selection')),
           ),
         ],
       ),
@@ -631,9 +632,9 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              skipped.isEmpty
-                  ? '$created items imported. Edit prices and expiry anytime.'
-                  : '$created imported · ${skipped.length} already in stock',
+              tx(skipped.isEmpty
+                  ? tx('$created items imported. Edit prices and expiry anytime.')
+                  : tx('$created imported · ${skipped.length} already in stock')),
             ),
           ),
         );
@@ -642,14 +643,14 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(data['message']?.toString() ?? 'Import failed'),
+            content: Text(tx(data['message']?.toString() ?? 'Import failed')),
           ),
         );
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Import failed. Try again.')),
+          SnackBar(content: Text(tx('Import failed. Try again.'))),
         );
       }
       debugPrint('Template import failed: $error');
@@ -662,8 +663,11 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
     if (_selectedStoreId == null) return;
     try {
       final picked = await FilePicker.pickFiles(
-        type: FileType.image,
-        dialogTitle: 'Pick a photo of the supplier bill',
+        type: FileType.custom,
+        allowedExtensions: const [
+          'jpg', 'jpeg', 'png', 'webp', 'bmp', 'tif', 'tiff', 'pdf',
+        ],
+        dialogTitle: 'Pick a photo or PDF of the supplier bill',
       );
       if (picked.isEmpty) return;
       final file = picked.single;
@@ -683,7 +687,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Reading the bill photo...')),
+        SnackBar(content: Text(tx('Reading the bill photo...'))),
       );
       final streamed = await request.send().timeout(
         const Duration(seconds: 60),
@@ -696,8 +700,8 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         final lines = data['lines'] as List<dynamic>? ?? [];
         if (lines.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('No readable lines found. Add stock manually.'),
+            SnackBar(
+              content: Text(tx('No readable lines found. Add stock manually.')),
             ),
           );
           return;
@@ -707,20 +711,20 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(data['message']?.toString() ?? 'Bill scan failed'),
+            content: Text(tx(data['message']?.toString() ?? 'Bill scan failed')),
           ),
         );
       }
     } on TimeoutException {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bill scan timed out. Try again.')),
+          SnackBar(content: Text(tx('Bill scan timed out. Try again.'))),
         );
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bill scan failed. Try again.')),
+          SnackBar(content: Text(tx('Bill scan failed. Try again.'))),
         );
       }
       debugPrint('Bill scan failed: $error');
@@ -749,16 +753,16 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Stock found on the bill'),
+          title: Text(tx('Stock found on the bill')),
           content: SizedBox(
             width: dialogWidth(dialogContext, 520),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Align(
+                Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'Tick the lines to add and fix quantity or price where the OCR guessed wrong.',
+                    tx('Tick the lines to add and fix quantity or price where the OCR guessed wrong.'),
                     style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                   ),
                 ),
@@ -785,7 +789,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                             Expanded(
                               flex: 5,
                               child: Text(
-                                line['medicineName']?.toString() ?? 'Line',
+                                tx(line['medicineName']?.toString() ?? 'Line'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -794,8 +798,8 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                               child: TextField(
                                 controller: quantityControllers[index],
                                 keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(
-                                  labelText: 'Qty',
+                                decoration: InputDecoration(
+                                  labelText: tx('Qty'),
                                   isDense: true,
                                 ),
                               ),
@@ -809,8 +813,8 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                                     const TextInputType.numberWithOptions(
                                       decimal: true,
                                     ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Price',
+                                decoration: InputDecoration(
+                                  labelText: tx('Price'),
                                   prefixText: '₹',
                                   isDense: true,
                                 ),
@@ -828,13 +832,13 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
+              child: Text(tx('Cancel')),
             ),
             FilledButton(
               onPressed: selected.isEmpty
                   ? null
                   : () => Navigator.of(dialogContext).pop(true),
-              child: Text('Add ${selected.length} lines'),
+              child: Text(tx('Add ${selected.length} lines')),
             ),
           ],
         ),
@@ -862,7 +866,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Set a quantity and a price above 0 for all ${invalid.length} selected lines first.',
+            tx('Set a quantity and a price above 0 for all ${invalid.length} selected lines first.'),
           ),
         ),
       );
@@ -875,7 +879,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         {
           'medicineName':
               (lines[i] as Map<String, dynamic>)['medicineName']?.toString() ??
-              'Bill item ${i + 1}',
+              tx('Bill item ${i + 1}'),
           'barcode': 'OCR$stamp$i',
           'batchNumber': 'OCR-${stamp.toString().substring(6)}',
           'quantity': int.parse(quantityControllers[i].text.trim()),
@@ -916,7 +920,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              data['message']?.toString() ?? 'Could not save bill lines',
+              tx(data['message']?.toString() ?? 'Could not save bill lines'),
             ),
           ),
         );
@@ -924,8 +928,8 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not save bill lines. Try again.'),
+          SnackBar(
+            content: Text(tx('Could not save bill lines. Try again.')),
           ),
         );
       }
@@ -943,7 +947,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(isInward ? 'Add stock (inward)' : 'Reduce stock (outward)'),
+        title: Text(tx(isInward ? 'Add stock (inward)' : 'Reduce stock (outward)')),
         content: SizedBox(
           width: dialogWidth(dialogContext, 380),
           child: Form(
@@ -982,7 +986,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tx('Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -995,7 +999,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                 Navigator.of(dialogContext).pop(true);
               }
             },
-            child: Text(isInward ? 'Add inward' : 'Remove outward'),
+            child: Text(tx(isInward ? 'Add inward' : 'Remove outward')),
           ),
         ],
       ),
@@ -1032,9 +1036,9 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              data['queued'] == true
+              tx(data['queued'] == true
                   ? 'Offline: stock ${isInward ? 'in' : 'out'} saved and will sync automatically.'
-                  : 'Stock ${isInward ? 'added' : 'removed'}. Now ${updated?['quantity'] ?? '?'} in stock.',
+                  : 'Stock ${isInward ? 'added' : 'removed'}. Now ${updated?['quantity'] ?? '?'} in stock.'),
             ),
           ),
         );
@@ -1043,14 +1047,14 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(data['message']?.toString() ?? 'Adjustment failed'),
+            content: Text(tx(data['message']?.toString() ?? 'Adjustment failed')),
           ),
         );
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Adjustment failed. Try again.')),
+          SnackBar(content: Text(tx('Adjustment failed. Try again.'))),
         );
       }
       debugPrint('Stock adjust failed: $error');
@@ -1085,10 +1089,10 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
           content: SizedBox(
             width: dialogWidth(dialogContext, 460),
             child: movements.isEmpty
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.all(16),
                     child: Text(
-                      'No movements recorded yet. Sales at the counter and inward/outward additions will appear here.',
+                      tx('No movements recorded yet. Sales at the counter and inward/outward additions will appear here.'),
                     ),
                   )
                 : ListView.builder(
@@ -1108,9 +1112,9 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                               : const Color(0xFFDC2626),
                         ),
                         title: Text(
-                          isIn
+                          tx(isIn
                               ? 'Inward ${m['quantity']}'
-                              : 'Outward ${m['quantity']}',
+                              : 'Outward ${m['quantity']}'),
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                         subtitle: Text(
@@ -1125,7 +1129,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Close'),
+              child: Text(tx('Close')),
             ),
           ],
         ),
@@ -1133,7 +1137,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not load stock movements')),
+          SnackBar(content: Text(tx('Could not load stock movements'))),
         );
       }
       debugPrint('Movements load failed: $error');
@@ -1144,18 +1148,18 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Archive inventory item?'),
-        content: const Text(
-          'The item will be removed from the active inventory list.',
+        title: Text(tx('Archive inventory item?')),
+        content: Text(
+          tx('The item will be removed from the active inventory list.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tx('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Archive'),
+            child: Text(tx('Archive')),
           ),
         ],
       ),
@@ -1170,13 +1174,13 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
       await _loadItems();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Inventory item archived')),
+          SnackBar(content: Text(tx('Inventory item archived'))),
         );
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Archive failed: $error')));
+            .showSnackBar(SnackBar(content: Text(tx('Archive failed: $error'))));
       }
     }
   }
@@ -1228,12 +1232,12 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                                 child: const Icon(Icons.document_scanner_rounded, color: Colors.white, size: 24),
                               ),
                               const SizedBox(width: 12),
-                              const Expanded(
+                              Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Scan a supplier bill',
+                                      tx('Scan a supplier bill'),
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontWeight: FontWeight.bold,
@@ -1242,7 +1246,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                                     ),
                                     SizedBox(height: 2),
                                     Text(
-                                      'Upload invoice, scan with OCR, or enter details manually',
+                                      tx('Upload invoice, scan with OCR, or enter details manually'),
                                       style: TextStyle(color: Colors.white70, fontSize: 11),
                                     ),
                                   ],
@@ -1260,8 +1264,8 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: DropdownButtonFormField<String>(
                 initialValue: _selectedStoreId,
-                decoration: const InputDecoration(
-                  labelText: 'Shop',
+                decoration: InputDecoration(
+                  labelText: tx('Shop'),
                   border: OutlineInputBorder(),
                 ),
                 items: [
@@ -1269,7 +1273,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                     DropdownMenuItem<String>(
                       value: shop['_id']?.toString(),
                       child: Text(
-                        shop['shopName']?.toString() ?? 'Medical shop',
+                        tx(shop['shopName']?.toString() ?? 'Medical shop'),
                       ),
                     ),
                 ],
@@ -1284,7 +1288,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                selectedShopName,
+                tx(selectedShopName),
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
@@ -1297,10 +1301,10 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: _selectedStoreId == null
-                    ? const ColoredBox(
+                    ? ColoredBox(
                         color: Color(0xFFE2E8F0),
                         child: Center(
-                          child: Text('Select a shop to start scanning'),
+                          child: Text(tx('Select a shop to start scanning')),
                         ),
                       )
                     : _scannerSupported
@@ -1313,7 +1317,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                             child: Padding(
                               padding: const EdgeInsets.all(16),
                               child: Text(
-                                'Camera unavailable. Enter the barcode manually below.',
+                                tx('Camera unavailable. Enter the barcode manually below.'),
                                 textAlign: TextAlign.center,
                               ),
                             ),
@@ -1336,7 +1340,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                           child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Text(
-                              'Camera scanning is not available on this device. Enter the barcode manually below.',
+                              tx('Camera scanning is not available on this device. Enter the barcode manually below.'),
                               textAlign: TextAlign.center,
                             ),
                           ),
@@ -1353,8 +1357,8 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                   child: TextField(
                     controller: _barcodeController,
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Barcode',
+                    decoration: InputDecoration(
+                      labelText: tx('Barcode'),
                       prefixIcon: Icon(Icons.qr_code_2),
                       border: OutlineInputBorder(),
                     ),
@@ -1368,7 +1372,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  tooltip: 'Add item using barcode',
+                  tooltip: tx('Add item using barcode'),
                   onPressed:
                       _selectedStoreId == null ||
                           _barcodeController.text.trim().isEmpty
@@ -1387,7 +1391,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    'Inventory entries',
+                    tx('Inventory entries'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
@@ -1403,7 +1407,7 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                         ? null
                         : _openTemplatePicker,
                     icon: const Icon(Icons.playlist_add_rounded, size: 18),
-                    label: const Text('Add from template'),
+                    label: Text(tx('Add from template')),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -1417,11 +1421,11 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                         ? null
                         : _scanSupplierBill,
                     icon: const Icon(Icons.document_scanner_outlined, size: 18),
-                    label: const Text('Scan bill'),
+                    label: Text(tx('Scan bill')),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Refresh inventory',
+                  tooltip: tx('Refresh inventory'),
                   onPressed: _selectedStoreId == null ? null : _loadItems,
                   icon: const Icon(Icons.refresh),
                 ),
@@ -1431,15 +1435,15 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(_error!, style: const TextStyle(color: Colors.red)),
+              child: Text(tx(_error!), style: const TextStyle(color: Colors.red)),
             ),
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _selectedStoreId == null
-                ? const Center(child: Text('Select a shop to view inventory'))
+                ? Center(child: Text(tx('Select a shop to view inventory')))
                 : _items.isEmpty
-                ? const Center(child: Text('No inventory items yet'))
+                ? Center(child: Text(tx('No inventory items yet')))
                 : ListView.builder(
                     itemCount: _items.length,
                     itemBuilder: (context, index) {
@@ -1455,13 +1459,13 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                               : const Color(0xFF0B4F3A),
                         ),
                         title: Text(
-                          item['medicineName']?.toString() ?? 'Medicine',
+                          tx(item['medicineName']?.toString() ?? 'Medicine'),
                         ),
                         subtitle: Text(
                           'Qty ${item['quantity']} · Batch ${item['batchNumber']} · ₹${item['sellingPrice']} · Exp ${item['expiryDate']?.toString().split('T').first}',
                         ),
                         trailing: PopupMenuButton<String>(
-                          tooltip: 'Inventory item actions',
+                          tooltip: tx('Inventory item actions'),
                           onSelected: (action) {
                             if (action == 'edit') _showItemForm(item: item);
                             if (action == 'in') _adjustStock(item, 'IN');
@@ -1471,23 +1475,23 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
                             }
                             if (action == 'archive') _archiveItem(item);
                           },
-                          itemBuilder: (context) => const [
+                          itemBuilder: (context) => [
                             PopupMenuItem(
                               value: 'in',
-                              child: Text('Add stock (inward)'),
+                              child: Text(tx('Add stock (inward)')),
                             ),
                             PopupMenuItem(
                               value: 'out',
-                              child: Text('Remove stock (outward)'),
+                              child: Text(tx('Remove stock (outward)')),
                             ),
                             PopupMenuItem(
                               value: 'movements',
-                              child: Text('View stock movements'),
+                              child: Text(tx('View stock movements')),
                             ),
-                            PopupMenuItem(value: 'edit', child: Text('Edit')),
+                            PopupMenuItem(value: 'edit', child: Text(tx('Edit'))),
                             PopupMenuItem(
                               value: 'archive',
-                              child: Text('Archive'),
+                              child: Text(tx('Archive')),
                             ),
                           ],
                         ),

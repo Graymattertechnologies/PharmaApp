@@ -346,7 +346,7 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
 
     # 1. Primary match: explicit "Invoice No", "Bill Number", "Inv #" with delimiters
     inv_matches = re.finditer(
-        r"(?i)(?:invoice|bill|inv)\s*(?:\.?\s*(?:no\.?|num\.?|number|#))\s*[:#+—=_~ -]*\s*([A-Za-z0-9\-_/]{2,35})",
+        r"(?i)(?:[it1l]nvoice|bill|inv)\s*(?:\.?\s*(?:no\.?|num\.?|number|#))\s*[:#+—=_~ -]*\s*([A-Za-z0-9\-_/]{2,35})",
         raw_text,
     )
     for m in inv_matches:
@@ -386,7 +386,18 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
         "may": "05", "jun": "06", "jul": "07", "aug": "08",
         "sep": "09", "oct": "10", "nov": "11", "dec": "12"
     }
-    d_mmm_y = re.search(r"\b(\d{1,2})[-/\s]([A-Za-z]{3})[-/\s](\d{2,4})\b", raw_text)
+    for labelled in re.finditer(
+        r"(?i)\b(invoice\s*date|inv\.?\s*dt\.?|inv\.?\s*date|bill\s*date|date)\s*[:.\-]?\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b",
+        raw_text,
+    ):
+        before = raw_text[max(0, labelled.start() - 12) : labelled.start()].lower()
+        if "due" in before or "memo" in before or "order" in before or "dl" in before:
+            continue
+        _, d_val, m_val, y_val = labelled.groups()
+        if 1 <= int(m_val) <= 12 and 1 <= int(d_val) <= 31:
+            data["invoice_date"] = f"{y_val}-{int(m_val):02d}-{int(d_val):02d}"
+            break
+    d_mmm_y = None if data["invoice_date"] else re.search(r"\b(\d{1,2})[-/\s]([A-Za-z]{3})[-/\s](\d{2,4})\b", raw_text)
     if d_mmm_y:
         d_val, m_str, y_val = d_mmm_y.groups()
         m_num = month_map.get(m_str.lower()[:3])
@@ -405,7 +416,7 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
                 data["invoice_date"] = f"{y}-{int(m):02d}-{int(d):02d}"
 
     # Extract Grand Total / Net Amount (support OCR reading rupee symbol as %, *, etc.)
-    tot_match = re.search(r"(?i)(?:grand\s*total|net\s*amount|total\s*amount)[\s:₹Rs.%=*#–-]*([\d,]+\.?\d*)", raw_text)
+    tot_match = re.search(r"(?i)(?:grand\s*total|net\s*amount|total\s*amount|total\s*amt|invoice\s*amt|invoice\s*amount)[\s:₹Rs.%=*#–-]*([\d,]+\.?\d*)", raw_text)
     if tot_match:
         try:
             val = float(tot_match.group(1).replace(",", ""))
@@ -950,6 +961,70 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
             "tax_percentage": tax,
             "line_total": line_total,
         })
+
+    # Columnar distributor bills (HSN, expiry, MRP, product, batch, qty, rate,
+    # GST, amount on one line) are read by a dedicated row reader that checks
+    # each row with arithmetic. Prefer it whenever it finds at least as many rows.
+    from app.modules.purchase_invoice_scanning.structured_rows import (
+        parse_name_first_rows,
+        parse_structured_rows,
+        supplier_from_first_line,
+    )
+
+    structured_items = (
+        parse_structured_rows(lines[start_idx:], header_info.get("columns") or [])
+        if header_info
+        else []
+    )
+    amounts_include_tax = True
+    if not structured_items:
+        # Bills that print the product name first (GST% HSN MFR MRP BATCH ...).
+        structured_items, amounts_include_tax = parse_name_first_rows(lines)
+    if structured_items and len(structured_items) >= len(items):
+        items = structured_items
+        is_overall_ambiguous = False
+        net_sum = round(sum(it["line_total"] for it in items), 2)
+        total = data.get("total_amount")
+        if amounts_include_tax:
+            taxable = round(
+                sum(
+                    it["received_quantity"] * it["purchase_rate"] * (1 - (it.get("discount_percent") or 0) / 100)
+                    for it in items
+                ),
+                2,
+            )
+            if not total or abs(total - net_sum) > max(1.0, net_sum * 0.01):
+                # The rows add up to the bill; a stray "Total" figure elsewhere
+                # on the page (a column header, a credit note) does not.
+                data["total_amount"] = net_sum
+            data["subtotal"] = taxable
+            data["total_tax"] = round((data["total_amount"] or net_sum) - taxable, 2)
+        else:
+            # Row amounts are before GST; the bill adds GST and a round-off at
+            # the bottom ("GST 24.14 ... R.Off Rs.0.43 INVOICE AMT Rs. 507.00").
+            data["subtotal"] = net_sum
+            expected_tax = round(sum(it["line_total"] * (it.get("tax_percentage") or 0) / 100 for it in items), 2)
+            printed_tax = re.search(r"(?i)\b(?:total\s+)?gst\s*(?:amt|amount)?\s*[:=]?\s*(?:rs\.?\s*)?(\d+\.\d{2})", raw_text)
+            tax = float(printed_tax.group(1)) if printed_tax else expected_tax
+            if abs(tax - expected_tax) > max(1.0, expected_tax * 0.05):
+                tax = expected_tax
+            data["total_tax"] = round(tax, 2)
+            printed_round = re.search(r"(?i)\br\.?\s*off\s*[:=]?\s*(?:rs\.?\s*)?(-?\d+\.\d{2})", raw_text)
+            if not total or abs(total - (net_sum + tax)) > 1.0:
+                total = round(net_sum + tax, 2)
+                if printed_round:
+                    total = round(total + float(printed_round.group(1)), 2)
+            data["total_amount"] = total
+            data["round_off"] = round(total - net_sum - tax, 2)
+
+    first_line_supplier = supplier_from_first_line(lines[0]) if lines else None
+    current_supplier = (data.get("supplier_name") or "").lower()
+    if first_line_supplier and (
+        not current_supplier or "@" in current_supplier or "emai" in current_supplier
+        or "emal" in current_supplier or len(current_supplier) > 60
+        or (first_line_supplier.lower() in current_supplier and first_line_supplier.lower() != current_supplier)
+    ):
+        data["supplier_name"] = first_line_supplier
 
     data["items"] = items
     data["_header_detected"] = bool(header_info)
