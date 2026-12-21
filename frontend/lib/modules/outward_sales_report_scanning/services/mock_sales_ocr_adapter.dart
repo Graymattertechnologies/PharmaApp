@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:pharmacy_app/api_session.dart';
 import 'package:pharmacy_app/core/api/api_client.dart';
 import '../models/sales_report.dart';
 
@@ -51,6 +52,13 @@ class MockSalesOcrAdapter extends ChangeNotifier implements SalesOcrAdapter {
   MockSalesOcrAdapter._internal() {
     // Only load authentic sales reports from the backend
     syncReportsFromBackend();
+    ApiSession.shopInUse.addListener(_onShopChanged);
+  }
+
+  void _onShopChanged() {
+    _history.clear();
+    notifyListeners();
+    if (ApiSession.isSignedIn) syncReportsFromBackend();
   }
 
   final List<SalesReport> _history = [];
@@ -61,6 +69,7 @@ class MockSalesOcrAdapter extends ChangeNotifier implements SalesOcrAdapter {
   Future<void> syncReportsFromBackend() async {
     if (_isSyncing) return;
     _isSyncing = true;
+    final shop = ApiSession.shopInUse.value;
     try {
       final api = ApiClient();
       final list = await api.getSalesReports();
@@ -82,6 +91,7 @@ class MockSalesOcrAdapter extends ChangeNotifier implements SalesOcrAdapter {
       notifyListeners();
     } catch (_) {}
     _isSyncing = false;
+    if (shop != ApiSession.shopInUse.value) _onShopChanged();
   }
 
   /// Called immediately after a counter sale is confirmed so the report

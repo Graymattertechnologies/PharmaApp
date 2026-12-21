@@ -53,7 +53,9 @@ class SalesReportScanningService:
         self.inventory = InventoryService(db)
 
     def _ensure_sample_data(self):
-        """Seed sample test draft SR-1012 if not already present."""
+        """Seed sample test draft SR-1012 if not already present (tests only)."""
+        if self.db is not None:
+            return
         if "SR-1012" not in fallback_sales_report_store.reports and not any(
             r.get("report_reference") == "SR-1012" for r in fallback_sales_report_store.reports.values()
         ):

@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../../l10n/catalog.dart';
 
 enum InvoiceUploadStatus {
   idle,

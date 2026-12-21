@@ -7,7 +7,8 @@ import '../../modules/outward_sales_report_scanning/module.dart';
 import '../../modules/customers_refills_prescriptions/module.dart';
 import '../../modules/udhaar_credit_payments/module.dart';
 import '../../modules/whatsapp_notifications/module.dart';
-import '../../modules/offline_sync_reliability/module.dart';
+import '../../screens/sync_status_screen.dart';
+import '../../widgets/shop_in_use.dart';
 import '../../screens/expiry_dashboard_screen.dart';
 import '../../screens/low_stock_screen.dart';
 import '../../screens/reconciliation_screen.dart';
@@ -26,7 +27,6 @@ class ModuleDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final role = ApiSession.user['role']?.toString() ?? '';
-    final shopId = ApiSession.user['ownerStoreId']?.toString();
 
     return Drawer(
       backgroundColor: Colors.white,
@@ -86,8 +86,7 @@ class ModuleDrawer extends StatelessWidget {
                     icon: Icons.admin_panel_settings_outlined,
                     isActive: activeModuleNumber == 1,
                     onTap: () {
-                      Navigator.of(context).pop();
-                      Navigator.of(context).pushNamed('/dashboard');
+                      Navigator.of(context).pushNamedAndRemoveUntil('/dashboard', (_) => false);
                     },
                   ),
                   _buildModuleItem(
@@ -201,7 +200,13 @@ class ModuleDrawer extends StatelessWidget {
                     isActive: false,
                     onTap: () => _navigateTo(
                       context,
-                      PrescriptionsScreen(userRole: role, shopId: shopId),
+                      // Built after the shop is picked, so it gets that shop.
+                      Builder(
+                        builder: (_) => PrescriptionsScreen(
+                          userRole: role,
+                          shopId: ApiSession.user['ownerStoreId']?.toString(),
+                        ),
+                      ),
                     ),
                   ),
                   _buildModuleItem(
@@ -238,7 +243,7 @@ class ModuleDrawer extends StatelessWidget {
                     member: 'M12 • Outbox Sync & Health',
                     icon: Icons.sync_rounded,
                     isActive: activeModuleNumber == 12,
-                    onTap: () => _navigateTo(context, const OfflineSyncReliabilityScreen()),
+                    onTap: () => _navigateTo(context, const SyncStatusScreen()),
                   ),
                 ],
               ),
@@ -249,9 +254,12 @@ class ModuleDrawer extends StatelessWidget {
     );
   }
 
-  void _navigateTo(BuildContext context, Widget screen) {
-    Navigator.of(context).pop(); // Close drawer
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+  /// Every module below works on one shop, so a Super Admin picks it first.
+  Future<void> _navigateTo(BuildContext context, Widget screen) async {
+    final navigator = Navigator.of(context);
+    if (!await ensureShopOpen(context)) return;
+    navigator.pop(); // Close drawer
+    navigator.push(MaterialPageRoute(builder: (_) => screen));
   }
 
   Widget _buildModuleItem({

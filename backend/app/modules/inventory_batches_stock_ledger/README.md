@@ -85,7 +85,6 @@ Stores physical counts recorded per lot with unbiased blind sheet support:
 - `GET /api/v1/stores/{store_id}/products/{product_id}/batches`: Product batches sorted by FEFO (`expiry_date ASC`).
 - `GET /api/v1/stores/{store_id}/batches/{batch_id}`: Single batch details with store isolation.
 - `GET /api/v1/stores/{store_id}/inventory/transactions`: Append-only transaction ledger (`created_at DESC`).
-- `GET /api/v1/stores/{store_id}/inventory/summary`: Store KPI metrics (in-stock, active, expired, low-stock).
 
 ### Write APIs (Phase 4)
 - `POST /api/v1/stores/{store_id}/batches`: Register new lot with unique constraint validation and initial inward ledger recording.
@@ -93,17 +92,14 @@ Stores physical counts recorded per lot with unbiased blind sheet support:
 - `POST /api/v1/stores/{store_id}/inventory/movements/reversal`: Audit-compliant compensating transaction reversal maintaining full immutable ledger history.
 
 ### Multi-Unit & FEFO Allocation APIs (Phase 5)
-- `POST /api/v1/stores/{store_id}/inventory/conversions`: Packaging unit conversion calculation (`STRIP`, `BOX`, `BOTTLE`, etc.) with custom multiplier support.
 - `POST /api/v1/stores/{store_id}/inventory/fefo-preview`: Non-mutating simulation of greedy FEFO batch consumption across active unexpired lots.
 - `POST /api/v1/stores/{store_id}/inventory/fefo-dispense`: Outward sales dispense executing automated multi-lot FEFO deduction, atomic stock decrements, and immutable ledger logging (`is_inferred: True`).
 
 ### Expiry Risk & Waste Minimization APIs (Phase 6)
-- `GET /api/v1/stores/{store_id}/inventory/expiry-buckets`: 5-tier classification (`EXPIRED`, `CRITICAL_30`, `NEAR_60`, `ATTENTION_90`, `SAFE`), aggregate at-risk capital valuation (cost & retail), and tier filtering (`?tier=`).
 - `POST /api/v1/stores/{store_id}/batches/{batch_id}/segregate-expired`: Atomically quarantines expired stock (`current_quantity = 0`), rejects unexpired batches (`400 BATCH_NOT_EXPIRED`), and logs an append-only stock audit reduction (`ADJUSTMENT_SUBTRACT` with `STOCK_AUDIT`).
 - `POST /api/v1/stores/{store_id}/batches/{batch_id}/return-to-supplier`: Executes vendor return for near-expiry or recalled stock, guards against overdrafts (`400 INSUFFICIENT_BATCH_STOCK`), records credit note details, and logs `RETURN_OUT` with `SUPPLIER_RETURN`.
 
 ### Low Stock Alerts & Reorder Thresholds APIs (Phase 7)
-- `GET /api/v1/stores/{store_id}/inventory/low-stock-alerts`: 4-tier alert severity evaluation (`OUT_OF_STOCK`, `CRITICAL_LOW`, `REORDER_RECOMMENDED`, `ADEQUATE`), strictly excluding expired stock from safety stock buffers, with suggested replenishment math ($\max(\text{reorder\_qty}, \text{reorder\_point} \times 2 - \text{unexpired\_stock})$), recent purchase cost estimations, and severity/search query filtering.
 - `POST /api/v1/stores/{store_id}/inventory/thresholds/{product_id}`: Store-specific threshold override upsert with validation guard (`safety_stock_level <= reorder_point`).
 - `GET /api/v1/stores/{store_id}/inventory/thresholds/{product_id}`: Store-specific threshold retrieval with fallback to defaults.
 

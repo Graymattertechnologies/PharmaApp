@@ -72,6 +72,9 @@ class SupplierUpdate(BaseModel):
 class SupplierOut(SupplierBase):
     id: str
     store_id: str
+    # Suppliers added from a bill have no phone yet; one blank phone must not
+    # break the whole supplier list. New and edited suppliers still need one.
+    phone: str = Field("", max_length=15)
     code: str
     active: bool = True
     created_by: str = "system"
@@ -131,6 +134,7 @@ class PurchaseOrderCreate(BaseModel):
     supplier_id: str = Field(..., min_length=1, description="ID of active supplier")
     items: List[POLineItemInput] = Field(..., min_length=1, description="At least one medicine item required")
     notes: Optional[str] = Field(None, max_length=500)
+    expected_delivery_date: Optional[date] = Field(None, description="When the supplier should deliver")
     created_by: Optional[str] = Field("pharmacist", description="User creating the PO")
 
 
@@ -138,6 +142,7 @@ class PurchaseOrderUpdate(BaseModel):
     supplier_id: Optional[str] = None
     items: Optional[List[POLineItemInput]] = None
     notes: Optional[str] = None
+    expected_delivery_date: Optional[date] = None
     modified_by: Optional[str] = Field("pharmacist", description="User modifying the PO")
 
 
@@ -159,6 +164,7 @@ class PurchaseOrderOut(BaseModel):
     total_received_units: int
     estimated_total_paise: int
     notes: Optional[str] = None
+    expected_delivery_date: Optional[date] = None
     sent_at: Optional[datetime] = None
     created_by: str = "system"
     created_date: datetime = Field(default_factory=_utc_now)
@@ -219,7 +225,7 @@ class ReceiptLineItemInput(BaseModel):
     damaged_or_short: int = Field(0, ge=0, description="Damaged or missing units")
     batch_number: str = Field(..., min_length=1, description="Physical batch printed on strip/box")
     expiry_date: str = Field(..., min_length=4, description="Expiry date YYYY-MM or YYYY-MM-DD")
-    unit: str = Field("strip")
+    unit: Optional[str] = Field(None, description="When missing, the unit on the purchase order line")
     damage_reason: Optional[str] = None
     batch_id: Optional[str] = None
 

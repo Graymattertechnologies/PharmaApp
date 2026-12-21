@@ -1,46 +1,12 @@
 from typing import Any
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
 
 from app.common.deps import get_current_user, get_db
 from app.db.serialize import serialize
 from app.modules.notifications import service
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
-
-
-class WhatsAppIn(BaseModel):
-    to: str = Field(min_length=6, max_length=20)
-    message: str = Field(min_length=1, max_length=1000)
-
-
-@router.post("/whatsapp")
-async def send_whatsapp(
-    payload: WhatsAppIn,
-    user: dict[str, Any] = Depends(get_current_user),
-    db: Any = Depends(get_db),
-) -> dict[str, Any]:
-    """Queue a WhatsApp message.
-
-    No delivery provider is configured yet, so the message is stored as an
-    in-app notification and reported back as queued-in-app only. Wiring a real
-    provider (Meta Cloud API / Twilio) only needs replacing this delivery step.
-    """
-    await service.notify(
-        db,
-        user_id=str(user["sub"]),
-        store_id=user.get("storeId"),
-        title=f"WhatsApp to {payload.to}",
-        message=payload.message,
-        type_="WHATSAPP",
-    )
-    return {
-        "status": "QUEUED",
-        "channel": "WHATSAPP",
-        "delivery": "IN_APP_ONLY",
-        "recipient": payload.to,
-    }
 
 
 @router.get("")

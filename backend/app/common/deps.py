@@ -1,3 +1,4 @@
+import re
 from typing import Any, Callable
 from uuid import UUID
 
@@ -9,6 +10,9 @@ from app.common.security import decode_access_token
 from app.core.errors import ApiError
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+# A suspended shop can look at its data, use its account and ask for help.
+_SUSPENDED_MAY_USE = re.compile(r"/(auth|users|tickets|notifications)(/|$)")
 
 
 async def get_current_user(
@@ -40,8 +44,10 @@ async def get_current_user(
         raise ApiError(401, "UNAUTHENTICATED", "Invalid token") from None
 
     account = await pool.fetchrow(
-        """SELECT id, role, status, owner_store_id, must_change_password, plan
-           FROM users WHERE id = $1""",
+        """SELECT u.id, u.role, u.status, u.owner_store_id, u.must_change_password, u.plan,
+                  s.status AS shop_status
+           FROM users u LEFT JOIN shops s ON s.id = u.owner_store_id
+           WHERE u.id = $1""",
         user_id,
     )
     if account is None or account["status"] not in ("ACTIVE", "INVITED"):
@@ -58,10 +64,29 @@ async def get_current_user(
     if not session_is_valid:
         raise ApiError(401, "UNAUTHENTICATED", "Session expired, please sign in again")
 
+    if (
+        account.get("shop_status") == "SUSPENDED"
+        and account["role"] != "SUPER_ADMIN"
+        and request.method not in ("GET", "HEAD", "OPTIONS")
+        and not _SUSPENDED_MAY_USE.search(request.url.path)
+    ):
+        raise ApiError(
+            403,
+            "SHOP_SUSPENDED",
+            "This shop is suspended, so nothing can be saved. Contact support to reactivate it.",
+        )
+
     payload["role"] = str(account["role"])
     payload["mustChangePassword"] = bool(account["must_change_password"])
     payload["plan"] = account["plan"]
     store_id = str(account["owner_store_id"] or "")
+    # A Super Admin has no shop of their own. The app sends the one they opened,
+    # so every screen works on that shop. Ignored for everyone else.
+    acting = (request.headers.get("X-Acting-Store") or "").strip()
+    if acting and payload["role"] == "SUPER_ADMIN":
+        if not await pool.fetchval("SELECT 1 FROM shops WHERE id::text = $1", acting):
+            raise ApiError(404, "SHOP_NOT_FOUND", "Shop not found")
+        store_id = acting
     if store_id:
         payload["storeId"] = store_id
     else:

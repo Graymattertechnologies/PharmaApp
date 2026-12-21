@@ -91,7 +91,7 @@ class SupplierPOService:
                 )
             code = payload.code
         else:
-            code = await self.repo.get_next_sequence(store_id, "supplier_code", "SUP-", 6)
+            code = await self.repo.next_free_supplier_code(store_id)
 
         now = now_utc()
         doc = payload.model_dump()
@@ -236,6 +236,9 @@ class SupplierPOService:
             "total_received_units": 0,
             "estimated_total_paise": estimated_total,
             "notes": payload.notes,
+            "expected_delivery_date": (
+                payload.expected_delivery_date.isoformat() if payload.expected_delivery_date else None
+            ),
             "sent_at": None,
             "created_by": payload.created_by or "pharmacist",
             "created_date": now,
@@ -313,6 +316,9 @@ class SupplierPOService:
 
         if payload.notes is not None:
             updates["notes"] = payload.notes
+
+        if payload.expected_delivery_date is not None:
+            updates["expected_delivery_date"] = payload.expected_delivery_date.isoformat()
 
         if payload.items is not None:
             if not payload.items:
@@ -400,26 +406,15 @@ class SupplierPOService:
         if target_status == PurchaseOrderStatus.CANCELLED.value:
             return await self.cancel_purchase_order(store_id, po_id)
 
-        # Updating to other status directly
-        updates = {
-            "status": target_status,
-            "modified_by": payload.modified_by or "pharmacist",
-        }
-        updated = await self.repo.update_purchase_order(store_id, po_id, updates)
-        if not updated:
-            raise HTTPException(status_code=500, detail="Failed to update PO status")
-
-        await self.repo.record_po_audit(
-            store_id=store_id,
-            po_id=po_id,
-            action="STATUS_CHANGED",
-            previous_state=po,
-            new_state=updated,
-            performed_by=payload.modified_by or "pharmacist",
-            notes=payload.notes or f"Status changed from {current_status} to {target_status}",
+        # Draft, Partially Received and Received follow from the order's items
+        # and goods receipts; setting them by hand would skip the stock entry.
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "INVALID_TRANSITION",
+                "message": f"An order cannot be set to '{target_status}' directly; record a goods receipt instead",
+            },
         )
-
-        return PurchaseOrderOut(**updated)
 
     async def send_purchase_order(self, store_id: str, po_id: str) -> PurchaseOrderOut:
         """Transition DRAFT purchase order to SENT state."""
@@ -726,10 +721,42 @@ class SupplierPOService:
                 detail={"code": "MISSING_VERIFICATION", "message": "Pharmacist physical verification ('verified_by') is mandatory"},
             )
 
-        receipt_number = await self.repo.get_next_sequence(store_id, "gr_number", "GRN-", 6)
-
         stock_movements: List[StockTransactionRecord] = []
         inward_items: List[InwardItemInput] = []
+
+        # A line without a unit was counted in the unit it was ordered in.
+        ordered_units = {str(it.get("product_id")): it.get("unit") for it in po.get("items", [])}
+        for item in payload.items:
+            item.unit = (item.unit or "").strip() or ordered_units.get(item.product_id)
+
+        # Each line must be on this order, and together with what already came
+        # it must not go over the quantity ordered.
+        still_due: Dict[str, int] = {}
+        names: Dict[str, str] = {}
+        for it in po.get("items", []):
+            pid = str(it.get("product_id"))
+            still_due[pid] = still_due.get(pid, 0) + max(
+                0, int(it.get("ordered_quantity", 0)) - int(it.get("received_quantity", 0))
+            )
+            names[pid] = str(it.get("product_name") or pid)
+        receiving_now: Dict[str, int] = {}
+        for item in payload.items:
+            pid = str(item.product_id)
+            if pid not in still_due:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={"code": "ITEM_NOT_ON_PO", "message": f"{item.product_name} is not on purchase order {po['po_number']}"},
+                )
+            receiving_now[pid] = receiving_now.get(pid, 0) + item.received_now
+        for pid, qty in receiving_now.items():
+            if qty > still_due[pid]:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={
+                        "code": "OVER_RECEIPT",
+                        "message": f"Only {still_due[pid]} of {names[pid]} is still due on this order; {qty} cannot be received",
+                    },
+                )
 
         # Validate line items
         for item in payload.items:
@@ -756,7 +783,7 @@ class SupplierPOService:
                         batch_number=item.batch_number,
                         expiry_date=item.expiry_date,
                         quantity=accepted_quantity,
-                        unit=item.unit,
+                        unit=item.unit or "unit",
                         movement_type="GOODS_RECEIPT_IN",
                     )
                 )
@@ -772,6 +799,10 @@ class SupplierPOService:
                         supplier_name=po["supplier_name"],
                     )
                 )
+
+        # Numbered only once every check has passed, so a rejected receipt
+        # leaves no gap in the GRN numbers.
+        receipt_number = await self.repo.get_next_sequence(store_id, "gr_number", "GRN-", 6)
 
         # Post accepted items to authoritative inventory service
         if inward_items:
@@ -876,33 +907,8 @@ class SupplierPOService:
         return [GoodsReceiptOut(**d) for d in docs]
 
 
-from app.modules.suppliers.service import (  # noqa: E402
-    create_order,
-    create_supplier,
-    delete_order,
-    delete_supplier,
-    find_order,
-    find_supplier,
-    list_orders,
-    list_suppliers,
-    receive_order,
-    update_order,
-    update_supplier,
-)
-
 __all__ = [
     "InMemoryStore",
     "SupplierPOService",
     "fallback_store",
-    "create_order",
-    "create_supplier",
-    "delete_order",
-    "delete_supplier",
-    "find_order",
-    "find_supplier",
-    "list_orders",
-    "list_suppliers",
-    "receive_order",
-    "update_order",
-    "update_supplier",
 ]

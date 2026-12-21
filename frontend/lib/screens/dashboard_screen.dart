@@ -1,8 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_saver/file_saver.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -16,7 +16,8 @@ import '../widgets/needs_attention_section.dart';
 import '../widgets/stock_health_card.dart';
 import '../widgets/billing_card.dart';
 import '../widgets/today_reports_card.dart';
-import 'shop_details_screen.dart';
+import '../widgets/shop_status_charts.dart';
+import 'shop_list_screen.dart';
 import '../l10n/catalog.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -43,18 +44,45 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   bool _isLoading = true;
   Map<String, dynamic>? _shopStats;
-  List<dynamic> _recentShops = [];
   Map<String, int> _ownerStats = {};
   // Stock lines behind the Stock health card.
   List<StockHealthItem> _ownerItems = const [];
   String? _error;
   String? _ownerShopName;
 
+  // The Super Admin's numbers stay current while Home is on screen.
+  static const Duration _refreshEvery = Duration(seconds: 20);
+  Timer? _refreshTimer;
+  DateTime? _statsAt;
+  bool _wasOnScreen = true;
+
+  void _refreshQuietly() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (!_wasOnScreen || (state != null && state != AppLifecycleState.resumed)) return;
+    unawaited(_loadDashboard(quiet: true));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final onScreen = ModalRoute.of(context)?.isCurrent ?? true;
+    final cameBack = onScreen && !_wasOnScreen;
+    _wasOnScreen = onScreen;
+    if (cameBack && widget.userRole == 'SUPER_ADMIN') _refreshQuietly();
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
     if (widget.userRole == 'SUPER_ADMIN') {
       _loadDashboard();
+      _refreshTimer = Timer.periodic(_refreshEvery, (_) => _refreshQuietly());
     } else {
       _loadOwnerStats();
     }
@@ -98,6 +126,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final shop = shopData['shop'];
         if (shop is Map<String, dynamic>) {
           _ownerShopName = shop['shopName']?.toString();
+          ApiSession.shopName = _ownerShopName;
         }
       }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -159,17 +188,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _exportShopsReport(bool asPdf) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final response = await http
-          .get(
-            Uri.parse('$_apiBaseUrl/api/admin/shops?page=1&pageSize=100'),
-            headers: ApiSession.headers,
-          )
-          .timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) {
-        throw Exception('Could not fetch shops for report');
+      // The server sends at most 50 shops at a time.
+      final shops = <dynamic>[];
+      for (var page = 1; ; page++) {
+        final response = await http
+            .get(
+              Uri.parse('$_apiBaseUrl/api/admin/shops?page=$page&pageSize=50'),
+              headers: ApiSession.headers,
+            )
+            .timeout(const Duration(seconds: 8));
+        if (response.statusCode != 200) {
+          throw Exception('Could not fetch shops for report');
+        }
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final items = data['items'] as List<dynamic>? ?? [];
+        shops.addAll(items);
+        if (items.length < 50) break;
       }
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final shops = data['items'] as List<dynamic>? ?? [];
       final rows = <List<String>>[
         for (final raw in shops)
           [
@@ -235,44 +270,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Future<void> _loadDashboard() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+  /// [quiet] keeps what is on screen while loading, and if loading fails.
+  Future<void> _loadDashboard({bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
     try {
-      final responses = await Future.wait([
-        http
-            .get(
-              Uri.parse('$_apiBaseUrl/api/admin/stats'),
-              headers: ApiSession.headers,
-            )
-            .timeout(const Duration(seconds: 6)),
-        http
-            .get(
-              Uri.parse('$_apiBaseUrl/api/admin/shops?page=1&pageSize=5'),
-              headers: ApiSession.headers,
-            )
-            .timeout(const Duration(seconds: 6)),
-      ]);
-      if (responses.any((response) => response.statusCode != 200)) {
+      final response = await http
+          .get(
+            Uri.parse('$_apiBaseUrl/api/admin/stats'),
+            headers: ApiSession.headers,
+          )
+          .timeout(const Duration(seconds: 6));
+      if (response.statusCode != 200) {
         throw Exception('Dashboard request failed');
       }
-      final stats = jsonDecode(responses[0].body) as Map<String, dynamic>;
-      final shopList = jsonDecode(responses[1].body) as Map<String, dynamic>;
+      final stats = jsonDecode(response.body) as Map<String, dynamic>;
       if (mounted) {
         setState(() {
           _shopStats = stats;
-          _recentShops = shopList['items'] as List<dynamic>? ?? [];
+          // Offline, these are saved numbers: show when they were fetched.
+          _statsAt =
+              DateTime.tryParse(response.headers['x-offline-cache'] ?? '') ??
+              DateTime.now();
+          _error = null;
         });
       }
     } catch (error) {
-      if (mounted) {
+      if (mounted && !quiet) {
         setState(() => _error = tr('dashboardLoadError'));
       }
       debugPrint('Failed to load dashboard: $error');
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted && !quiet) setState(() => _isLoading = false);
     }
   }
 
@@ -338,17 +371,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             )
           : _buildAdminDashboard(),
-    );
-  }
-
-  void _openShopDetails(dynamic shop) {
-    if (shop is! Map<String, dynamic>) return;
-    final storeId = shop['_id']?.toString();
-    if (storeId == null || storeId.isEmpty) return;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ShopDetailsScreen(storeId: storeId),
-      ),
     );
   }
 
@@ -485,17 +507,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildAdminDashboard() {
     final stats = _shopStats ?? {};
     return RefreshIndicator(
-      onRefresh: _loadDashboard,
+      onRefresh: () => _loadDashboard(quiet: true),
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Align(
             alignment: Alignment.centerRight,
             child: FilledButton.icon(
-              onPressed: () async {
-                await Navigator.of(context).pushNamed('/create-shop');
-                _loadDashboard();
-              },
+              // Home refreshes by itself when it is shown again.
+              onPressed: () => Navigator.of(context).pushNamed('/create-shop'),
               icon: const Icon(Icons.add),
               label: Text(tx(tr('addNewShop'))),
             ),
@@ -551,17 +571,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(height: 230, child: _buildAdminStatusPie(stats)),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(height: 200, child: _buildAdminStatusBar(stats)),
+          ShopStatusCharts(
+            stats: stats,
+            updatedAt: _statsAt,
+            onOpenStatus: (status) => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ShopListScreen(initialStatus: status),
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -607,149 +623,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               onTap: () => Navigator.of(context).pushNamed('/admin-issues'),
             ),
           ),
-          const SizedBox(height: 24),
-          Text(
-            tx(tr('recentShops')),
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          if (_recentShops.isEmpty)
-            ListTile(title: Text(tx(tr('noShopsFound'))))
-          else
-            for (final shop in _recentShops)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.storefront_rounded),
-                  title: Text(
-                    tx(shop['shopName']?.toString() ?? tr('medicalShop')),
-                  ),
-                  subtitle: Text(
-                    tx(shop['status']?.toString() ?? 'Status unavailable'),
-                  ),
-                  onTap: () => _openShopDetails(shop),
-                ),
-              ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildAdminStatusPie(Map<String, dynamic> stats) {
-    final sections = _adminSections(stats);
-    return Row(
-      children: [
-        Expanded(
-          flex: 2,
-          child: PieChart(
-            PieChartData(
-              sectionsSpace: 4,
-              centerSpaceRadius: 40,
-              sections: sections.map((entry) {
-                return PieChartSectionData(
-                  value: entry.$2.toDouble(),
-                  color: entry.$3,
-                  title: '${entry.$2}',
-                  titleStyle: const TextStyle(
-                    fontSize: 11,
-                    color: Colors.white,
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final entry in sections) ...[
-                  _Legend(label: entry.$1, color: entry.$3),
-                  const SizedBox(height: 6),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  List<(String, int, Color)> _adminSections(Map<String, dynamic> stats) {
-    return [
-      (
-        tr('active'),
-        (stats['active'] as num?)?.toInt() ?? 0,
-        const Color(0xFF059669),
-      ),
-      (
-        tr('pending'),
-        (stats['pending'] as num?)?.toInt() ?? 0,
-        const Color(0xFFD97706),
-      ),
-      (
-        tr('suspended'),
-        (stats['suspended'] as num?)?.toInt() ?? 0,
-        const Color(0xFFDC2626),
-      ),
-    ];
-  }
-
-  Widget _buildAdminStatusBar(Map<String, dynamic> stats) {
-    final sections = _adminSections(stats);
-    final maxVal = sections.fold<double>(
-      1,
-      (m, s) => m > s.$2 ? m : s.$2.toDouble(),
-    );
-    return BarChart(
-      BarChartData(
-        maxY: maxVal + 1,
-        barGroups: [
-          for (final entry in sections)
-            BarChartGroupData(
-              x: sections.indexOf(entry),
-              barRods: [
-                BarChartRodData(
-                  toY: entry.$2.toDouble(),
-                  color: entry.$3,
-                  width: 26,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ],
-            ),
-        ],
-        titlesData: FlTitlesData(
-          leftTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: true, reservedSize: 24),
-          ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 28,
-              getTitlesWidget: (value, meta) => Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  tx(value.toInt() >= 0 && value.toInt() < sections.length
-                      ? sections[value.toInt()].$1
-                      : ''),
-                  style: const TextStyle(fontSize: 11),
-                ),
-              ),
-            ),
-          ),
-          topTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-        ),
-        gridData: const FlGridData(show: true),
-        borderData: FlBorderData(show: false),
       ),
     );
   }
@@ -859,38 +733,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Legend extends StatelessWidget {
-  const _Legend({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            tx(label),
-            style: const TextStyle(fontSize: 11),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
     );
   }
 }

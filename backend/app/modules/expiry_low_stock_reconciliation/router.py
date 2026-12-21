@@ -56,13 +56,6 @@ def _database(request: Request):
     return db
 
 
-def _service_unavailable(code: str, message: str):
-    raise HTTPException(
-        status_code=503,
-        detail={"code": code, "message": message},
-    )
-
-
 def _expiry_status(expiry_date, today, critical_days, warning_days):
     if isinstance(expiry_date, datetime):
         expiry_day = expiry_date.date()
@@ -668,16 +661,6 @@ async def set_low_stock_reorder_level(
             upsert=True,
         )
     return {"product_id": product_id, "reorder_level_base": level}
-
-
-@router.get("/stores/{store_id}/inventory/reconciliation")
-async def reconciliation_status(store_id: str, request: Request):
-    _database(request)
-    _service_unavailable(
-        "INVENTORY_SERVICE_UNAVAILABLE",
-        "Reconciliation is unavailable because the inventory movement "
-        "service has not been implemented. No stock was changed.",
-    )
 
 
 def _recon_summary(doc: dict[str, Any]) -> dict[str, Any]:

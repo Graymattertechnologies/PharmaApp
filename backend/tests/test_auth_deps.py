@@ -41,7 +41,7 @@ def _get_current_user(pool: FakePool) -> dict[str, object]:
         }
     )
     request = SimpleNamespace(
-        app=SimpleNamespace(state=SimpleNamespace(pg_pool=pool))
+        app=SimpleNamespace(state=SimpleNamespace(pg_pool=pool)), headers={}
     )
     credentials = HTTPAuthorizationCredentials(
         scheme="Bearer",

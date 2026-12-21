@@ -78,20 +78,7 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
     super.dispose();
   }
 
-  List<String> get _candidateStores {
-    final activeStore = (ApiSession.user['ownerStoreId'] ??
-            ApiSession.user['storeId'] ??
-            '')
-        .toString()
-        .trim();
-    final cfgStore = AppConfig.storeId.trim();
-    return <String>{
-      if (activeStore.isNotEmpty && activeStore != 's1') activeStore,
-      if (cfgStore.isNotEmpty && cfgStore != 's1') cfgStore,
-      'default_store',
-      'main_store',
-    }.toList(growable: false);
-  }
+  List<String> get _candidateStores => [AppConfig.storeId];
 
   String get _baseUrl {
     final base = AppConfig.baseUrl;

@@ -9,7 +9,7 @@ import '../../../core/ui/app_top_bar.dart';
 import '../../../core/ui/status_chip.dart';
 import '../../../core/ui/money_text.dart';
 import '../../../core/ui/progress_bar_segmented.dart';
-import 'goods_receipt_flow_screen.dart';
+import '../goods_arrival.dart';
 import 'po_review_screen.dart';
 import '../../../l10n/catalog.dart';
 
@@ -143,6 +143,8 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                                     expectedDeliveryDate:
                                         po.expectedDeliveryDate,
                                     notes: po.notes,
+                                    existingPoId: po.id,
+                                    existingPoNumber: po.purchaseOrderNumber,
                                   ),
                                 ),
                               );
@@ -156,15 +158,8 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                               Icons.inventory_2_outlined,
                               size: 18,
                             ),
-                            label: Text(tx(strings.recordGoodsReceipt)),
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      GoodsReceiptFlowScreen(purchaseOrder: po),
-                                ),
-                              );
-                            },
+                            label: Text(tx(goodsArrivedLabel)),
+                            onPressed: () => openGoodsArrival(context, po),
                           ),
                         ),
                     ],
@@ -227,7 +222,16 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                         tx('Created on: ${po.orderDate.day}/${po.orderDate.month}/${po.orderDate.year}'),
                         style: AppTypography.caption,
                       ),
-                      if (po.expectedDeliveryDate != null) ...[
+                      if (awaitingDeliveryText(po) case final waiting?) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          waiting,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.carob,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ] else if (po.expectedDeliveryDate != null) ...[
                         const SizedBox(height: 2),
                         Text(
                           tx('Expected Delivery: ${po.expectedDeliveryDate!.day}/${po.expectedDeliveryDate!.month}/${po.expectedDeliveryDate!.year}'),
@@ -569,7 +573,7 @@ class OrderTrackingTimelineScreen extends StatelessWidget {
                   : 'Order remains open pending delivery and goods receipt verification.'),
         timestamp: isCancelled
             ? po.cancelledAt
-            : (status == POStatus.received
+            : (status == POStatus.received && po.receipts.isNotEmpty
                   ? po.receipts.last.receivedAt
                   : null),
         state: isCancelled

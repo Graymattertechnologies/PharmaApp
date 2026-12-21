@@ -11,15 +11,6 @@ from app.modules.users import service
 router = APIRouter(prefix="/users", tags=["Users"])
 
 
-@router.get("/me")
-async def me(
-    user: dict[str, Any] = Depends(get_current_user),
-    db: Any = Depends(get_db),
-) -> Any:
-    doc = await service.find_by_id(db, str(user["sub"]))
-    return serialize({"user": service.sanitize_user(doc)})
-
-
 @router.patch("/me")
 async def update_me(
     payload: UpdateMeIn,
@@ -31,8 +22,6 @@ async def update_me(
         patch["fullName"] = payload.fullName.strip()
     if payload.language:
         patch["language"] = payload.language
-    if payload.plan:
-        patch["plan"] = payload.plan
     if payload.profileImage is not None:
         # An empty value clears the saved photo.
         patch["profileImage"] = payload.profileImage or ""

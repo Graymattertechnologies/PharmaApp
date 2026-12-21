@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+
 import '../../../../../l10n/catalog.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../app/theme.dart';
 import '../../../data/remote/api_client.dart';
+import '../../../admin/save_file.dart';
 import '../../../data/remote/tickets_api.dart';
 import '../../sync/sync_providers.dart';
 import '../../sync/sync_strings.dart';
@@ -25,40 +28,46 @@ class TicketDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(ticketDetailProvider(ticketId));
     final ticket = async.value;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tx(ticket?.ticketNumber ?? TicketStrings.fallbackTitle)),
-        actions: [
-          if (ticket != null && ticket.canClose)
-            PopupMenuButton<String>(
-              onSelected: (_) => _close(context, ref),
-              itemBuilder: (_) => [PopupMenuItem(value: 'close', child: Text(tx(TicketStrings.closeTicket)))],
-            ),
-        ],
-      ),
-      body: async.when(
-        skipLoadingOnRefresh: true,
-        skipLoadingOnReload: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => StateMessage(
-          icon: Icons.error_outline_rounded,
-          title: e is ApiHttpException && e.statusCode == 404 ? TicketStrings.notFound : TicketStrings.detailLoadError,
-          body: e is ApiHttpException && e.statusCode == 404
-              ? TicketStrings.notFoundBody
-              : TicketStrings.detailLoadErrorBody,
-          actionLabel: SyncStrings.retry,
-          onAction: () => ref.invalidate(ticketDetailProvider(ticketId)),
-        ),
-        data: (t) => Column(
-          children: [
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () => ref.refresh(ticketDetailProvider(ticketId).future),
-                child: _Timeline(ticket: t),
+    return AutoRefresh(
+      onTick: () => ref.invalidate(ticketDetailProvider(ticketId)),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(tx(ticket?.ticketNumber ?? TicketStrings.fallbackTitle)),
+          actions: [
+            if (ticket != null && ticket.canClose)
+              PopupMenuButton<String>(
+                onSelected: (_) => _close(context, ref),
+                itemBuilder: (_) => [PopupMenuItem(value: 'close', child: Text(tx(TicketStrings.closeTicket)))],
               ),
-            ),
-            _Composer(ticket: t),
           ],
+        ),
+        body: async.when(
+          skipLoadingOnRefresh: true,
+          skipLoadingOnReload: true,
+          skipError: true, // keeps the ticket, and a half-written reply, if one refresh fails
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => StateMessage(
+            icon: Icons.error_outline_rounded,
+            title: e is ApiHttpException && e.statusCode == 404
+                ? TicketStrings.notFound
+                : TicketStrings.detailLoadError,
+            body: e is ApiHttpException && e.statusCode == 404
+                ? TicketStrings.notFoundBody
+                : TicketStrings.detailLoadErrorBody,
+            actionLabel: SyncStrings.retry,
+            onAction: () => ref.invalidate(ticketDetailProvider(ticketId)),
+          ),
+          data: (t) => Column(
+            children: [
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () => ref.refresh(ticketDetailProvider(ticketId).future),
+                  child: _Timeline(ticket: t),
+                ),
+              ),
+              _Composer(ticket: t),
+            ],
+          ),
         ),
       ),
     );
@@ -91,6 +100,20 @@ class _Timeline extends ConsumerWidget {
 
   final TicketDetail ticket;
 
+  Future<void> _download(BuildContext context, WidgetRef ref, TicketAttachment file) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = await ref
+          .read(ticketsApiProvider)
+          .download(storeId: ref.read(authSessionProvider).storeId, id: ticket.id, attachmentId: file.id);
+      if (!await saveFile(bytes, file.fileName, file.contentType)) {
+        messenger.showSnackBar(SnackBar(content: Text(tx('Open the app in a browser to download files.'))));
+      }
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(tx(e.message))));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
@@ -105,6 +128,14 @@ class _Timeline extends ConsumerWidget {
       children: [
         if (ticket.status == TicketStatus.waitingForUser) ...[
           StatusBanner(text: TicketStrings.waitingBanner, tone: BannerTone.warning, icon: Icons.reply_rounded),
+          const SizedBox(height: 12),
+        ],
+        if (ticket.status == TicketStatus.resolved && ticket.canReply) ...[
+          StatusBanner(
+            text: 'Support marked this as solved. If it is still not right, reply within 14 days and it opens again.',
+            tone: BannerTone.success,
+            icon: Icons.task_alt_rounded,
+          ),
           const SizedBox(height: 12),
         ],
         Text(tx(ticket.subject), style: t.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
@@ -126,9 +157,11 @@ class _Timeline extends ConsumerWidget {
             runSpacing: 8,
             children: [
               for (final a in ticket.attachments)
-                Chip(
-                  avatar: const Icon(Icons.attach_file_rounded, size: 16),
+                ActionChip(
+                  tooltip: tx('Download'),
+                  avatar: const Icon(Icons.download_rounded, size: 16),
                   label: Text('${a.fileName} · ${TicketStrings.fileSize(a.size)}'),
+                  onPressed: () => _download(context, ref, a),
                 ),
             ],
           ),
@@ -165,7 +198,7 @@ class _Steps extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                tx(TicketStrings.stepLabel(s)),
+                tx(TicketStrings.statusLabel(s)),
                 style: t.labelSmall?.copyWith(
                   color: s == current ? scheme.onPrimary : scheme.onSurfaceVariant,
                   fontWeight: s == current ? FontWeight.w700 : null,
@@ -226,7 +259,7 @@ class _EventTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final time = SyncStrings.time(event.createdAt);
+    final time = TicketStrings.when(event.createdAt, DateTime.now());
 
     if (event.type == TicketEventType.statusChange) {
       return Padding(
@@ -250,8 +283,8 @@ class _EventTile extends StatelessWidget {
     final author = event.bySupport
         ? TicketStrings.team
         : event.byViewer
-            ? TicketStrings.you
-            : TicketStrings.teammate;
+        ? TicketStrings.you
+        : TicketStrings.teammate;
     final body = event.type == TicketEventType.created ? description : (event.body ?? '');
     final mine = event.byViewer;
 
@@ -315,9 +348,8 @@ class _ComposerState extends ConsumerState<_Composer> {
       ref.invalidate(ticketListProvider);
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(tx(e is ApiNetworkException ? TicketStrings.sendFailed : e.message)),
-        ));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(tx(e is ApiNetworkException ? TicketStrings.sendFailed : e.message))));
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -335,7 +367,9 @@ class _ComposerState extends ConsumerState<_Composer> {
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(border: Border(top: BorderSide(color: scheme.outlineVariant))),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: scheme.outlineVariant)),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

@@ -15,7 +15,7 @@ import '../../../core/ui/progress_bar_segmented.dart';
 import '../../../core/ui/confirm_sheet.dart';
 import '../../../core/utils/po_whatsapp_launcher.dart';
 import '../widgets/po_pdf_preview_dialog.dart';
-import 'goods_receipt_flow_screen.dart';
+import '../goods_arrival.dart';
 import 'order_tracking_timeline_screen.dart';
 import 'po_review_screen.dart';
 import '../../suppliers/screens/supplier_detail_screen.dart';
@@ -549,16 +549,14 @@ class PODetailScreen extends StatelessWidget {
                                   Icons.inventory_2_outlined,
                                   size: 18,
                                 ),
-                                label: Text(tx(strings.recordGoodsReceipt)),
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => GoodsReceiptFlowScreen(
-                                        purchaseOrder: po,
-                                      ),
-                                    ),
-                                  );
-                                },
+                                label: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    tx(goodsArrivedLabel),
+                                    maxLines: 1,
+                                  ),
+                                ),
+                                onPressed: () => openGoodsArrival(context, po),
                               ),
                             ),
                         ],
@@ -633,7 +631,16 @@ class PODetailScreen extends StatelessWidget {
                         tx('Ordered on: ${po.orderDate.day}/${po.orderDate.month}/${po.orderDate.year}'),
                         style: AppTypography.caption,
                       ),
-                      if (po.expectedDeliveryDate != null) ...[
+                      if (awaitingDeliveryText(po) case final waiting?) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          waiting,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.carob,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ] else if (po.expectedDeliveryDate != null) ...[
                         const SizedBox(height: 2),
                         Text(
                           tx('Expected Delivery: ${po.expectedDeliveryDate!.day}/${po.expectedDeliveryDate!.month}/${po.expectedDeliveryDate!.year}'),

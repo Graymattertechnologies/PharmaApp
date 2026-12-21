@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../server_address.dart';
 import '../stock_store.dart';
 import '../../api_session.dart';
 import 'package:http/http.dart' as http;
@@ -33,18 +34,7 @@ class ApiClient {
   }
   ApiClient._internal();
 
-  static String _defaultBaseUrl() {
-    if (kIsWeb) {
-      // Always use localhost for web — works on both IPv4 and IPv6 in Chrome
-      return 'http://localhost:8000/api/v1';
-    }
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8000/api/v1';
-    }
-    return 'http://127.0.0.1:8000/api/v1';
-  }
-
-  String _baseUrl = _defaultBaseUrl();
+  String _baseUrl = ServerAddress.v1;
   http.Client _client = http.Client();
   String? _authToken;
 
@@ -419,6 +409,27 @@ class ApiClient {
       body: const {},
     );
     return res is Map<String, dynamic> ? res : {};
+  }
+
+  /// Checks in the goods delivered against a purchase order. The server adds
+  /// the stock; sending the same [idempotencyKey] again does not add it twice.
+  Future<Map<String, dynamic>> receivePurchaseOrderStrict({
+    required String storeId,
+    required String poId,
+    required Map<String, dynamic> payload,
+    required String idempotencyKey,
+  }) async {
+    final res = await post(
+      'stores/$storeId/purchase-orders/$poId/receipts',
+      headers: {'X-Store-Id': storeId},
+      body: payload,
+      idempotencyKey: idempotencyKey,
+      timeout: const Duration(seconds: 20),
+    );
+    if (res is! Map<String, dynamic>) {
+      throw const ApiException('The server did not confirm the receipt.');
+    }
+    return res;
   }
 
   Future<Map<String, dynamic>> cancelPurchaseOrderStrict({

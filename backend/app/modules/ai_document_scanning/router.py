@@ -44,5 +44,5 @@ async def scan_image(
 
 @router.get("/scans", response_model=DocumentScanListResponse)
 async def list_scans(request: Request, limit: int = Query(50, ge=1, le=200)):
-    items = await _service(request).list_scans(limit)
+    items = await _service(request).list_scans(limit, store_id=await _store_of(request))
     return {"items": items, "count": len(items)}

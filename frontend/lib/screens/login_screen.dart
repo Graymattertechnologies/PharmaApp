@@ -107,9 +107,11 @@ class _LoginScreenState extends State<LoginScreen> {
         ApiSession.updateFromResponse(data);
         // Restore the language saved on the account so notifications and all
         // screens open in the owner's choice after a restart.
-        // A choice made on this device wins; otherwise use the account's.
+        // A choice made on this device wins; otherwise use the account's. On a
+        // first sign-in the account's is the one picked when the shop was made.
         final accountLanguage = ApiSession.userLanguage;
-        if (accountLanguage != null && accountLanguage.isNotEmpty && !AppLanguage.hasSavedChoice) {
+        if (accountLanguage != null && accountLanguage.isNotEmpty &&
+            (!AppLanguage.hasSavedChoice || ApiSession.onboarding['mustChangePassword'] == true)) {
           AppLanguage.set(accountLanguage);
         }
         final role = ApiSession.user['role'] as String?;
@@ -124,13 +126,15 @@ class _LoginScreenState extends State<LoginScreen> {
             MaterialPageRoute(builder: (_) => const OwnerSetupScreen()),
           );
         } else if (role == 'SUPER_ADMIN' || role == 'SHOP_OWNER') {
-          Navigator.of(context).pushReplacement(
+          // Nothing stays behind Home, so Back never leads to the sign-in pages.
+          Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(
               builder: (_) => DashboardScreen(
                 userRole: role!,
                 userName: ApiSession.user['fullName'] as String? ?? 'Account',
               ),
             ),
+            (_) => false,
           );
         } else {
           setState(() => _error = tr('noAppRole'));

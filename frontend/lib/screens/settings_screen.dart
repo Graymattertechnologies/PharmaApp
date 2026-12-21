@@ -10,9 +10,11 @@ import '../api_session.dart';
 import '../core/widgets/module_drawer.dart';
 import '../l10n/strings.dart';
 import '../utils/payments.dart';
+import '../utils/plans.dart';
 import '../utils/toast.dart';
 import '../widgets/action_required_banner.dart';
 import '../widgets/app_shell.dart';
+import 'plans_screen.dart';
 import 'reminder_settings_screen.dart';
 import '../l10n/catalog.dart';
 
@@ -48,9 +50,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<dynamic> _sessions = [];
   String _selectedLanguage = AppLanguage.current;
   bool _isSavingLanguage = false;
-  List<dynamic> _plans = [];
-  String _currentPlan = '';
-  bool _isSavingPlan = false;
+  List<Map<String, dynamic>> _plans = [];
+  Map<String, dynamic>? _currentPlan;
+  bool _plansFailed = false;
 
   // Owner payment setup (UPI + QR) and profile photo.
   final _upiIdController = TextEditingController();
@@ -71,7 +73,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     _profileImage = ApiSession.user['profileImage'] as String?;
     _loadSessions();
-    _loadPlans();
+    if (!_isAdmin) _loadPlans();
     if (_isOwner) _loadShopPaymentSettings();
   }
 
@@ -241,81 +243,106 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final response = await http
           .get(Uri.parse('$_apiBaseUrl/api/plans'), headers: ApiSession.headers)
           .timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) return;
+      if (response.statusCode != 200) {
+        throw Exception('plans ${response.statusCode}');
+      }
       if (!mounted) return;
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       setState(() {
-        _plans = data['plans'] as List<dynamic>? ?? [];
-        _currentPlan = data['currentPlan']?.toString() ?? '';
+        _plans = (data['plans'] as List).cast<Map<String, dynamic>>();
+        _currentPlan = data['current'] as Map<String, dynamic>?;
+        _plansFailed = _currentPlan == null;
       });
-    } catch (_) {
-      // Plan catalog is optional chrome; never block settings over it.
+    } catch (error) {
+      debugPrint('Could not load plan: $error');
+      if (mounted) setState(() => _plansFailed = true);
     }
   }
 
-  Future<void> _changePlan(String planId) async {
-    if (_isSavingPlan) return;
-    setState(() => _isSavingPlan = true);
-    try {
-      final response = await http
-          .post(
-            Uri.parse('$_apiBaseUrl/api/plans/select'),
-            headers: ApiSession.headers,
-            body: jsonEncode({'plan': planId}),
-          )
-          .timeout(const Duration(seconds: 8));
-      if (!mounted) return;
-      if (response.statusCode == 200) {
-        setState(() => _currentPlan = planId);
-        ApiSession.plan = planId;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tx('Plan changed to ${planId.toLowerCase()}'))),
-        );
-      } else {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              tx(data['message']?.toString() ?? 'Could not change plan'),
-            ),
+  /// Owners see their plan here; only the Super Admin changes it.
+  Widget _buildPlanCard() {
+    const icon = Icon(Icons.workspace_premium_outlined);
+    if (_isAdmin) {
+      return Card(
+        child: ListTile(
+          key: const Key('settings_plans'),
+          leading: icon,
+          title: Text(tx('Plans')),
+          subtitle: Text(tx('Prices, limits and features for pharmacy owners')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const PlansScreen()),
           ),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tx('Connection error. Try again.'))),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isSavingPlan = false);
+        ),
+      );
     }
-  }
-
-  void _openPlanPicker() {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text(tx('Choose a plan')),
+    final current = _currentPlan;
+    if (current == null) {
+      return Card(
+        child: ListTile(
+          leading: icon,
+          title: Text(tx(tr('plan'))),
+          subtitle: Text(
+            tx(_plansFailed ? 'Could not load your plan' : 'Loading plan...'),
+          ),
+          trailing: _plansFailed ? const Icon(Icons.refresh) : null,
+          onTap: _plansFailed ? _loadPlans : null,
+        ),
+      );
+    }
+    final plan = current['plan'] as Map<String, dynamic>;
+    final ends = planDate(current['expiresAt']);
+    final others = [
+      for (final other in _plans)
+        if (other['id'] != plan['id']) other,
+    ];
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        key: const Key('settings_my_plan'),
+        shape: const Border(),
+        leading: icon,
+        title: Text('${tx(tr('plan'))}: ${tx(plan['name'].toString())}'),
+        subtitle: Text(
+          ends.isEmpty
+              ? planPrice(plan)
+              : tx(current['expired'] == true ? 'Ended on $ends' : 'Valid until $ends'),
+          style: current['expired'] == true
+              ? const TextStyle(color: Color(0xFFB91C1C))
+              : null,
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final plan in _plans)
-            ListTile(
-              leading: (plan['id']?.toString() ?? '') == _currentPlan
-                  ? const Icon(Icons.check_circle, color: Color(0xFF1F7A45))
-                  : const Icon(Icons.radio_button_unchecked),
-              title: Text('${plan['name']} · ₹${plan['priceInr']}/month'),
-              subtitle: Text(
-                tx((plan['features'] as List<dynamic>?)?.join(' · ') ?? ''),
-                style: const TextStyle(fontSize: 12),
-              ),
-              onTap: () {
-                Navigator.of(dialogContext).pop();
-                _changePlan(plan['id']?.toString() ?? '');
-              },
+          Text(
+            planPrice(plan),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          PlanPoints(plan: plan),
+          if (plan['maxMedicines'] != null)
+            Text(
+              tx('Medicines used: ${current['medicinesUsed']} of ${plan['maxMedicines']}'),
             ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(tx('Close')),
+          if (others.isNotEmpty) ...[
+            const Divider(height: 24),
+            Text(
+              tx('Other plans'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            for (final other in others)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '${tx(other['name'].toString())} · ${planPrice(other)} · ${planLimit(other)}',
+                ),
+              ),
+          ],
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).pushNamed('/support'),
+            icon: const Icon(Icons.support_agent_outlined),
+            label: Text(tx('Contact support to change plan')),
           ),
         ],
       ),
@@ -928,6 +955,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _buildPaymentSettingsCard(),
           ],
           const SizedBox(height: 8),
+          _buildPlanCard(),
+          const SizedBox(height: 8),
           _buildLanguageCard(),
           const SizedBox(height: 8),
           ExpansionTile(
@@ -1026,26 +1055,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               setState(() => _notificationSoundsEnabled = value);
               ApiSession.notificationSoundsEnabled = value;
             },
-          ),
-          // Subscription plan: owners pick from the catalog; the plan is
-          // stored server-side and validated (never free-form).
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.workspace_premium_outlined),
-              title: Text(tx(tr('plan'))),
-              subtitle: Text(
-                tx(_currentPlan.isEmpty
-                    ? 'Loading plan...'
-                    : tx('Current: $_currentPlan · Tap to change')),
-              ),
-              trailing: _isSavingPlan
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.chevron_right),
-              onTap: _plans.isEmpty ? null : _openPlanPicker,
-            ),
           ),
           ExpansionTile(
             leading: const Icon(Icons.lock_outline),
@@ -1155,6 +1164,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!widget.embedded) {
       return AppShell(
         selectedTab: _isAdmin ? AppTab.settings : AppTab.none,
+        showProfileButton: false,
         body: settingsBody,
       );
     }

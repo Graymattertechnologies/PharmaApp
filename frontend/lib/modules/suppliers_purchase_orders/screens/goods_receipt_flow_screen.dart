@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../api_session.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../models/goods_receipt.dart';
@@ -43,7 +44,7 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
   final SupplierPOProvider _provider = SupplierPOProvider();
 
   final TextEditingController _invoiceNumCtrl = TextEditingController();
-  final TextEditingController _verifiedByCtrl = TextEditingController(text: 'Aditya (Pharmacist)');
+  final TextEditingController _verifiedByCtrl = TextEditingController(text: ApiSession.signedInName);
   final TextEditingController _notesCtrl = TextEditingController();
 
   final List<_LineReceiptState> _lineStates = [];
@@ -59,8 +60,9 @@ class _GoodsReceiptFlowScreenState extends State<GoodsReceiptFlowScreen> {
           poItem: it,
           receivedCtrl: TextEditingController(text: remaining.toString()),
           damagedCtrl: TextEditingController(text: '0'),
-          batchCtrl: TextEditingController(text: it.batchId ?? 'BAT-${DateTime.now().year % 100}X'),
-          expiryCtrl: TextEditingController(text: '${DateTime.now().year + 2}-12'),
+          // Empty on purpose: read them off the pack or the bill.
+          batchCtrl: TextEditingController(),
+          expiryCtrl: TextEditingController(),
           reasonCtrl: TextEditingController(),
         ),
       );

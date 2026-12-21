@@ -235,28 +235,6 @@ def test_low_stock_endpoints_require_configured_database():
         app.state.db = previous_db
 
 
-def test_reconciliation_reports_inventory_service_unavailable():
-    previous_db = getattr(app.state, "db", None)
-    try:
-        with TestClient(app) as client:
-            app.state.db = make_fake_db()
-            response = client.get(
-                "/api/v1/stores/store_test/inventory/reconciliation"
-            )
-
-        assert response.status_code == 503
-        assert (
-            response.json()["detail"]["code"]
-            == "INVENTORY_SERVICE_UNAVAILABLE"
-        )
-        assert (
-            "No stock was changed"
-            in response.json()["detail"]["message"]
-        )
-    finally:
-        app.state.db = previous_db
-
-
 def test_low_stock_lists_products_at_or_below_threshold():
     previous_db = getattr(app.state, "db", None)
     try:

@@ -23,6 +23,31 @@ class MockCursor:
         params = list(params) if params else []
         sql_clean = " ".join(sql.strip().split())
 
+        # DELETE FROM purchase_invoices (only bills that were never confirmed)
+        if sql_clean.startswith("DELETE FROM purchase_invoices "):
+            inv_id, store_id, states = params[0], params[1], {str(x).upper() for x in params[2]}
+            inv = self.pool.invoices.get(inv_id)
+            class Col:
+                def __init__(self, name): self.name = name
+            self.description = [Col("id"), Col("ocr_image_url"), Col("file_path")]
+            self._rows = []
+            self._idx = 0
+            if (
+                inv
+                and inv.get("store_id") == store_id
+                and str(inv.get("payment_status") or "").upper() not in states
+                and str(inv.get("status") or "").upper() not in states
+                and not inv.get("confirmed_at")
+                and not inv.get("stock_posted_at")
+            ):
+                del self.pool.invoices[inv_id]
+                self.pool.items = [
+                    it for it in self.pool.items
+                    if it.get("invoice_id") != inv_id and it.get("purchase_invoice_id") != inv_id
+                ]
+                self._rows = [[inv_id, inv.get("ocr_image_url"), inv.get("file_path")]]
+            return
+
         # INSERT INTO purchase_invoices
         if "INSERT INTO purchase_invoices" in sql_clean:
             import re

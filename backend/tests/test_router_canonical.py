@@ -19,10 +19,7 @@ def test_canonical_router_registered_once() -> None:
 
     # Verify core module prefixes are mounted
     assert "/api/v1/products" in api_v1_routes
-    assert "/api/v1/products/search" in api_v1_routes
-    assert "/api/v1/products/convert" in api_v1_routes
     assert "/api/v1/stores/{store_id}/inventory/connectivity" in api_v1_routes
-    assert "/api/v1/stores/{store_id}/inventory/{product_id}/batches" in api_v1_routes
     assert "/api/v1/stores/{store_id}/inventory/receive" in api_v1_routes
     assert "/api/v1/stores/{store_id}/inventory/deduct" in api_v1_routes
     assert "/api/v1/stores/{store_id}/suppliers" in api_v1_routes

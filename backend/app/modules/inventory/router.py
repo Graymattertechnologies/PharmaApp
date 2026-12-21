@@ -74,16 +74,6 @@ async def bulk_create_items(
     return serialize(result)
 
 
-@router.get("/stock-summary")
-async def stock_summary(
-    storeId: str | None = Query(default=None),
-    user: dict[str, Any] = Depends(get_current_user),
-    db: Any = Depends(get_db),
-) -> Any:
-    store_id = await resolve_store_id(db, user, storeId)
-    return serialize(await service.stock_summary(db, store_id))
-
-
 @router.get("/templates")
 async def list_templates(
     _user: dict[str, Any] = Depends(get_current_user),

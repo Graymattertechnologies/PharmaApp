@@ -13,17 +13,11 @@ from app.modules.catalogue_search_units.schemas import (
     MedicineCreate,
     MedicineOut,
     MedicineUpdate,
-    UnitConversionRequest,
-    UnitConversionResponse,
 )
 from app.modules.catalogue_search_units.service import (
     CatalogueError,
     CatalogueService,
     ConversionError,
-    loose_unit_price,
-    rank_medicines,
-    packs_to_units,
-    units_to_packs,
 )
 
 router = APIRouter(prefix="/products", tags=["Medicine Catalogue (Module 3)"])
@@ -49,7 +43,7 @@ async def _shop(request: Request) -> ShopCatalogue | None:
     creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=auth[7:].strip())
     user = await get_current_user(request, creds)
     requested = request.query_params.get("storeId")
-    if user.get("role") != "SHOP_OWNER" and not requested:
+    if user.get("role") != "SHOP_OWNER" and not requested and not user.get("storeId"):
         return None
     store_id = await resolve_store_id(db, user, requested)
     return ShopCatalogue(db, store_id)
@@ -86,57 +80,6 @@ async def list_medicines(
     service = _get_service(request)
     docs = await service.list_medicines(status=status, scope=scope, category=category, form=form, limit=limit)
     return docs
-
-
-@router.get("/search", response_model=List[MedicineOut])
-async def search_medicines(
-    request: Request,
-    q: Optional[str] = Query(default=None, description="Search by name, generic name, product ID or manufacturer"),
-    status: str = Query(default="active"),
-    scope: Optional[str] = Query(default=None),
-    category: Optional[str] = Query(default=None),
-    form: Optional[str] = Query(default=None),
-    limit: int = Query(default=50, ge=1, le=100),
-):
-    shop = await _shop(request)
-    if shop is not None:
-        meds = await shop.list(status=status, category=category, form=form)
-        if q and q.strip():
-            meds = rank_medicines(meds, q)
-        return meds[:limit]
-    service = _get_service(request)
-    return await service.search_medicines(query=q, status=status, scope=scope, category=category, form=form, limit=limit)
-
-
-@router.post("/convert", response_model=UnitConversionResponse)
-async def convert_units(body: UnitConversionRequest):
-    """Utility endpoint for other modules (POS, PO, Sales Scanning) to convert packs and units."""
-    try:
-        if body.from_unit.lower() == "pack":
-            converted = packs_to_units(body.quantity, body.factor)
-            price_each = float(loose_unit_price(body.pack_price, body.factor)) if body.pack_price else None
-            return UnitConversionResponse(
-                input_quantity=body.quantity,
-                converted_quantity=converted,
-                packs=body.quantity,
-                loose_units=converted,
-                loose_unit_price=price_each,
-                summary_text=f"{body.quantity} packs = {converted} base units (factor: {body.factor})",
-            )
-        else:
-            packs, remainder = units_to_packs(body.quantity, body.factor)
-            price_each = float(loose_unit_price(body.pack_price, body.factor)) if body.pack_price else None
-            summary = f"{packs} packs + {remainder} loose units" if remainder else f"{packs} packs"
-            return UnitConversionResponse(
-                input_quantity=body.quantity,
-                converted_quantity=packs,
-                packs=packs,
-                loose_units=remainder,
-                loose_unit_price=price_each,
-                summary_text=summary,
-            )
-    except ConversionError as e:
-        raise HTTPException(status_code=422, detail=str(e))
 
 
 @router.get("/{product_id}", response_model=MedicineOut)

@@ -9,7 +9,10 @@ import 'shop_details_screen.dart';
 import '../l10n/catalog.dart';
 
 class ShopListScreen extends StatefulWidget {
-  const ShopListScreen({super.key});
+  const ShopListScreen({super.key, this.initialStatus = 'ALL'});
+
+  /// ALL, ACTIVE, PENDING or SUSPENDED.
+  final String initialStatus;
 
   @override
   State<ShopListScreen> createState() => _ShopListScreenState();
@@ -23,7 +26,7 @@ class _ShopListScreenState extends State<ShopListScreen> {
 
   final _searchController = TextEditingController();
   List<Map<String, dynamic>> _shops = [];
-  String _status = 'ALL';
+  late String _status = widget.initialStatus;
   int _page = 1;
   int _pageSize = 20;
   int _total = 0;
@@ -242,8 +245,9 @@ class _ShopCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shopName = shop['name'] ?? 'Unknown Shop';
+    final shopName = (shop['shopName'] ?? 'Unknown Shop').toString();
     final shopId = shop['_id']?.toString() ?? '';
+    final status = shop['status']?.toString() ?? '';
 
     return Card(
       key: ValueKey(shop['_id']),
@@ -291,6 +295,8 @@ class _ShopCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (status.isNotEmpty && status != 'ACTIVE')
+                Text(tx(status), style: Theme.of(context).textTheme.labelSmall),
             ],
           ),
         ),

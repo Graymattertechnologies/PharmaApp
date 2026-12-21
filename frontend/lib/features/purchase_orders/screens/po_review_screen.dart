@@ -53,19 +53,7 @@ class _POReviewScreenState extends State<POReviewScreen> {
   int get _totalUnits =>
       widget.items.fold(0, (sum, item) => sum + item.orderedQuantity);
 
-  List<String> _candidateStoreIds() {
-    final ownerStore = (ApiSession.user['ownerStoreId'] ??
-            ApiSession.user['storeId'] ??
-            '')
-        .toString()
-        .trim();
-    final cfgStore = AppConfig.storeId.trim();
-    return <String>{
-      if (ownerStore.isNotEmpty && ownerStore != 's1') ownerStore,
-      'main_store',
-      if (cfgStore.isNotEmpty && cfgStore != 's1') cfgStore,
-    }.toList(growable: false);
-  }
+  List<String> _candidateStoreIds() => [AppConfig.storeId];
 
   Map<String, dynamic> _buildBackendPayload() {
     return {
@@ -83,6 +71,8 @@ class _POReviewScreenState extends State<POReviewScreen> {
           .toList(),
       if (widget.notes != null && widget.notes!.trim().isNotEmpty)
         'notes': widget.notes!.trim(),
+      if (widget.expectedDeliveryDate case final date?)
+        'expected_delivery_date': date.toIso8601String().substring(0, 10),
     };
   }
 
@@ -303,8 +293,16 @@ class _POReviewScreenState extends State<POReviewScreen> {
           children: [
             Expanded(
               child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
                 onPressed: _isSubmitting ? null : _saveDraft,
-                child: Text(tx(strings.saveAsDraft)),
+                // One line, shrinking for longer translations.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(tx(strings.saveAsDraft), maxLines: 1),
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -313,10 +311,14 @@ class _POReviewScreenState extends State<POReviewScreen> {
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 48),
+                  foregroundColor: Colors.white,
                   backgroundColor: AppColors.matcha,
                 ),
                 icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
-                label: Text(tx('Confirm & Place Order')),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(tx('Confirm & Place Order'), maxLines: 1),
+                ),
                 onPressed: _isSubmitting ? null : _confirmAndSendOrder,
               ),
             ),
@@ -389,10 +391,12 @@ class _POReviewScreenState extends State<POReviewScreen> {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    tx('Phone: +91 ${widget.supplier.phone}'),
-                    style: AppTypography.body,
-                  ),
+                  // Suppliers added from a bill have no phone yet.
+                  if (widget.supplier.phone.trim().isNotEmpty)
+                    Text(
+                      tx('Phone: +91 ${widget.supplier.phone}'),
+                      style: AppTypography.body,
+                    ),
                   if (widget.supplier.contactPerson != null)
                     Text(
                       tx('Contact Person: ${widget.supplier.contactPerson}'),
@@ -462,10 +466,13 @@ class _POReviewScreenState extends State<POReviewScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  tx('Line Items (${widget.items.length})'),
-                  style: AppTypography.section,
+                Flexible(
+                  child: Text(
+                    tx('Line Items (${widget.items.length})'),
+                    style: AppTypography.section,
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   tx('$_totalUnits Total Units'),
                   style: AppTypography.caption.copyWith(
@@ -612,10 +619,13 @@ class _POReviewScreenState extends State<POReviewScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              tx('Estimated Order Total'),
-                              style: AppTypography.bodyStrong,
+                            Flexible(
+                              child: Text(
+                                tx('Estimated Order Total'),
+                                style: AppTypography.bodyStrong,
+                              ),
                             ),
+                            const SizedBox(width: 8),
                             MoneyText(
                               amountInRupees: _subtotal,
                               style: AppTypography.tabularNumbersLarge.copyWith(

@@ -290,12 +290,6 @@ def test_sql_expiry_buckets_and_segregation(sql_test_client: TestClient):
         },
     )
 
-    # Fetch buckets
-    buckets_res = sql_test_client.get(f"/api/v1/stores/{store_id}/inventory/expiry-buckets")
-    assert buckets_res.status_code == 200
-    buckets = buckets_res.json()
-    assert len(buckets["buckets"]) == 5
-
     # Segregate expired lot
     seg_res = sql_test_client.post(
         f"/api/v1/stores/{store_id}/batches/EXP-LOT-99/segregate-expired",
@@ -426,11 +420,3 @@ def test_sql_low_stock_alerts_and_thresholds(sql_test_client: TestClient):
     cfg = set_thresh.json()
     assert cfg["reorder_point"] == 60.0
     assert cfg["safety_stock_level"] == 25.0
-
-    # Fetch alert - product has 0 stock so should be OUT_OF_STOCK
-    alerts_res = sql_test_client.get(f"/api/v1/stores/{store_id}/inventory/low-stock-alerts")
-    assert alerts_res.status_code == 200
-    alerts = alerts_res.json()
-    item = next(a for a in alerts["alerts"] if a["product_id"] == prod_id)
-    assert item["severity"] == "OUT_OF_STOCK"
-    assert item["suggested_reorder_quantity"] >= 120.0

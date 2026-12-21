@@ -54,6 +54,10 @@ def get_repository(
 
 
 async def require_store_access(store_id: str, request: Request) -> AuthContext:
+    # Set by app.common.shop_guard, which has already checked the shop.
+    signed_in = getattr(request.state, "signed_in", None)
+    if signed_in is not None:
+        return AuthContext(user_id=str(signed_in["sub"]), store_id=store_id, role="owner")
     provider = getattr(request.app.state, "store_access_provider", None)
     if provider is not None:
         context = await provider.authorize(
@@ -89,6 +93,12 @@ async def get_store_profile(store_id: str, request: Request) -> StoreProfile:
         if profile is None:
             raise ApiError(404, "Store not found", "STORE_NOT_FOUND")
         return profile
+    pool = getattr(request.app.state, "pg_pool", None)
+    if pool is not None:
+        name = await pool.fetchval("SELECT shop_name FROM shops WHERE id::text = $1", store_id)
+        if name is None:
+            raise ApiError(404, "Store not found", "STORE_NOT_FOUND")
+        return StoreProfile(store_id=store_id, name=name)
     name = request.headers.get("X-Store-Name", "Pharmacy")
     return StoreProfile(store_id=store_id, name=name)
 

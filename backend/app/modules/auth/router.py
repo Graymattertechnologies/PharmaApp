@@ -37,14 +37,6 @@ async def logout(
     return {"message": "Signed out"}
 
 
-@router.get("/me")
-async def me(
-    user: dict[str, Any] = Depends(get_current_user),
-    db: Any = Depends(get_db),
-) -> Any:
-    return serialize(await service.me(db, str(user["sub"])))
-
-
 @router.post("/owner/change-temporary-password")
 async def change_temporary_password(
     payload: ChangeTemporaryPasswordIn,

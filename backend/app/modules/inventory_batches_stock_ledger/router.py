@@ -4,7 +4,7 @@ Exclusively powered by PostgreSQL / relational SQLAlchemy async sessions and
 Authoritative InventoryService for cross-module inward/outward ledger integration.
 """
 
-from typing import Any, List, Optional
+from typing import Any, Optional
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request, status
 
@@ -21,27 +21,20 @@ from app.modules.inventory_batches_stock_ledger.models import (
     BatchCreate,
     BatchResponse,
     DisposeQuarantinedRequest,
-    ExpiryBucketResponse,
-    ExpiryTier,
     FefoAllocationPreviewRequest,
     FefoAllocationPreviewResponse,
     FefoDispenseRequest,
     FefoDispenseResponse,
     InventoryListResponse,
-    InventorySummaryMetrics,
-    LowStockAlertsResponse,
     MovementType,
     ProductThresholdConfig,
     ReturnToSupplierRequest,
     ReversalRequest,
     SegregateExpiredRequest,
     SourceDocumentType,
-    StockAlertSeverity,
     StockTransactionCreate,
     StockTransactionResponse,
     TransactionListResponse,
-    UnitConversionRequest,
-    UnitConversionResponse,
     UpdateThresholdsRequest,
 )
 from app.modules.inventory_batches_stock_ledger.schemas import (
@@ -173,18 +166,6 @@ async def list_transactions(
         )
 
 
-@router.get("/inventory/summary", response_model=InventorySummaryMetrics)
-async def get_inventory_summary(
-    store_id: str,
-    request: Request,
-) -> InventorySummaryMetrics:
-    """Aggregate KPI metrics for inventory dashboard."""
-    session_factory = get_session_factory()
-    async with session_factory() as session:
-        repo = InventorySqlRepository(session)
-        return await repo.get_inventory_summary(store_id)
-
-
 # ==============================================================================
 # Phase 4 Mutation Endpoints
 # ==============================================================================
@@ -269,45 +250,6 @@ STANDARD_CONVERSIONS = {
 }
 
 
-@router.post("/inventory/conversions", response_model=UnitConversionResponse)
-async def convert_units(
-    store_id: str,
-    payload: UnitConversionRequest,
-    request: Request,
-) -> UnitConversionResponse:
-    """Phase 5: Convert packaging units into primary dispensing base units."""
-    from_u = payload.from_unit.upper().strip()
-    to_u = payload.to_unit.upper().strip()
-
-    if from_u == to_u:
-        factor = 1.0
-        note = "Identical units (1:1 conversion)"
-    elif payload.custom_factor is not None and float(payload.custom_factor) > 0:
-        factor = float(payload.custom_factor)
-        note = f"Applied custom conversion factor: {factor}x"
-    elif (from_u, to_u) in STANDARD_CONVERSIONS:
-        factor = STANDARD_CONVERSIONS[(from_u, to_u)]
-        note = "Applied standard pharmacy packaging conversion multiplier"
-    else:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "code": "UNSUPPORTED_CONVERSION",
-                "message": f"Cannot convert '{from_u}' to '{to_u}' without a custom conversion factor",
-            },
-        )
-
-    converted_qty = round(payload.quantity * factor, 3)
-    return UnitConversionResponse(
-        from_unit=from_u,
-        to_unit=to_u,
-        entered_quantity=payload.quantity,
-        conversion_factor=factor,
-        converted_quantity=converted_qty,
-        notes=note,
-    )
-
-
 @router.post("/inventory/fefo-preview", response_model=FefoAllocationPreviewResponse)
 async def preview_fefo_allocation(
     store_id: str,
@@ -350,19 +292,6 @@ async def fefo_dispense(
 # ==============================================================================
 # Phase 6 Expiry & Returns Endpoints
 # ==============================================================================
-
-
-@router.get("/inventory/expiry-buckets", response_model=ExpiryBucketResponse)
-async def get_expiry_buckets(
-    store_id: str,
-    request: Request,
-    tier: Optional[ExpiryTier] = Query(None, description="Optional filter for specific expiry tier"),
-) -> ExpiryBucketResponse:
-    """Phase 6: Expiry bucket tracking with 5-tier classification."""
-    session_factory = get_session_factory()
-    async with session_factory() as session:
-        repo = InventorySqlRepository(session)
-        return await repo.get_expiry_buckets(store_id, tier=tier.value if tier else None)
 
 
 @router.post("/batches/{batch_id}/segregate-expired", response_model=StockTransactionResponse, status_code=status.HTTP_201_CREATED)
@@ -410,19 +339,6 @@ async def return_to_supplier(
 # ==============================================================================
 # Phase 7 Thresholds & Low-Stock Endpoints
 # ==============================================================================
-
-
-@router.get("/inventory/low-stock-alerts", response_model=LowStockAlertsResponse)
-async def get_low_stock_alerts(
-    store_id: str,
-    request: Request,
-    severity: Optional[StockAlertSeverity] = Query(None, description="Filter alerts by severity"),
-) -> LowStockAlertsResponse:
-    """Phase 7: Fetch low stock alerts with replenishment recommendations."""
-    session_factory = get_session_factory()
-    async with session_factory() as session:
-        repo = InventorySqlRepository(session)
-        return await repo.get_low_stock_alerts(store_id, severity=severity.value if severity else None)
 
 
 @router.get("/inventory/thresholds/{product_id}", response_model=ProductThresholdConfig)
@@ -598,17 +514,6 @@ async def reconcile_inventory(
 ):
     svc = _get_service(request)
     return await svc.reconcile_store(store_id)
-
-
-@router.get("/inventory/{product_id}/batches", response_model=List[BatchBalance])
-async def list_m7_product_batches(
-    store_id: str,
-    product_id: str,
-    request: Request,
-):
-    svc = _get_service(request)
-    batches = await svc.get_available_batches(store_id, product_id)
-    return [BatchBalance(**b) for b in batches]
 
 
 @router.get("/inventory/{product_id}/balance", response_model=ProductStockBalance)

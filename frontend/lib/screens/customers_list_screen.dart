@@ -252,7 +252,6 @@ class _CustomersListScreenState extends State<CustomersListScreen>
           tx(strings.customers),
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
-        actions: [NotificationBell(strings: strings, onOpenRefill: (_) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RefillsDueScreen())), onOpenDue: (_) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RefillsDueScreen())), onOpenCustomer: (id) => ReminderNotificationActions.openCustomerProfile(context, AppScope.of(context).api, id), onFixNumber: (id) => ReminderNotificationActions.openCustomerProfile(context, AppScope.of(context).api, id, editPhone: true), onCall: (id) => ReminderNotificationActions.call(context, AppScope.of(context).api, id))],
       ),
       body: Column(
         children: [

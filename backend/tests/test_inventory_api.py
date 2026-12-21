@@ -242,17 +242,3 @@ def test_get_stock_transactions_ledger(live_client: TestClient, seed_test_data) 
     f_data = filtered.json()
     assert f_data["total"] == 2
     assert all(i["movement_type"] == "PURCHASE_IN" for i in f_data["items"])
-
-
-def test_get_inventory_summary_metrics(live_client: TestClient, seed_test_data) -> None:
-    """GET /stores/{store_id}/inventory/summary calculates high-level KPI cards."""
-    response = live_client.get("/api/v1/stores/test-store-p3/inventory/summary")
-    assert response.status_code == 200
-    summary = response.json()
-
-    assert summary["store_id"] == "test-store-p3"
-    assert summary["total_products"] == 2
-    assert summary["in_stock_units"] == 155.0  # 50 + 100 + 5
-    assert summary["active_batches"] == 2      # 2 Dolo batches active
-    assert summary["expired_batches"] == 1     # 1 Azithral batch expired
-    assert summary["low_stock_items"] == 1     # Azithral (5 units <= 20)

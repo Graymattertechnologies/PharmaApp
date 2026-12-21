@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiSession {
@@ -11,12 +12,74 @@ class ApiSession {
 
   static String? accessToken;
   static String? refreshToken;
-  static Map<String, dynamic> user = {};
+  static Map<String, dynamic> _user = {};
+  static Map<String, dynamic> get user => _user;
+  static set user(Map<String, dynamic> value) {
+    _user = value;
+    _applyOpenShop();
+  }
+
+  /// The shop a Super Admin has opened. They have no shop of their own, so
+  /// shop screens work on this one; see [openShop].
+  static String? _openShopId;
+  static String? _openShopUserId;
+  static String? get openShopId => isSuperAdmin ? _openShopId : null;
+
+  /// Name of the shop in use, once known.
+  static String? shopName;
+
+  /// Changes when someone signs in or out, or a Super Admin opens another
+  /// shop. Anything that keeps shop data in memory must drop it then.
+  static final ValueNotifier<String> shopInUse = ValueNotifier<String>('');
+
+  static bool get isSignedIn => accessToken != null;
+  static bool get isSuperAdmin => _user['role']?.toString() == 'SUPER_ADMIN';
+  static String get _userId => (_user['_id'] ?? _user['id'] ?? '').toString();
+
+  /// Name recorded on work done by the signed-in person.
+  static String get signedInName {
+    for (final key in const ['fullName', 'emailNormalized', 'phone']) {
+      final value = _user[key]?.toString().trim() ?? '';
+      if (value.length >= 2) return value;
+    }
+    return 'Shop owner';
+  }
+
+  static void openShop(String id, String name) {
+    if (!isSuperAdmin) return;
+    _openShopId = id;
+    _openShopUserId = _userId;
+    shopName = name;
+    _applyOpenShop();
+  }
+
+  static void closeShop() {
+    if (_openShopId == null) return;
+    _openShopId = null;
+    _openShopUserId = null;
+    shopName = null;
+    _user = {..._user}..remove('ownerStoreId');
+    _applyOpenShop();
+  }
+
+  static void _applyOpenShop() {
+    if (_openShopId != null && (!isSuperAdmin || _openShopUserId != _userId)) {
+      _openShopId = null;
+      _openShopUserId = null;
+      shopName = null;
+    }
+    if (_openShopId != null) _user = {..._user, 'ownerStoreId': _openShopId};
+    final inUse = _user.isEmpty ? '' : '$_userId|${_user['ownerStoreId'] ?? ''}';
+    if (inUse != shopInUse.value) {
+      if (_openShopId == null) shopName = null;
+      shopInUse.value = inUse;
+    }
+  }
+
   static Map<String, dynamic> onboarding = {};
   static bool notificationsEnabled = true;
   static bool notificationSoundsEnabled = true;
   static String? userLanguage;
-  static String? plan;
 
   /// Renews the sign-in shortly before the access token expires. The token
   /// lasts 15 minutes; without this every screen that needs sign-in (the
@@ -28,6 +91,7 @@ class ApiSession {
   static Map<String, String> get headers => {
     'Content-Type': 'application/json',
     if (accessToken != null) 'Authorization': 'Bearer $accessToken',
+    if (openShopId != null) 'X-Acting-Store': openShopId!,
   };
 
   static void updateFromResponse(Map<String, dynamic> response) {
@@ -36,7 +100,6 @@ class ApiSession {
     user = response['user'] as Map<String, dynamic>? ?? {};
     onboarding = response['onboarding'] as Map<String, dynamic>? ?? {};
     userLanguage = user['language'] as String?;
-    plan = user['plan'] as String?;
     _scheduleRefresh((response['expiresIn'] as num?)?.toInt());
   }
 
@@ -93,6 +156,5 @@ class ApiSession {
     notificationsEnabled = true;
     notificationSoundsEnabled = true;
     userLanguage = null;
-    plan = null;
   }
 }

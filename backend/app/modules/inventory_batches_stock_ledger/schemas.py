@@ -49,7 +49,7 @@ class InwardItemInput(BaseModel):
     batch_number: str = Field(..., min_length=1)
     expiry_date: str = Field(..., description="Expiry date formatted YYYY-MM or YYYY-MM-DD")
     quantity_entered: int = Field(..., ge=1, description="Quantity in entered pack unit")
-    unit_entered: str = Field(default="strip")
+    unit_entered: Optional[str] = Field(default=None, description="Pack unit; when missing, the medicine's own unit")
     damaged_or_short: int = Field(default=0, ge=0)
     supplier_name: Optional[str] = None
     purchase_rate_paise: Optional[int] = None

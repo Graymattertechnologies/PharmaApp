@@ -862,6 +862,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(double.infinity, 48),
+                    foregroundColor: Colors.white,
                     backgroundColor: AppColors.matchaDeep,
                   ),
                   onPressed: () => setState(() => _viewMode = 2),
@@ -1376,6 +1377,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                 flex: 2,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
+                    foregroundColor: Colors.white,
                     backgroundColor: AppColors.matchaDeep,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),

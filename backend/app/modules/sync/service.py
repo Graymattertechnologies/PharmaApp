@@ -5,35 +5,11 @@ operation carries a ``clientRef`` so replaying the same queue never double
 applies a movement.
 """
 
-from datetime import datetime, timezone
 from typing import Any
 
 from app.core.errors import ApiError
 from app.db.postgres import get_pg_connection
 from app.modules.inventory import service as inventory
-
-
-async def state(db: Any, store_id: str) -> dict[str, Any]:
-    pool = await get_pg_connection(db)
-    counts = {}
-    for table, column in (
-        # Stock lines now live in the single stock list (one row per batch).
-        ("batches", "store_id"),
-        ("bills", "store_id"),
-        ("customers", "store_id"),
-        ("prescriptions", "shop_id"),
-        ("notifications", "store_id"),
-    ):
-        row = await pool.fetchrow(
-            f"SELECT COUNT(*) AS total FROM {table} WHERE {column} = $1", store_id
-        )
-        counts["inventory_items" if table == "batches" else table] = int(row["total"]) if row else 0
-    return {
-        "serverTime": datetime.now(timezone.utc),
-        "storeId": store_id,
-        "counts": counts,
-        "schemaVersion": 1,
-    }
 
 
 async def push(db: Any, store_id: str, actor_id: str, operations: list[dict[str, Any]]) -> dict[str, Any]:

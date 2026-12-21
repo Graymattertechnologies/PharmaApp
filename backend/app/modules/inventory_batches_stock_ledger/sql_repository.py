@@ -35,20 +35,13 @@ from app.modules.inventory_batches_stock_ledger.models import (
     BatchCreate,
     BatchResponse,
     BatchTable,
-    ExpiryBatchItem,
-    ExpiryBucketResponse,
-    ExpiryBucketSummary,
-    ExpiryTier,
     FefoAllocationPreviewRequest,
     FefoAllocationPreviewResponse,
     FefoBatchAllocation,
     FefoDispenseRequest,
     FefoDispenseResponse,
     InventoryListResponse,
-    InventorySummaryMetrics,
     InventoryThresholdTable,
-    LowStockAlertItem,
-    LowStockAlertsResponse,
     MovementType,
     ProductInventorySummary,
     ProductThresholdConfig,
@@ -58,7 +51,6 @@ from app.modules.inventory_batches_stock_ledger.models import (
     SegregateExpiredRequest,
     SourceDocumentReference,
     SourceDocumentType,
-    StockAlertSeverity,
     StockBalanceTable,
     StockTransactionCreate,
     StockTransactionResponse,
@@ -334,44 +326,6 @@ class InventorySqlRepository:
             total=total_count,
             limit=limit,
             skip=skip,
-        )
-
-    # --------------------------------------------------------------------------
-    # Inventory Summary Metrics
-    # --------------------------------------------------------------------------
-    async def get_inventory_summary(self, store_id: str) -> InventorySummaryMetrics:
-        stmt = select(BatchTable).where(BatchTable.store_id == store_id)
-        res = await self.session.scalars(stmt)
-        batches = list(res.all())
-
-        today = datetime.now(timezone.utc).date()
-        distinct_products: set[str] = set()
-        in_stock_units = 0.0
-        active_batches = 0
-        expired_batches = 0
-        product_quantities: dict[str, float] = {}
-
-        for b in batches:
-            pid = b.product_id
-            distinct_products.add(pid)
-            qty = float(b.current_quantity)
-            in_stock_units += qty
-            product_quantities[pid] = product_quantities.get(pid, 0.0) + qty
-
-            if b.expiry_date < today:
-                expired_batches += 1
-            elif qty > 0:
-                active_batches += 1
-
-        low_stock_items = sum(1 for qty in product_quantities.values() if qty <= 20.0)
-
-        return InventorySummaryMetrics(
-            store_id=store_id,
-            total_products=len(distinct_products),
-            in_stock_units=round(in_stock_units, 2),
-            active_batches=active_batches,
-            expired_batches=expired_batches,
-            low_stock_items=low_stock_items,
         )
 
     # --------------------------------------------------------------------------
@@ -1018,134 +972,6 @@ class InventorySqlRepository:
         )
 
     # --------------------------------------------------------------------------
-    # Expiry Buckets (5-Tier Classification & Valuation)
-    # --------------------------------------------------------------------------
-    async def get_expiry_buckets(
-        self,
-        store_id: str,
-        tier: Optional[Any] = None,
-        product_id: Optional[str] = None,
-    ) -> ExpiryBucketResponse:
-        today = datetime.now(timezone.utc).date()
-        stmt = (
-            select(BatchTable)
-            .where(BatchTable.store_id == store_id, BatchTable.current_quantity > 0)
-            .order_by(BatchTable.expiry_date.asc())
-        )
-        if product_id and product_id.strip():
-            stmt = stmt.where(BatchTable.product_id == product_id.strip())
-
-        res = await self.session.scalars(stmt)
-        batches = list(res.all())
-
-        tier_defs = [
-            {"tier": ExpiryTier.EXPIRED, "label": "Expired Stock (Quarantine)", "days_min": None, "days_max": -1},
-            {"tier": ExpiryTier.CRITICAL_30, "label": "Critical Risk (0-30 days)", "days_min": 0, "days_max": 30},
-            {"tier": ExpiryTier.NEAR_60, "label": "High Attention (31-60 days)", "days_min": 31, "days_max": 60},
-            {"tier": ExpiryTier.ATTENTION_90, "label": "Medium Attention (61-90 days)", "days_min": 61, "days_max": 90},
-            {"tier": ExpiryTier.SAFE, "label": "Healthy Stock (> 90 days)", "days_min": 91, "days_max": None},
-        ]
-
-        tier_stats = {
-            td["tier"]: {
-                "tier": td["tier"],
-                "label": td["label"],
-                "days_min": td["days_min"],
-                "days_max": td["days_max"],
-                "batch_count": 0,
-                "total_units": 0.0,
-                "total_purchase_value": 0.0,
-                "total_mrp_value": 0.0,
-            }
-            for td in tier_defs
-        }
-
-        detailed_items: list[ExpiryBatchItem] = []
-        total_at_risk_units = 0.0
-        total_at_risk_purchase_val = 0.0
-        total_at_risk_mrp_val = 0.0
-
-        target_tier = tier.value if hasattr(tier, "value") else (str(tier) if tier else None)
-
-        for b in batches:
-            days_remaining = (b.expiry_date - today).days
-
-            if days_remaining < 0:
-                item_tier = ExpiryTier.EXPIRED
-            elif days_remaining <= 30:
-                item_tier = ExpiryTier.CRITICAL_30
-            elif days_remaining <= 60:
-                item_tier = ExpiryTier.NEAR_60
-            elif days_remaining <= 90:
-                item_tier = ExpiryTier.ATTENTION_90
-            else:
-                item_tier = ExpiryTier.SAFE
-
-            qty = float(b.current_quantity)
-            mrp = float(b.mrp) if b.mrp is not None else None
-            prate = float(b.purchase_rate) if b.purchase_rate is not None else None
-
-            item_purchase_val = round(qty * prate, 2) if prate else 0.0
-            item_mrp_val = round(qty * mrp, 2) if mrp else 0.0
-
-            tier_stats[item_tier]["batch_count"] += 1
-            tier_stats[item_tier]["total_units"] += qty
-            tier_stats[item_tier]["total_purchase_value"] += item_purchase_val
-            tier_stats[item_tier]["total_mrp_value"] += item_mrp_val
-
-            if item_tier != ExpiryTier.SAFE:
-                total_at_risk_units += qty
-                total_at_risk_purchase_val += item_purchase_val
-                total_at_risk_mrp_val += item_mrp_val
-
-            if target_tier and item_tier.value != target_tier:
-                continue
-
-            detailed_items.append(
-                ExpiryBatchItem(
-                    batch_id=b.id,
-                    batch_number=b.batch_number,
-                    product_id=b.product_id,
-                    product_name=await self._product_name(store_id, b.product_id),
-                    expiry_date=b.expiry_date,
-                    days_until_expiry=days_remaining,
-                    tier=item_tier,
-                    current_quantity=qty,
-                    base_unit=b.base_unit,
-                    mrp=mrp,
-                    purchase_rate=prate,
-                    at_risk_purchase_value=item_purchase_val,
-                    at_risk_mrp_value=item_mrp_val,
-                )
-            )
-
-        detailed_items.sort(key=lambda x: x.days_until_expiry)
-
-        bucket_summaries = [
-            ExpiryBucketSummary(
-                tier=s["tier"],
-                label=s["label"],
-                days_min=s["days_min"],
-                days_max=s["days_max"],
-                batch_count=s["batch_count"],
-                total_units=round(s["total_units"], 2),
-                total_purchase_value=round(s["total_purchase_value"], 2),
-                total_mrp_value=round(s["total_mrp_value"], 2),
-            )
-            for s in tier_stats.values()
-        ]
-
-        return ExpiryBucketResponse(
-            store_id=store_id,
-            total_active_batches=len(batches),
-            total_at_risk_units=round(total_at_risk_units, 2),
-            total_at_risk_purchase_value=round(total_at_risk_purchase_val, 2),
-            total_at_risk_mrp_value=round(total_at_risk_mrp_val, 2),
-            buckets=bucket_summaries,
-            batches=detailed_items,
-        )
-
-    # --------------------------------------------------------------------------
     # Segregate Expired Stock
     # --------------------------------------------------------------------------
     async def segregate_expired(
@@ -1440,149 +1266,6 @@ class InventorySqlRepository:
         await self.session.commit()
         await self.session.refresh(tx)
         return self._map_tx_to_response(tx)
-
-    # --------------------------------------------------------------------------
-    # Low Stock Alerts & Thresholds
-    # --------------------------------------------------------------------------
-    async def get_low_stock_alerts(
-        self,
-        store_id: str,
-        severity: Optional[str] = None,
-        search: Optional[str] = None,
-    ) -> LowStockAlertsResponse:
-        today = datetime.now(timezone.utc).date()
-
-        # Fetch all batches for store
-        b_stmt = select(BatchTable).where(BatchTable.store_id == store_id)
-        res = await self.session.scalars(b_stmt)
-        all_batches = list(res.all())
-
-        # Group by product
-        grouped: dict[str, list[BatchTable]] = {}
-        for b in all_batches:
-            grouped.setdefault(b.product_id, []).append(b)
-
-        # Fetch custom thresholds
-        t_stmt = select(InventoryThresholdTable).where(
-            InventoryThresholdTable.store_id == store_id
-        )
-        t_res = await self.session.scalars(t_stmt)
-        custom_thresholds = {t.product_id: t for t in t_res.all()}
-
-        all_pids = set(grouped.keys()).union(custom_thresholds.keys())
-
-        alerts: list[LowStockAlertItem] = []
-        out_of_stock_c = 0
-        critical_low_c = 0
-        reorder_rec_c = 0
-        adequate_c = 0
-        total_est_cost = 0.0
-
-        for pid in sorted(all_pids):
-            prod_batches = grouped.get(pid, [])
-            custom = custom_thresholds.get(pid)
-
-            reorder_point = float(custom.reorder_point) if custom else 50.0
-            safety_stock = float(custom.safety_stock_level) if custom else 20.0
-            reorder_qty = float(custom.reorder_quantity) if custom else 100.0
-            lead_time = custom.lead_time_days if custom else 2
-
-            unexp_stock = 0.0
-            exp_stock = 0.0
-            total_stock = 0.0
-            recent_cost = 0.0
-            earliest_exp: Optional[date] = None
-            active_count = 0
-            base_u = "TABLET"
-            prod_name = await self._product_name(store_id, pid)
-
-            for b in prod_batches:
-                qty = float(b.current_quantity)
-                if qty <= 0:
-                    continue
-
-                active_count += 1
-                total_stock += qty
-                base_u = b.base_unit
-                if float(b.purchase_rate or 0) > 0:
-                    recent_cost = float(b.purchase_rate)
-
-                if b.expiry_date < today:
-                    exp_stock += qty
-                else:
-                    unexp_stock += qty
-                    if earliest_exp is None or b.expiry_date < earliest_exp:
-                        earliest_exp = b.expiry_date
-
-            # Evaluate severity
-            if unexp_stock <= 0.0001:
-                sev = StockAlertSeverity.OUT_OF_STOCK
-                out_of_stock_c += 1
-            elif unexp_stock <= safety_stock + 0.0001:
-                sev = StockAlertSeverity.CRITICAL_LOW
-                critical_low_c += 1
-            elif unexp_stock <= reorder_point + 0.0001:
-                sev = StockAlertSeverity.REORDER_RECOMMENDED
-                reorder_rec_c += 1
-            else:
-                sev = StockAlertSeverity.ADEQUATE
-                adequate_c += 1
-
-            suggested = 0.0
-            est_cost = 0.0
-            if sev != StockAlertSeverity.ADEQUATE:
-                suggested = max(reorder_qty, round((reorder_point * 2.0) - unexp_stock, 2))
-                est_cost = round(suggested * recent_cost, 2)
-                total_est_cost += est_cost
-
-            if severity and severity.strip():
-                if sev.value.upper() != severity.strip().upper():
-                    continue
-
-            if search and search.strip():
-                sq = search.strip().lower()
-                if sq not in pid.lower() and sq not in prod_name.lower():
-                    continue
-
-            alerts.append(
-                LowStockAlertItem(
-                    product_id=pid,
-                    product_name=prod_name,
-                    base_unit=base_u,
-                    current_unexpired_stock=round(unexp_stock, 2),
-                    expired_stock=round(exp_stock, 2),
-                    total_stock=round(total_stock, 2),
-                    safety_stock_level=safety_stock,
-                    reorder_point=reorder_point,
-                    reorder_quantity=reorder_qty,
-                    lead_time_days=lead_time,
-                    severity=sev,
-                    suggested_reorder_quantity=suggested,
-                    estimated_unit_cost=recent_cost,
-                    estimated_reorder_cost=est_cost,
-                    active_batch_count=active_count,
-                    earliest_expiry_date=earliest_exp,
-                )
-            )
-
-        severity_order = {
-            StockAlertSeverity.OUT_OF_STOCK: 0,
-            StockAlertSeverity.CRITICAL_LOW: 1,
-            StockAlertSeverity.REORDER_RECOMMENDED: 2,
-            StockAlertSeverity.ADEQUATE: 3,
-        }
-        alerts.sort(key=lambda a: (severity_order[a.severity], -a.suggested_reorder_quantity))
-
-        return LowStockAlertsResponse(
-            store_id=store_id,
-            total_monitored_products=len(all_pids),
-            out_of_stock_count=out_of_stock_c,
-            critical_low_count=critical_low_c,
-            reorder_recommended_count=reorder_rec_c,
-            adequate_count=adequate_c,
-            total_estimated_reorder_cost=round(total_est_cost, 2),
-            alerts=alerts,
-        )
 
     async def upsert_threshold(
         self, store_id: str, product_id: str, payload: UpdateThresholdsRequest

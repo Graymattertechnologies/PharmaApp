@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../api_session.dart';
 import '../../../core/api/api_client.dart';
 import '../models/goods_receipt.dart';
 import '../models/purchase_order.dart';
@@ -185,7 +186,7 @@ class SupplierPOService {
           return res.map((e) => Supplier.fromJson(Map<String, dynamic>.from(e))).toList();
         }
       } catch (_) {
-        // Fallback for tests/offline
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -212,7 +213,7 @@ class SupplierPOService {
           return Supplier.fromJson(Map<String, dynamic>.from(res));
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -235,7 +236,7 @@ class SupplierPOService {
           return Supplier.fromJson(Map<String, dynamic>.from(res));
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -261,7 +262,7 @@ class SupplierPOService {
           return Supplier.fromJson(Map<String, dynamic>.from(res));
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -288,7 +289,7 @@ class SupplierPOService {
       } on ApiException {
         rethrow;
       } catch (_) {
-        // Fallback for offline mode / unit tests
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -340,7 +341,7 @@ class SupplierPOService {
           return res.map((e) => PurchaseOrder.fromJson(Map<String, dynamic>.from(e))).toList();
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -368,7 +369,7 @@ class SupplierPOService {
           return PurchaseOrder.fromJson(Map<String, dynamic>.from(res));
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -402,7 +403,7 @@ class SupplierPOService {
           return PurchaseOrder.fromJson(Map<String, dynamic>.from(res));
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -436,7 +437,7 @@ class SupplierPOService {
           return PurchaseOrder.fromJson(Map<String, dynamic>.from(res));
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -459,7 +460,7 @@ class SupplierPOService {
           return PurchaseOrder.fromJson(Map<String, dynamic>.from(res));
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -486,7 +487,7 @@ class SupplierPOService {
           return PurchaseOrder.fromJson(Map<String, dynamic>.from(res));
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -516,7 +517,7 @@ class SupplierPOService {
           return PurchaseOrder.fromJson(Map<String, dynamic>.from(res));
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -549,7 +550,7 @@ class SupplierPOService {
           return PurchaseOrder.fromJson(Map<String, dynamic>.from(res));
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -583,7 +584,7 @@ class SupplierPOService {
           return PurchaseOrder.fromJson(Map<String, dynamic>.from(res));
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -640,7 +641,7 @@ class SupplierPOService {
           return GoodsReceipt.fromJson(Map<String, dynamic>.from(res));
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -707,7 +708,7 @@ class SupplierPOService {
           return res.map((e) => GoodsReceipt.fromJson(Map<String, dynamic>.from(e))).toList();
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 
@@ -725,7 +726,7 @@ class SupplierPOService {
           return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
         }
       } catch (_) {
-        // Fallback
+        if (ApiSession.isSignedIn) rethrow; // sample data is for tests only
       }
     }
 

@@ -141,11 +141,6 @@ async def main():
         assert dispense.total_dispensed_base_units == 30.0
         print(f"[9/10] FEFO dispense executed: {dispense.total_dispensed_base_units} units")
 
-        # 8. Expiry buckets & Thresholds
-        buckets = await repo.get_expiry_buckets(store_id)
-        assert len(buckets.buckets) == 5
-        print(f"[10/10] Expiry buckets verified: {buckets.total_active_batches} active lots tracked across 5 tiers.")
-
     await engine.dispose()
     print("\nALL STEP 4 SQL ENDPOINTS AND REPOSITORY METHODS VERIFIED SUCCESSFULLY!")
 

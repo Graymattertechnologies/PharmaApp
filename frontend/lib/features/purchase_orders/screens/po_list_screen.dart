@@ -82,16 +82,7 @@ class _POListScreenState extends State<POListScreen> {
 
   Future<void> _loadSpecialOrdersFromBackend() async {
     try {
-      final ownerStore = (ApiSession.user['ownerStoreId'] ??
-              ApiSession.user['storeId'] ??
-              '')
-          .toString()
-          .trim();
-      final stores = <String>{
-        if (AppConfig.storeId.trim().isNotEmpty) AppConfig.storeId.trim(),
-        's1',
-        if (ownerStore.isNotEmpty) ownerStore,
-      }.toList(growable: false);
+      final stores = [AppConfig.storeId];
 
       final api = _buildGroup3Api();
       final soApi = SpecialOrdersApi.fromApiClient(api);

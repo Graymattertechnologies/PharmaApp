@@ -119,34 +119,49 @@ def _clear_overrides() -> AsyncIterator[None]:
     app.dependency_overrides.clear()
 
 
-async def _create_po(
-    client: AsyncClient, supplier_id: str | None, lines: list[tuple[str, int, float]]
-) -> dict[str, Any]:
-    response = await client.post(
-        "/api/purchase-orders",
-        json={
-            "supplierId": supplier_id,
-            "items": [
-                {"medicineName": name, "quantity": qty, "unitCost": cost}
-                for name, qty, cost in lines
-            ],
-        },
+SUPPLIER_NAMES = {
+    "a": "Alpha Test Distributors",
+    "a2": "Beta Test Agencies",
+    "b": "Gamma Test Pharma",
+}
+
+
+async def _bill(
+    world: World,
+    supplier_id: str,
+    amount: float,
+    number: str | None = None,
+    invoice_date: str | None = None,
+    due_date: str | None = None,
+) -> None:
+    """Post a supplier bill the way a received purchase or invoice does."""
+    from app.modules.supplier_ledger.service import SupplierLedgerService
+    from app.modules.supplier_ledger.tables import ensure_ledger_tables
+
+    names = {
+        world.supplier_a: SUPPLIER_NAMES["a"],
+        world.supplier_a2: SUPPLIER_NAMES["a2"],
+        world.supplier_b: SUPPLIER_NAMES["b"],
+    }
+    bill_id = f"BILL-{uuid.uuid4().hex[:8]}"
+    await ensure_ledger_tables(world.pool)
+    await SupplierLedgerService(world.pool).post_purchase_invoice_payable(
+        store_id=world.shop_a if supplier_id != world.supplier_b else world.shop_b,
+        supplier_id=supplier_id,
+        supplier_name=names[supplier_id],
+        invoice_id=bill_id,
+        invoice_number=number or bill_id,
+        invoice_date=date.fromisoformat(invoice_date) if invoice_date else date.today(),
+        payable_amount=f"{amount:.2f}",
+        due_date=date.fromisoformat(due_date) if due_date else None,
+        inward_transaction_id=bill_id,
     )
-    assert response.status_code == 201, response.text
-    return response.json()["purchaseOrder"]
 
 
-async def _receive(client: AsyncClient, order_id: str, bill: dict[str, Any] | None = None):
-    return await client.post(f"/api/purchase-orders/{order_id}/receive", json=bill)
-
-
-async def test_receiving_a_purchase_order_posts_the_bill_to_the_ledger(world: World) -> None:
+async def test_a_supplier_bill_shows_on_the_statement(world: World) -> None:
     async with _client(world, world.owner_a) as client:
-        order = await _create_po(client, world.supplier_a, [("Test Tab 500", 10, 12.5)])
         due = (date.today() + timedelta(days=15)).isoformat()
-        response = await _receive(client, order["_id"], {"invoiceNumber": "BILL-001", "dueDate": due})
-        assert response.status_code == 200, response.text
-        assert response.json()["supplierLedgerPosted"] is True
+        await _bill(world, world.supplier_a, 125, "BILL-001", due_date=due)
 
         statement = (
             await client.get(f"/api/supplier-ledger/suppliers/{world.supplier_a}/statement")
@@ -158,47 +173,13 @@ async def test_receiving_a_purchase_order_posts_the_bill_to_the_ledger(world: Wo
         assert _d(bill["outstanding_amount"]) == _d("125.00")
         assert _d(statement["closing_balance"]) == _d("125.00")
 
-        # Receiving twice is refused, so the bill can never be posted twice.
-        again = await _receive(client, order["_id"])
-        assert again.status_code == 400
-
-
-async def test_an_order_without_a_supplier_is_received_but_not_posted(world: World) -> None:
-    async with _client(world, world.owner_a) as client:
-        order = await _create_po(client, None, [("Test Syrup", 2, 40)])
-        response = await _receive(client, order["_id"])
-        assert response.status_code == 200, response.text
-        assert response.json()["supplierLedgerPosted"] is False
-        ledger = (await client.get("/api/supplier-ledger")).json()
-        assert _d(ledger["total_purchases"]) == _d(0)
-
-
-async def test_a_bad_due_date_receives_nothing(world: World) -> None:
-    async with _client(world, world.owner_a) as client:
-        order = await _create_po(client, world.supplier_a, [("Test Cap", 5, 10)])
-        response = await _receive(
-            client,
-            order["_id"],
-            {"invoiceDate": "2026-12-09", "dueDate": "2026-12-01"},
-        )
-        assert response.status_code == 400
-        detail = (await client.get(f"/api/purchase-orders/{order['_id']}")).json()
-        assert detail["purchaseOrder"]["status"] == "ORDERED"
-        async with world.pool.acquire() as conn:
-            stock = await conn.fetchval(
-                "SELECT COUNT(*) FROM inventory_items WHERE store_id = $1", world.shop_a
-            )
-        assert stock == 0
-
 
 async def test_payments_go_to_the_oldest_bill_first_and_extra_becomes_advance(
     world: World,
 ) -> None:
     async with _client(world, world.owner_a) as client:
-        first = await _create_po(client, world.supplier_a, [("Test A", 10, 10)])  # 100
-        await _receive(client, first["_id"], {"invoiceNumber": "OLD", "invoiceDate": "2026-11-01"})
-        second = await _create_po(client, world.supplier_a, [("Test B", 5, 10)])  # 50
-        await _receive(client, second["_id"], {"invoiceNumber": "NEW", "invoiceDate": "2026-11-20"})
+        await _bill(world, world.supplier_a, 100, "OLD", invoice_date="2026-11-01")
+        await _bill(world, world.supplier_a, 50, "NEW", invoice_date="2026-11-20")
 
         base = f"/api/supplier-ledger/suppliers/{world.supplier_a}"
         suggestion = (
@@ -243,10 +224,9 @@ async def test_payments_go_to_the_oldest_bill_first_and_extra_becomes_advance(
 
 async def test_overdue_bills_show_in_the_filter_and_report(world: World) -> None:
     async with _client(world, world.owner_a) as client:
-        order = await _create_po(client, world.supplier_a2, [("Test Overdue", 4, 25)])
         past = (date.today() - timedelta(days=5)).isoformat()
         older = (date.today() - timedelta(days=20)).isoformat()
-        await _receive(client, order["_id"], {"invoiceDate": older, "dueDate": past})
+        await _bill(world, world.supplier_a2, 100, invoice_date=older, due_date=past)
 
         overdue = (await client.get("/api/supplier-ledger", params={"filter": "overdue"})).json()
         assert [s["supplier_name"] for s in overdue["suppliers"]] == ["Beta Test Agencies"]
@@ -258,8 +238,7 @@ async def test_overdue_bills_show_in_the_filter_and_report(world: World) -> None
 
 async def test_reversing_a_payment_restores_what_is_owed(world: World) -> None:
     async with _client(world, world.owner_a) as client:
-        order = await _create_po(client, world.supplier_a, [("Test Rev", 1, 300)])
-        await _receive(client, order["_id"])
+        await _bill(world, world.supplier_a, 300)
         base = f"/api/supplier-ledger/suppliers/{world.supplier_a}"
         statement = (await client.get(f"{base}/statement")).json()
         bill_id = statement["outstanding_invoices"][0]["id"]
@@ -305,9 +284,7 @@ async def test_opening_balance_counts_toward_outstanding(world: World) -> None:
 
 
 async def test_another_shop_cannot_see_or_use_a_supplier(world: World) -> None:
-    async with _client(world, world.owner_a) as client:
-        order = await _create_po(client, world.supplier_a, [("Test Private", 1, 99)])
-        await _receive(client, order["_id"])
+    await _bill(world, world.supplier_a, 99)
 
     async with _client(world, world.owner_b) as client:
         ledger = (await client.get("/api/supplier-ledger")).json()

@@ -6,6 +6,7 @@ import 'package:pharmacy_app/modules/offline_sync_reliability/admin/admin_api.da
 import 'package:pharmacy_app/modules/offline_sync_reliability/admin/admin_app.dart';
 import 'package:pharmacy_app/modules/offline_sync_reliability/admin/admin_providers.dart';
 import 'package:pharmacy_app/modules/offline_sync_reliability/app/theme.dart';
+import 'package:pharmacy_app/modules/offline_sync_reliability/data/remote/api_client.dart';
 import 'package:pharmacy_app/modules/offline_sync_reliability/data/remote/tickets_api.dart';
 
 import '../support/l10n.dart';
@@ -69,14 +70,19 @@ class FakeAdminApi implements AdminTicketsApi {
   final calls = <String>[];
   QueueQuery? lastQuery;
   String status = 'OPEN';
+  bool empty = false;
+  bool offline = false;
+  int lists = 0;
   String? assignee;
   Duration agentsDelay = Duration.zero;
 
   @override
   Future<QueuePage> list(QueueQuery query) async {
     lastQuery = query;
+    lists++;
+    if (offline) throw const ApiNetworkException('NETWORK_UNAVAILABLE', 'No connection', isTimeout: false);
     return QueuePage.fromJson({
-      'tickets': [_row('t1', 'TKT-1001', priority: 'CRITICAL'), _row('t2', 'TKT-1002', needsReply: false)],
+      'tickets': empty ? <dynamic>[] : [_row('t1', 'TKT-1001', priority: 'CRITICAL'), _row('t2', 'TKT-1002', needsReply: false)],
       'page': 1,
       'pageSize': 25,
       'total': 2,
@@ -139,8 +145,8 @@ void main() {
     }
   }
 
-  Future<GoRouter> pump(WidgetTester tester, {String location = '/'}) async {
-    await tester.binding.setSurfaceSize(const Size(1500, 1000));
+  Future<GoRouter> pump(WidgetTester tester, {String location = '/', Size size = const Size(1500, 1000)}) async {
+    await tester.binding.setSurfaceSize(size);
     final router = buildAdminRouter()..go(location);
     await tester.pumpWidget(ProviderScope(
       retry: (_, _) => null,
@@ -246,5 +252,78 @@ void main() {
     await settle(tester);
     expect(find.text('Bala (support)'), findsOneWidget);
     expect(find.text('Assign to me'), findsOneWidget);
+  });
+
+  group('on a phone', () {
+    const phone = Size(360, 760);
+
+    testWidgets('every view can be reached and filters are not cut off', (tester) async {
+      await pump(tester, size: phone);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Sort: Priority'), findsOneWidget);
+
+      await tester.tap(find.text('Waiting for shop'));
+      await settle(tester);
+      expect(api.lastQuery!.view, QueueView.waitingUser);
+
+      await tester.tap(find.text('View: Waiting for shop'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Closed (9)'));
+      await tester.pumpAndSettle();
+      expect(api.lastQuery!.view, QueueView.closed);
+
+      await tester.tap(find.text('Priority: Any'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('High').last);
+      await tester.pumpAndSettle();
+      expect(api.lastQuery!.priority, TicketPriority.high);
+      await tester.tap(find.text('Clear filters'));
+      await settle(tester);
+      expect(api.lastQuery!.priority, isNull);
+      expect(api.lastQuery!.view, QueueView.closed);
+    });
+
+    testWidgets('search, then an empty list offers the way out', (tester) async {
+      api.empty = true;
+      await pump(tester, size: phone);
+      expect(find.text('All caught up'), findsOneWidget);
+      await tester.tap(find.text('View all tickets'));
+      await settle(tester);
+      expect(api.lastQuery!.view, QueueView.all);
+
+      await tester.enterText(find.byType(TextField), 'sri sai');
+      await tester.pump(const Duration(milliseconds: 400));
+      await settle(tester);
+      expect(api.lastQuery!.q, 'sri sai');
+      expect(find.text('No tickets match these filters.'), findsOneWidget);
+    });
+
+    testWidgets('a ticket opens on its conversation and Back returns to the list', (tester) async {
+      await pump(tester, size: phone);
+      await tester.tap(find.text('Subject TKT-1001'));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('A sale recorded offline was rejected.'), findsOneWidget);
+      expect(find.text('Assign to me'), findsNothing); // folded away until asked for
+      await tester.ensureVisible(find.text('Priority, assignee & shop details'));
+      await tester.tap(find.text('Priority, assignee & shop details'));
+      await tester.pumpAndSettle();
+      expect(find.text('Assign to me'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back to queue'));
+      await settle(tester);
+      expect(find.text('Subject TKT-1001'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the list refreshes on its own and survives a lost connection', (tester) async {
+    await pump(tester);
+    final before = api.lists;
+    await tester.pump(const Duration(seconds: 15));
+    await settle(tester);
+    expect(api.lists, greaterThan(before));
+    api.offline = true;
+    await tester.pump(const Duration(seconds: 15));
+    await settle(tester);
+    expect(find.text('Subject TKT-1001'), findsOneWidget);
   });
 }

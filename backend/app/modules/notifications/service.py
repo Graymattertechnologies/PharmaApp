@@ -156,6 +156,13 @@ async def delete_notification(db: Any, user_id: str, notification_id: str) -> No
         raise ApiError(404, "NOTIFICATION_NOT_FOUND", "Notification not found")
 
 
+async def _ticket_count(pool: Any, where: str, *args: Any) -> int:
+    """Support tickets matching [where]; 0 before the first ticket makes the table."""
+    if not await pool.fetchval("SELECT to_regclass('tickets')"):
+        return 0
+    return int(await pool.fetchval(f"SELECT COUNT(*) FROM tickets WHERE {where}", *args) or 0)
+
+
 async def action_required(db: Any, user: dict[str, Any]) -> list[dict[str, Any]]:
     """Steps the signed-in user still has to complete before work can continue.
 
@@ -168,19 +175,18 @@ async def action_required(db: Any, user: dict[str, Any]) -> list[dict[str, Any]]
     actions: list[dict[str, Any]] = []
 
     if role == "SUPER_ADMIN":
-        open_row = await pool.fetchrow(
-            "SELECT COUNT(*) AS total FROM issues WHERE status <> 'RESOLVED'"
+        waiting = await _ticket_count(
+            pool, "status IN ('OPEN', 'IN_PROGRESS') AND last_activity_by = 'USER'"
         )
-        open_count = int(open_row["total"]) if open_row else 0
-        if open_count:
+        if waiting:
             actions.append(
                 {
                     "key": "open_issues",
-                    "title": f"{open_count} issue(s) waiting for you",
-                    "message": "Owners reported problems that are still open.",
+                    "title": f"{waiting} ticket(s) need your reply",
+                    "message": "Shop owners are waiting for an answer from support.",
                     "severity": "HIGH",
                     "route": "/admin-issues",
-                    "count": open_count,
+                    "count": waiting,
                 }
             )
         invited_row = await pool.fetchrow(
@@ -240,6 +246,18 @@ async def action_required(db: Any, user: dict[str, Any]) -> list[dict[str, Any]]
         )
     store_id = owner["owner_store_id"]
     if store_id:
+        asked = await _ticket_count(pool, "status = 'WAITING_FOR_USER' AND store_id = $1", str(store_id))
+        if asked:
+            actions.append(
+                {
+                    "key": "ticket_reply",
+                    "title": f"Support is waiting for your reply on {asked} ticket(s)",
+                    "message": "Open the ticket and answer so we can continue.",
+                    "severity": "HIGH",
+                    "route": "/support",
+                    "count": asked,
+                }
+            )
         shop = await pool.fetchrow(
             "SELECT shop_name, status FROM shops WHERE id = $1", store_id
         )

@@ -248,7 +248,6 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
           tx(strings.refills),
           style: BrandColors.appBar.titleTextStyle,
         ),
-        actions: [NotificationBell(strings: strings, onOpenRefill: (_) => _load(), onOpenDue: (_) => _load(), onOpenCustomer: (id) => ReminderNotificationActions.openCustomerProfile(context, AppScope.of(context).api, id), onFixNumber: (id) => ReminderNotificationActions.openCustomerProfile(context, AppScope.of(context).api, id, editPhone: true), onCall: (id) => ReminderNotificationActions.call(context, AppScope.of(context).api, id))],
       ),
       body: Column(
         children: [

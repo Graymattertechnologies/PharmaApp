@@ -16,6 +16,7 @@ class SyncStatusScreen extends StatelessWidget {
     return AppShell(
       selectedTab: AppTab.none,
       showBack: true,
+      showSyncButton: false,
       body: AnimatedBuilder(
         animation: sync,
         builder: (context, _) => RefreshIndicator(

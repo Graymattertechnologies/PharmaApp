@@ -145,7 +145,13 @@ class PurchaseOrderPdfService extends ChangeNotifier {
   static final PurchaseOrderPdfService _instance =
       PurchaseOrderPdfService._internal();
   factory PurchaseOrderPdfService() => _instance;
-  PurchaseOrderPdfService._internal();
+  PurchaseOrderPdfService._internal() {
+    // Another shop means another name, address and licence on the order.
+    ApiSession.shopInUse.addListener(() {
+      _cacheByPoId.clear();
+      _cachedPharmacyProfile = null;
+    });
+  }
 
   static const String _apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
@@ -293,8 +299,11 @@ class PurchaseOrderPdfService extends ChangeNotifier {
               email: nonEmpty(shop['emailNormalized']) ??
                   nonEmpty(ApiSession.user['emailNormalized']),
               gstNumber: nonEmpty(shop['gstin']) ?? nonEmpty(shop['gstNumber']),
-              drugLicenseNumber: nonEmpty(shop['licenseNumber']) ??
-                  nonEmpty(shop['drugLicenseNumber']),
+              drugLicenseNumber: nonEmpty(
+                shop['licenceDetails'] is Map
+                    ? (shop['licenceDetails'] as Map)['number']
+                    : null,
+              ),
               logoBytes: tryDecodeDataUrlLogo(shop['logo']),
             );
             _cachedPharmacyProfile = profile;

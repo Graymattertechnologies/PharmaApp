@@ -5,83 +5,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 
-
 # ==============================================================================
 # Unit Conversion Tests
 # ==============================================================================
-
-def test_unit_conversions_standard_lookup(live_client: TestClient):
-    """Test standard packaging conversions (Strip -> Tablet, Box -> Tablet, Bottle -> ML)."""
-    store_id = "test-store-p5"
-
-    # 1. Strip -> Tablet (10x)
-    r1 = live_client.post(
-        f"/api/v1/stores/{store_id}/inventory/conversions",
-        json={"from_unit": "STRIP", "to_unit": "TABLET", "quantity": 7},
-    )
-    assert r1.status_code == 200, r1.text
-    d1 = r1.json()
-    assert d1["from_unit"] == "STRIP"
-    assert d1["to_unit"] == "TABLET"
-    assert d1["entered_quantity"] == 7.0
-    assert d1["converted_quantity"] == 70.0
-    assert d1["conversion_factor"] == 10.0
-    assert "Applied standard pharmacy packaging conversion" in d1["notes"]
-
-    # 2. Box -> Tablet (100x)
-    r2 = live_client.post(
-        f"/api/v1/stores/{store_id}/inventory/conversions",
-        json={"from_unit": "box", "to_unit": "tablet", "quantity": 3},
-    )
-    assert r2.status_code == 200, r2.text
-    d2 = r2.json()
-    assert d2["from_unit"] == "BOX"
-    assert d2["to_unit"] == "TABLET"
-    assert d2["converted_quantity"] == 300.0
-    assert d2["conversion_factor"] == 100.0
-
-    # 3. Bottle -> ML (100x)
-    r3 = live_client.post(
-        f"/api/v1/stores/{store_id}/inventory/conversions",
-        json={"from_unit": "BOTTLE", "to_unit": "ML", "quantity": 2.5},
-    )
-    assert r3.status_code == 200, r3.text
-    d3 = r3.json()
-    assert d3["converted_quantity"] == 250.0
-    assert d3["conversion_factor"] == 100.0
-
-    # 4. Identical units (1x)
-    r4 = live_client.post(
-        f"/api/v1/stores/{store_id}/inventory/conversions",
-        json={"from_unit": "TABLET", "to_unit": "TABLET", "quantity": 42},
-    )
-    assert r4.status_code == 200, r4.text
-    d4 = r4.json()
-    assert d4["converted_quantity"] == 42.0
-    assert d4["conversion_factor"] == 1.0
-
-
-def test_unit_conversions_custom_factor(live_client: TestClient):
-    """Test custom conversion factor override."""
-    store_id = "test-store-p5"
-
-    res = live_client.post(
-        f"/api/v1/stores/{store_id}/inventory/conversions",
-        json={
-            "from_unit": "BLISTER_PACK",
-            "to_unit": "CAPSULE",
-            "quantity": 4,
-            "custom_factor": 12.0,
-        },
-    )
-    assert res.status_code == 200, res.text
-    data = res.json()
-    assert data["from_unit"] == "BLISTER_PACK"
-    assert data["to_unit"] == "CAPSULE"
-    assert data["entered_quantity"] == 4.0
-    assert data["converted_quantity"] == 48.0
-    assert data["conversion_factor"] == 12.0
-    assert "Applied custom conversion factor" in data["notes"]
 
 
 # ==============================================================================

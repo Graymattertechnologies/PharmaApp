@@ -244,6 +244,7 @@ class MedicineDetailSheet extends StatelessWidget {
                             Expanded(
                               child: ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(
+                                  foregroundColor: Colors.white,
                                   backgroundColor: currentMed.isActive ? AppTheme.roseDanger : AppTheme.primaryTeal,
                                 ),
                                 icon: Icon(

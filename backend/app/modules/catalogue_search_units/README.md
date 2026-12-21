@@ -16,11 +16,9 @@ Follows the modular-monolith `Router -> Service -> Repository -> Database` archi
 ## Endpoints
 - `POST /api/v1/products`: Create a new medicine entry
 - `GET /api/v1/products`: List medicines with filters (status, category, form, scope)
-- `GET /api/v1/products/search`: Multi-attribute fuzzy search (name, generic name, manufacturer)
 - `GET /api/v1/products/{product_id}`: Retrieve detailed medicine record
 - `PATCH /api/v1/products/{product_id}`: Update medicine attributes
 - `POST /api/v1/products/{product_id}/deactivate`: Soft deactivation
-- `POST /api/v1/products/convert`: Pack and loose-unit conversion calculator
 
 ## Rules
 - Follow the PostgreSQL and API guidance in the repository README and `docs/database-setup.md`.

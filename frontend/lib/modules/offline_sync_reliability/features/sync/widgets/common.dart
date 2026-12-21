@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../../../../l10n/catalog.dart';
 
 import '../../../app/theme.dart';
@@ -111,4 +114,39 @@ class LinkRow extends StatelessWidget {
         title: Text(tx(label), style: const TextStyle(fontWeight: FontWeight.w600)),
         onTap: onTap,
       );
+}
+
+/// Calls [onTick] every few seconds while the app is in front, so a message from
+/// the other side appears without anyone pressing Refresh.
+class AutoRefresh extends StatefulWidget {
+  const AutoRefresh({super.key, required this.onTick, required this.child, this.every = const Duration(seconds: 15)});
+
+  final VoidCallback onTick;
+  final Widget child;
+  final Duration every;
+
+  @override
+  State<AutoRefresh> createState() => _AutoRefreshState();
+}
+
+class _AutoRefreshState extends State<AutoRefresh> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(widget.every, (_) {
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state == null || state == AppLifecycleState.resumed || state == AppLifecycleState.inactive) widget.onTick();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

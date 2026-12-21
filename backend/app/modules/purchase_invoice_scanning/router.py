@@ -16,10 +16,12 @@ from pydantic import ValidationError
 from app.modules.purchase_invoice_scanning.db import (
     DuplicateInvoiceReferenceError,
     NumericFieldOverflowError,
+    delete_unconfirmed_invoice,
     find_duplicate_invoice,
     find_invoice_by_file_hash,
     get_purchase_invoice,
     insert_purchase_invoice,
+    is_confirmed_invoice,
     list_purchase_invoices,
     update_purchase_invoice,
     validate_numeric_bounds,
@@ -27,9 +29,6 @@ from app.modules.purchase_invoice_scanning.db import (
     MAX_CURRENCY_NUMERIC_10_2,
     MAX_TAX_PERCENT_NUMERIC_5_2,
     MAX_CURRENCY_NUMERIC_12_2,
-)
-from app.modules.purchase_invoice_scanning.llm_extractor import (
-    fallback_rule_based_parser,
 )
 from app.modules.purchase_invoice_scanning.models import (
     InvoiceStatus,
@@ -51,8 +50,6 @@ from app.modules.purchase_invoice_scanning.schemas import (
     PurchaseInvoiceDraftUpdate,
     PurchaseInvoiceListResponse,
     PurchaseInvoiceManualCreate,
-    PurchaseInvoiceParseTestRequest,
-    PurchaseInvoiceParseTestResponse,
     PurchaseInvoiceResponse,
     PurchaseInvoiceSummaryResponse,
     PurchaseInvoiceUploadResponse,
@@ -74,6 +71,16 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/stores/{store_id}/purchase-invoices", tags=["Purchase Invoices"])
 
+
+def _duplicate_invoice_error() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={
+            "code": "DUPLICATE_INVOICE_REFERENCE",
+            "message": "An invoice with this supplier and invoice number already exists",
+        },
+    )
+
 # Temporary in-memory session registry for unpersisted invoice uploads during scanning & review.
 # A permanent record is inserted into PostgreSQL ONLY when the user explicitly clicks Save/Confirm.
 _temp_invoices: dict[str, dict[str, Any]] = {}
@@ -94,18 +101,6 @@ def _ensure_pg(request: Request) -> Any:
             },
         )
     return pool
-
-
-@router.get("/connectivity")
-async def purchase_invoice_connectivity(request: Request) -> dict[str, str]:
-    """Confirm that the purchase-invoice route is registered and the pool is reachable."""
-    _ensure_pg(request)
-    return {
-        "status": "route-ready",
-        "module": "purchase_invoice_scanning",
-        "database": "postgresql",
-        "note": "No invoice operation was performed",
-    }
 
 
 @router.post(
@@ -266,6 +261,17 @@ async def create_manual_purchase_invoice(
     request: Request,
 ) -> PurchaseInvoiceResponse:
     """Persist a manually entered invoice draft. Does not post inventory."""
+    from app.modules.inventory_batches_stock_ledger.service import is_date_expired
+
+    for number, item in enumerate(invoice_data.items, start=1):
+        if is_date_expired(item.expiry_date):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={
+                    "code": "EXPIRED_STOCK_REJECTED",
+                    "message": f"Item {number}: {item.raw_medicine_name} has expired. Expired stock cannot be added.",
+                },
+            )
     pool = _ensure_pg(request)
 
     # supplier_id is needed for the FK constraint; we use supplier_name as the ID
@@ -324,31 +330,37 @@ async def create_manual_purchase_invoice(
 
     # Map domain model fields → postgres schema fields
     header = {
-        "id": doc["id"][:32],
-        "store_id": store_id[:32],
-        "supplier_id": supplier_id[:32] if supplier_id else None,
+        # Never shorten the shop id: the invoice would belong to no shop.
+        "id": doc["id"],
+        "store_id": store_id,
+        "supplier_id": supplier_id[:64] if supplier_id else None,
         "supplier_name": invoice_data.supplier_name,
+        "supplier_gstin": invoice_data.supplier_gstin,
+        "po_id": invoice_data.po_id,
         "invoice_number": (doc.get("invoice_number") or "")[:64],
         "invoice_date": invoice_data.invoice_date,
         "subtotal": float(doc.get("subtotal") or 0),
+        "total_discount": float(doc.get("total_discount") or 0),
         "tax_amount": float(doc.get("total_tax") or 0),
+        "round_off": float(doc.get("round_off") or 0),
         "grand_total": float(total_amount or 0),
+        "notes": invoice_data.notes,
         "payment_status": "UNPAID",
-        "idempotency_key": uuid.uuid4().hex[:128],
+        "idempotency_key": uuid.uuid4().hex,
     }
     pg_items = [
         {
-            "id": (item.line_id or "")[:32],
+            "id": item.line_id,
             "product_id": (item.product_id or item.raw_medicine_name or "")[:32],
             "raw_medicine_name": item.raw_medicine_name or item.product_name or "",
             "batch_number": (item.batch_number or "")[:64],
             "expiry_date": item.expiry_date,
             "received_quantity": item.quantity or 0,
-            "free_quantity": 0,
+            "free_quantity": item.free_quantity or 0,
             "base_unit": (item.unit or "")[:32],
             "mrp": item.mrp or 0,
             "purchase_rate": item.unit_cost_price or 0,
-            "tax_percent": item.tax_rate or 12,
+            "tax_percent": item.tax_rate or 0,
             "line_total": item.line_total or 0,
         }
         for item in items
@@ -356,17 +368,13 @@ async def create_manual_purchase_invoice(
 
     try:
         await insert_purchase_invoice(pool, header, pg_items)
-    except Exception as exc:
-        err_str = str(exc).lower()
-        if "unique" in err_str:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "code": "DUPLICATE_INVOICE_REFERENCE",
-                    "message": "An invoice with this supplier and invoice number already exists",
-                },
-            ) from exc
-        raise
+    except DuplicateInvoiceReferenceError as exc:
+        raise _duplicate_invoice_error() from exc
+    except NumericFieldOverflowError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"code": "NUMERIC_FIELD_OVERFLOW", "message": str(exc)},
+        ) from exc
 
     return PurchaseInvoiceResponse(**doc)
 
@@ -448,6 +456,40 @@ def _build_invoice_response(invoice: dict[str, Any]) -> PurchaseInvoiceResponse:
         created_at=created_at or datetime.now().astimezone(),
         updated_at=invoice.get("updated_at") or created_at or datetime.now().astimezone(),
     )
+
+
+@router.post(
+    "/catalogue-matches",
+    summary="Suggest master-catalogue medicines for bill line names",
+)
+async def suggest_catalogue_matches(store_id: str, request: Request) -> dict[str, Any]:
+    """Rank catalogue products for each bill line so the owner can confirm names.
+
+    Body: ``{"names": ["GLYCOMET 850mgTab 58 30049099 US", ...]}`` (at most 100).
+    Read-only: nothing is saved and stock is not touched.
+    """
+    from app.db.postgres import get_pg_connection
+    from app.modules.purchase_invoice_scanning.catalogue_match import MAX_LINES, match_bill_lines
+
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    names = body.get("names") if isinstance(body, dict) else None
+    if not isinstance(names, list) or len(names) > MAX_LINES:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "INVALID_NAMES",
+                "message": f"Send 'names' as a list of at most {MAX_LINES} bill line names.",
+            },
+        )
+    try:
+        pool = await get_pg_connection(getattr(request.app.state, "db", None))
+    except Exception:
+        # Without the catalogue the review still works with the bill's own text.
+        return {"matches": [{"input": str(n or ""), "cleaned": str(n or ""), "autoSelect": False, "suggestions": []} for n in names]}
+    return {"matches": await match_bill_lines(pool, [str(n or "") for n in names])}
 
 
 @router.post(
@@ -616,42 +658,6 @@ async def process_purchase_invoice_ocr(
     return _build_invoice_response(updated)
 
 
-@router.post(
-    "/parse-test",
-    response_model=PurchaseInvoiceParseTestResponse,
-    summary="Test invoice OCR text parse logic directly without database writes",
-)
-async def test_parse_invoice_text(
-    store_id: str,
-    payload: PurchaseInvoiceParseTestRequest,
-) -> PurchaseInvoiceParseTestResponse:
-    """Test invoice parsing logic directly with raw OCR text.
-
-    Allows testing parser extraction behavior, field normalization,
-    and validation without needing database persistence or an active OpenAI API key.
-    """
-    raw_text = payload.raw_text.strip()
-    if not raw_text:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail={"code": "EMPTY_RAW_TEXT", "message": "raw_text cannot be empty"},
-        )
-
-    if payload.fallback_only:
-        parsed_data = fallback_rule_based_parser(raw_text)
-    else:
-        try:
-            parsed_data = await parse_invoice_text_with_openai(raw_text)
-        except (OpenAIKeyNotConfiguredError, InvoiceParsingError):
-            parsed_data = fallback_rule_based_parser(raw_text)
-
-    validation_result = validate_invoice_draft(parsed_data)
-    return PurchaseInvoiceParseTestResponse(
-        parsed_data=parsed_data,
-        validation=validation_result,
-    )
-
-
 @router.put(
     "/{invoice_id}",
     response_model=PurchaseInvoiceResponse,
@@ -783,6 +789,8 @@ async def update_purchase_invoice_draft(
 
         try:
             await insert_purchase_invoice(pool, header, items)
+        except DuplicateInvoiceReferenceError as exc:
+            raise _duplicate_invoice_error() from exc
         except NumericFieldOverflowError as exc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -920,6 +928,8 @@ async def confirm_purchase_invoice(
 
         try:
             await insert_purchase_invoice(pool, header, items)
+        except DuplicateInvoiceReferenceError as exc:
+            raise _duplicate_invoice_error() from exc
         except NumericFieldOverflowError as exc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -982,6 +992,8 @@ async def confirm_purchase_invoice(
 
     header_updates = {
         "payment_status": "CONFIRMED",
+        "status": "CONFIRMED",
+        "confirmed_at": datetime.now(timezone.utc),
     }
     await update_purchase_invoice(pool, store_id, invoice_id, header_updates)
 
@@ -1063,10 +1075,12 @@ async def post_confirmed_invoice_to_inventory(
         if total_units <= 0:
             continue
 
+        # The name confirmed on the review screen (possibly a catalogue match)
+        # wins over the text the bill was read as.
         pid, pname = await _resolve_catalogue_product(
             db,
             item.get("product_id"),
-            item.get("raw_medicine_name") or item.get("product_name"),
+            item.get("product_name") or item.get("raw_medicine_name"),
         )
         batch_no = str(item.get("batch_number") or f"INV-{invoice_id[-6:]}").strip().upper()
         exp_raw = item.get("expiry_date")
@@ -1118,6 +1132,9 @@ async def post_confirmed_invoice_to_inventory(
         idempotency_key=idem_key,
     )
     res = await inv_svc.receive_stock(target_doc_store, inward_req)
+    await update_purchase_invoice(
+        pool, store_id, invoice_id, {"stock_posted_at": datetime.now(timezone.utc)}
+    )
 
     # The shop now owes the supplier for this bill: add it to their ledger.
     from app.modules.supplier_ledger.posting import post_bill_to_ledger
@@ -1133,7 +1150,7 @@ async def post_confirmed_invoice_to_inventory(
         except ValueError:
             bill_date = None
     ledger = await post_bill_to_ledger(
-        pool,
+        None,  # the ledger uses the app's asyncpg pool, not this module's psycopg one
         db,
         store_id=store_id,
         supplier_name=str(supplier_name or ""),
@@ -1174,6 +1191,60 @@ async def cancel_purchase_invoice(
         "invoice_id": invoice_id,
         "message": "Temporary processing session cancelled. No permanent database records created.",
     }
+
+
+@router.delete(
+    "/{invoice_id}",
+    summary="Delete a saved bill that was never confirmed",
+)
+async def delete_unconfirmed_purchase_invoice(
+    store_id: str,
+    invoice_id: str,
+    request: Request,
+) -> dict[str, Any]:
+    """Remove a draft bill and its file. Confirmed bills are refused and stay as they are."""
+    if invoice_id in _temp_invoices:
+        temp_data = _temp_invoices.pop(invoice_id, None)
+        if temp_data and temp_data.get("ocr_image_url"):
+            cleanup_temp_invoice_file(temp_data["ocr_image_url"])
+        return {"status": "DELETED", "invoice_id": invoice_id}
+
+    pool = _ensure_pg(request)
+    invoice = await get_purchase_invoice(pool, store_id, invoice_id)
+    if not invoice or str(invoice.get("store_id")) != store_id:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "INVOICE_NOT_FOUND", "message": f"Invoice '{invoice_id}' not found for store '{store_id}'"},
+        )
+    if is_confirmed_invoice(invoice):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "INVOICE_ALREADY_CONFIRMED",
+                "message": "This bill was confirmed, so it cannot be deleted.",
+            },
+        )
+    deleted = await delete_unconfirmed_invoice(pool, store_id, invoice_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "INVOICE_ALREADY_CONFIRMED",
+                "message": "This bill was confirmed, so it cannot be deleted.",
+            },
+        )
+    rel = str(deleted.get("ocr_image_url") or deleted.get("file_path") or "")
+    if rel:
+        try:
+            stored = resolve_safe_file_path(rel)
+            stored.unlink(missing_ok=True)
+            if stored.parent.is_dir() and not any(stored.parent.iterdir()):
+                stored.parent.rmdir()
+        except HTTPException:
+            pass  # the file was already gone
+        except OSError:
+            logger.warning("Could not remove the file of deleted bill %s", invoice_id)
+    return {"status": "DELETED", "invoice_id": invoice_id}
 
 
 @router.get(

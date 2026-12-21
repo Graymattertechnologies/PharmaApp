@@ -101,26 +101,3 @@ async def update_profile(
     return {"user": users.sanitize_user(user), "onboarding": steps(user)}
 
 
-async def complete_lite(db: Any, user_id: str, store_id: str | None, payload: dict[str, Any]) -> dict[str, Any]:
-    """Accept the mobile screen's shorter payload and normalize it."""
-    user = await users.find_by_id(db, user_id)
-    shop = await shops.find_by_owner(db, user_id, store_id or "") if store_id else None
-    address = (shop or {}).get("address") or {}
-    shop_address = str(payload.get("shopAddress") or "").strip()
-
-    full_payload = {
-        "fullName": payload.get("fullName") or user.get("full_name") or "",
-        "shopName": payload["shopName"],
-        "addressLine1": payload.get("addressLine1") or shop_address or address.get("line1") or "Not provided",
-        "addressLine2": payload.get("addressLine2") or address.get("line2"),
-        "city": payload.get("city") or address.get("city") or "Not provided",
-        "state": payload.get("state") or address.get("state") or "Not provided",
-        "postalCode": payload.get("postalCode") or address.get("postalCode") or "00000",
-        "shopContactNumber": payload.get("shopContactNumber")
-        or (shop or {}).get("phone_e164")
-        or user.get("phone_e164")
-        or user.get("email_normalized"),
-    }
-    if not full_payload["shopContactNumber"]:
-        raise ApiError(400, "NO_CONTACT_ON_FILE", "No contact details found to verify")
-    return await update_profile(db, user_id, store_id, full_payload)

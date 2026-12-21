@@ -9,7 +9,6 @@ import '../app_scope.dart';
 import '../l10n/app_strings.dart';
 import '../reminders/reminder_helpers.dart';
 import '../reminders/udhaar_reminder_helpers.dart';
-import '../widgets/language_toggle.dart';
 import '../widgets/pharmacy_bottom_navigation.dart';
 import '../widgets/app_back_header.dart';
 import 'customers_list_screen.dart';
@@ -253,7 +252,7 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
     final colors = Theme.of(context).colorScheme;
     final data = _data;
     return Scaffold(
-      appBar: AppBar(title: Text(tx(strings.udhaarBook)), actions: const [LanguageToggleButton()]),
+      appBar: AppBar(title: Text(tx(strings.udhaarBook))),
       body: _loading && data == null
           ? const Center(child: CircularProgressIndicator())
           : _error != null && data == null
@@ -742,7 +741,7 @@ class _AddUdhaarScreenState extends State<AddUdhaarScreen> {
   Widget build(BuildContext context) {
     final strings = AppScope.of(context).strings;
     return Scaffold(
-      appBar: AppBackHeader(title: Text(tx(strings.addUdhaar)), actions: const [LanguageToggleButton()]),
+      appBar: AppBackHeader(title: Text(tx(strings.addUdhaar))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(16), children: [
@@ -1365,7 +1364,7 @@ class _UdhaarDetailsScreenState extends State<UdhaarDetailsScreen> {
     final ledger = _ledger;
     final name = ledger?.customer?.customerName ?? widget.initialName;
     return Scaffold(
-      appBar: AppBackHeader(title: Text(tx(name)), actions: const [LanguageToggleButton()]),
+      appBar: AppBackHeader(title: Text(tx(name))),
       body: _loading && ledger == null
           ? const Center(child: CircularProgressIndicator())
           : _error != null && ledger == null

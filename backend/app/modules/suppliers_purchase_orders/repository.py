@@ -51,6 +51,18 @@ class SupplierPORepository:
         val = res["seq"] if res else 1
         return f"{prefix}{str(val).zfill(padding)}"
 
+    async def next_free_supplier_code(self, store_id: str) -> str:
+        """Next SUP- code that no supplier of the shop already has.
+
+        Suppliers added without the counter (seeded or imported) would
+        otherwise get a code that is already in use.
+        """
+        for _ in range(1000):
+            code = await self.get_next_sequence(store_id, "supplier_code", "SUP-", 6)
+            if not await self.get_supplier_by_code(store_id, code):
+                return code
+        return f"SUP-{uuid.uuid4().hex[:6].upper()}"
+
     # -------------------------------------------------------------------------
     # SUPPLIERS
     # -------------------------------------------------------------------------

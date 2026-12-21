@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import '../api_session.dart';
 import '../utils/responsive.dart';
 import '../l10n/catalog.dart';
+import '../l10n/strings.dart';
+import '../utils/plans.dart';
 
 class ShopDetailsScreen extends StatefulWidget {
   const ShopDetailsScreen({super.key, required this.storeId});
@@ -27,6 +29,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
   String? _error;
   Map<String, dynamic>? _shop;
   Map<String, dynamic>? _owner;
+  Map<String, dynamic>? _plan;
 
   @override
   void initState() {
@@ -54,6 +57,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
         setState(() {
           _shop = data['shop'] as Map<String, dynamic>?;
           _owner = data['owner'] as Map<String, dynamic>?;
+          _plan = data['plan'] as Map<String, dynamic>?;
         });
       }
     } catch (error) {
@@ -295,6 +299,46 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
     }
   }
 
+  Future<void> _changePlan() async {
+    final done = await showDialog<String>(
+      context: context,
+      builder: (_) => _ChangePlanDialog(
+        storeId: widget.storeId,
+        currentPlan: _plan!['plan'] as Map<String, dynamic>,
+        currentEnd: DateTime.tryParse('${_plan!['expiresAt']}')?.toLocal(),
+      ),
+    );
+    if (done == null || !mounted) return;
+    await _loadDetails();
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tx(done))));
+    }
+  }
+
+  List<Widget> _planDetails() {
+    final current = _plan!;
+    final plan = current['plan'] as Map<String, dynamic>;
+    final ends = planDate(current['expiresAt']);
+    final used = current['medicinesUsed'];
+    final limit = plan['maxMedicines'];
+    return [
+      _detail('Plan', '${tx(plan['name'].toString())} (${planPrice(plan)})'),
+      _detail(
+        current['expired'] == true ? 'Ended on' : 'Valid until',
+        ends.isEmpty ? 'No end date' : ends,
+      ),
+      _detail('Medicines', limit == null ? '$used' : '$used / $limit'),
+      OutlinedButton.icon(
+        key: const Key('change_shop_plan'),
+        onPressed: _changePlan,
+        icon: const Icon(Icons.edit_outlined),
+        label: Text(tx('Change or renew plan')),
+      ),
+    ];
+  }
+
   Future<void> _toggleShopStatus() async {
     final currentStatus = _shop?['status']?.toString();
     final nextStatus = currentStatus == 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
@@ -398,12 +442,14 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
               children: [
                 Icon(icon, size: 18, color: const Color(0xFF0B4F3A)),
                 const SizedBox(width: 6),
-                Text(
-                  tx(title),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF0B4F3A),
+                Expanded(
+                  child: Text(
+                    tx(title),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0B4F3A),
+                    ),
                   ),
                 ),
               ],
@@ -535,6 +581,15 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                     runSpacing: 8,
                     children: [
                       FilledButton.icon(
+                        key: const Key('work_in_shop'),
+                        onPressed: () {
+                          ApiSession.openShop(widget.storeId, shop?['shopName']?.toString() ?? '');
+                          Navigator.of(context).pushNamedAndRemoveUntil('/dashboard', (_) => false);
+                        },
+                        icon: const Icon(Icons.login_rounded),
+                        label: Text(tx('Work in this shop')),
+                      ),
+                      FilledButton.icon(
                         onPressed: _editShop,
                         icon: const Icon(Icons.edit_outlined),
                         label: Text(tx('Edit shop')),
@@ -572,6 +627,12 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                     ),
                     _detail('Owner status', owner?['status']?.toString()),
                     _detail(
+                      'Preferred language',
+                      owner?['language'] == null
+                          ? null
+                          : languageDisplayName(owner!['language'].toString()),
+                    ),
+                    _detail(
                       'Password setup',
                       owner?['mustChangePassword'] == true
                           ? 'Temporary password pending'
@@ -580,6 +641,12 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                     _detail('Shop ID', shop?['_id']?.toString()),
                   ],
                 ),
+                if (_plan != null)
+                  _sectionCard(
+                    title: tx('Plan'),
+                    icon: Icons.workspace_premium_outlined,
+                    children: _planDetails(),
+                  ),
                 // ---- Contact & address section --------------------------
                 _sectionCard(
                   title: tx('Contact & address'),
@@ -623,6 +690,199 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// Puts the shop's owner on a plan until a chosen day.
+class _ChangePlanDialog extends StatefulWidget {
+  const _ChangePlanDialog({
+    required this.storeId,
+    required this.currentPlan,
+    this.currentEnd,
+  });
+
+  final String storeId;
+  final Map<String, dynamic> currentPlan;
+  final DateTime? currentEnd;
+
+  @override
+  State<_ChangePlanDialog> createState() => _ChangePlanDialogState();
+}
+
+class _ChangePlanDialogState extends State<_ChangePlanDialog> {
+  static const _apiBaseUrl = _ShopDetailsScreenState._apiBaseUrl;
+
+  List<Map<String, dynamic>>? _plans;
+  late String _planId = widget.currentPlan['id'] as String;
+  late DateTime _lastDay = _endOf(widget.currentPlan);
+  bool _saving = false;
+  String? _error;
+
+  /// A new plan runs from today. Renewing the same one adds to the days left.
+  DateTime _endOf(Map<String, dynamic> plan) {
+    var start = DateUtils.dateOnly(DateTime.now());
+    final end = widget.currentEnd;
+    if (plan['id'] == widget.currentPlan['id'] &&
+        end != null &&
+        end.isAfter(start)) {
+      start = DateUtils.dateOnly(end);
+    }
+    return DateUtils.addDaysToDate(start, plan['durationDays'] as int);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$_apiBaseUrl/api/admin/plans'),
+            headers: ApiSession.headers,
+          )
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) {
+        throw Exception('plans ${response.statusCode}');
+      }
+      final all = (jsonDecode(response.body)['plans'] as List)
+          .cast<Map<String, dynamic>>();
+      if (!mounted) return;
+      setState(
+        () => _plans = [
+          for (final plan in all)
+            if (plan['active'] == true || plan['id'] == _planId) plan,
+        ],
+      );
+    } catch (error) {
+      debugPrint('Could not load plans: $error');
+      if (mounted) setState(() => _error = 'Could not load plans');
+    }
+  }
+
+  Future<void> _pickDay() async {
+    final day = await showDatePicker(
+      context: context,
+      initialDate: _lastDay,
+      firstDate: DateUtils.dateOnly(DateTime.now()),
+      lastDate: DateUtils.addDaysToDate(_lastDay, 3650),
+    );
+    if (day != null && mounted) setState(() => _lastDay = day);
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    String error;
+    try {
+      final response = await http
+          .put(
+            Uri.parse('$_apiBaseUrl/api/admin/shops/${widget.storeId}/plan'),
+            headers: ApiSession.headers,
+            body: jsonEncode({
+              'plan': _planId,
+              'lastDay': _lastDay.toIso8601String().substring(0, 10),
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      final message = jsonDecode(response.body)['message'];
+      if (response.statusCode == 200 || response.statusCode == 202) {
+        if (mounted) {
+          Navigator.of(context).pop(
+            response.statusCode == 202 ? '$message' : 'Plan updated',
+          );
+        }
+        return;
+      }
+      error = message is String ? message : 'Could not change the plan';
+    } catch (e) {
+      debugPrint('Plan change failed: $e');
+      error = 'Connection error. Please try again.';
+    }
+    if (mounted) {
+      setState(() {
+        _saving = false;
+        _error = error;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final plans = _plans;
+    return AlertDialog(
+      title: Text(tx('Change or renew plan')),
+      content: SizedBox(
+        width: dialogWidth(context, 440),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (plans == null && _error == null)
+              const Center(child: CircularProgressIndicator()),
+            if (plans != null) ...[
+              DropdownButtonFormField<String>(
+                key: const Key('shop_plan_choice'),
+                initialValue: _planId,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: tx('Plan'),
+                  border: const OutlineInputBorder(),
+                ),
+                items: [
+                  for (final plan in plans)
+                    DropdownMenuItem(
+                      value: plan['id'] as String,
+                      child: Text(
+                        '${tx(plan['name'].toString())} (${planPrice(plan)})',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (id) => setState(() {
+                  _planId = id!;
+                  _lastDay = _endOf(plans.firstWhere((p) => p['id'] == id));
+                }),
+              ),
+              const SizedBox(height: 16),
+              InkWell(
+                onTap: _pickDay,
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: tx('Valid until'),
+                    suffixIcon: const Icon(Icons.calendar_today_outlined),
+                    border: const OutlineInputBorder(),
+                  ),
+                  child: Text(planDate(_lastDay)),
+                ),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                tx(_error!),
+                style: const TextStyle(color: Color(0xFFB91C1C)),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tx('Cancel')),
+        ),
+        FilledButton(
+          key: const Key('save_shop_plan'),
+          onPressed: plans == null || _saving ? null : _save,
+          child: Text(tx('Save')),
+        ),
+      ],
     );
   }
 }

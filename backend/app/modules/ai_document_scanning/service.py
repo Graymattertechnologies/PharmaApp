@@ -328,6 +328,7 @@ class GeminiDocumentService:
 
         record = {
             "id": ocr_id,
+            "store_id": store_id,
             "document_type": document_type,
             "file_name": file_name,
             "mime_type": mime_type,
@@ -434,10 +435,10 @@ class GeminiDocumentService:
 
         return record
 
-    async def list_scans(self, limit: int = 50) -> list[dict[str, Any]]:
+    async def list_scans(self, limit: int = 50, store_id: str | None = None) -> list[dict[str, Any]]:
         if self.db is None:
             return []
-        return await self.db["ai_document_scans"].find().sort("created_at", -1).limit(limit).to_list(limit)
+        return await self.db["ai_document_scans"].find({"store_id": store_id} if store_id else {}).sort("created_at", -1).limit(limit).to_list(limit)
 
     @staticmethod
     def _normalize_unit(unit_str: str) -> str:

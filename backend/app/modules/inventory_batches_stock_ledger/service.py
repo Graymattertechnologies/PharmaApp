@@ -152,6 +152,13 @@ logger = logging.getLogger(__name__)
 # AUTHORITATIVE INVENTORY SERVICE
 # ==============================================================================
 
+# Units counted one by one; a strip of them means nothing.
+_NOT_IN_STRIPS = {
+    "piece", "pieces", "pcs", "unit", "bottle", "tube", "vial", "ampoule",
+    "injection", "syringe", "sachet", "pack", "box", "jar", "inhaler", "roll", "ml", "gm", "g",
+}
+
+
 class InventoryService:
     def __init__(self, db: Any = None):
         self.db = db
@@ -206,13 +213,14 @@ class InventoryService:
             }
             doc = await products_col.find_one(query)
             if doc:
+                conversions = doc.get("unit_conversions") or []
+                if not conversions and doc.get("unitsPerPack"):
+                    conversions = [{"pack_unit": doc.get("packUnit") or "strip", "factor": doc["unitsPerPack"]}]
                 return {
                     "id": str(doc.get("id") or doc.get("productId") or doc.get("_id")),
                     "brand_name": doc.get("brand_name") or doc.get("name") or product_id,
                     "base_unit": doc.get("base_unit") or doc.get("saleUnit") or "tablet",
-                    "unit_conversions": doc.get("unit_conversions") or [
-                        {"pack_unit": doc.get("packUnit", "strip"), "factor": doc.get("unitsPerPack", 10)}
-                    ],
+                    "unit_conversions": conversions,
                 }
 
         # Check fallback catalogue store
@@ -230,8 +238,26 @@ class InventoryService:
             "id": product_id,
             "brand_name": product_id,
             "base_unit": "tablet",
-            "unit_conversions": [{"pack_unit": "strip", "factor": 10}, {"pack_unit": "pack", "factor": 1}],
+            "unit_conversions": [{"pack_unit": "pack", "factor": 1}],
         }
+
+    async def _resolve_shop_product(self, store_id: str, product_id: str, name: str | None = None) -> dict:
+        """The medicine, counted in the unit this shop's own stock list uses.
+
+        The catalogue may not know a shop's medicine and then assumes tablets,
+        which would turn 10 syringes into 10 strips of 10.
+        """
+        product = await self._resolve_product(product_id)
+        if not self._live:
+            return product
+        pool = stock.pool_of(self.db)
+        async with pool.acquire() as conn:
+            own = await stock.find_product(conn, store_id, product_id=product_id, name=name)
+        own_unit = str((own or {}).get("base_unit") or "").strip().lower()
+        # TABLET is also the column default, so it says nothing about the medicine.
+        if own_unit and own_unit != "tablet":
+            product = {**product, "base_unit": own_unit}
+        return product
 
     async def _resolve_products_by_generic(self, generic_name: str, store_id: str | None = None) -> list[dict]:
         """Find all products matching the generic medicine name across brands."""
@@ -290,10 +316,11 @@ class InventoryService:
                     })
         return matched
 
-    def _get_conversion_factor(self, product: dict, unit_entered: str) -> int:
-        unit_clean = unit_entered.strip().lower()
+    def _get_conversion_factor(self, product: dict, unit_entered: str | None) -> int:
+        unit_clean = (unit_entered or "").strip().lower()
         base_unit = product.get("base_unit", "tablet").strip().lower()
-        if unit_clean == base_unit:
+        # No unit given: the count is already in the medicine's own unit.
+        if not unit_clean or unit_clean == base_unit:
             return 1
 
         conversions = product.get("unit_conversions", [])
@@ -304,7 +331,9 @@ class InventoryService:
 
         # Default fallbacks for common Indian pharmacy units
         if unit_clean in ("strip", "strips"):
-            return 10
+            # Syringes, syrup and creams do not come in strips: "10 strips" of
+            # them means 10 pieces, bottles or tubes.
+            return 1 if base_unit in _NOT_IN_STRIPS else 10
         if unit_clean in ("box", "boxes"):
             return 100
         return 1
@@ -362,7 +391,7 @@ class InventoryService:
             if accepted_qty <= 0:
                 continue
 
-            product = await self._resolve_product(item.product_id)
+            product = await self._resolve_shop_product(store_id, item.product_id, item.product_name)
             factor = self._get_conversion_factor(product, item.unit_entered)
             base_units = accepted_qty * factor
 
@@ -372,7 +401,7 @@ class InventoryService:
                 "batch_number": item.batch_number.strip().upper(),
                 "expiry_date": item.expiry_date.strip(),
                 "accepted_entered": accepted_qty,
-                "unit_entered": item.unit_entered,
+                "unit_entered": item.unit_entered or product["base_unit"],
                 "conversion_factor": factor,
                 "base_units": base_units,
                 "base_unit": product["base_unit"],
@@ -385,6 +414,12 @@ class InventoryService:
                 status_code=400,
                 detail={"code": "NO_ACCEPTED_STOCK", "message": "No lines have positive accepted stock to inward."},
             )
+
+        # Each line below is saved on its own, so check the plan's medicine limit
+        # for all of them first; otherwise a bill could be saved half way.
+        if self._live:
+            async with stock.pool_of(self.db).acquire() as conn:
+                await stock.check_room_for(conn, store_id, prepared_lines)
 
         # 3. Commit Inward Transaction
         tx_id = f"TX-IN-{uuid.uuid4().hex[:10].upper()}"
@@ -749,7 +784,7 @@ class InventoryService:
                         status_code=422,
                         detail={"code": "UNRESOLVED_SALE_LINE", "message": f"Line {idx} cannot be deducted without an authoritative product ID or generic name."},
                     )
-                product = await self._resolve_product(item.product_id)
+                product = await self._resolve_shop_product(store_id, item.product_id)
                 factor = self._get_conversion_factor(product, item.unit_entered)
                 base_units = item.quantity_entered * factor
                 prepared_lines.append({

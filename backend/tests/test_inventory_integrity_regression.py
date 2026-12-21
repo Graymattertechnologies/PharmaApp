@@ -330,10 +330,6 @@ def test_sales_insufficient_stock_rejection_and_fefo():
     assert allocations[1]["batch_number"] == "B-LATER"
     assert allocations[1]["quantity_deducted"] == 5
 
-    # Check updated batches
-    batches_after = client.get(f"/api/v1/stores/{STORE_ID}/inventory/{prod_id}/batches").json()
-    later_batch = next(b for b in batches_after if b["batch_number"] == "B-LATER")
-    assert later_batch["quantity"] == 15
     # Total remaining stock = 15
     final_stock = client.get(f"/api/v1/stores/{STORE_ID}/inventory/{prod_id}/balance").json()
     assert final_stock["current_stock"] == 15

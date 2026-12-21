@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import logging
 from pathlib import Path
+import time
 from typing import Any
 import uuid
 
 from app.core.errors import ApiError
+
+logger = logging.getLogger("pharmacy.m12")
 
 BASE_DIR = Path(__file__).resolve().parent
 CATALOGS_DIR = BASE_DIR / "src" / "translations" / "catalogs"
@@ -102,9 +106,6 @@ _IDEMPOTENCY_RECORDS: dict[tuple[str, str, str], dict[str, Any]] = {}
 _SYNC_CHANGES: dict[str, list[dict[str, Any]]] = {}
 _USER_LANGUAGES: dict[str, dict[str, Any]] = {}
 _TOUR_PROGRESS: dict[tuple[str, str], dict[str, Any]] = {}
-_TICKETS: dict[str, dict[str, Any]] = {}
-_ATTACHMENTS: dict[str, dict[str, Any]] = {}
-_TICKET_SEQ = 1000
 
 
 def _now_iso() -> str:
@@ -116,49 +117,74 @@ def _now_iso() -> str:
 # ---------------------------------------------------------------------------
 
 
-def _build_module_health(info: dict[str, Any]) -> dict[str, Any]:
-    now = _now_iso()
-    if not info.get("connected", False):
-        return {
-            "key": info["key"],
-            "label": info["label"],
-            "status": "NOT_CONNECTED",
-            "message": "Not connected yet. This module has not published a health check.",
-            "guidance": None,
-            "lastCheckedAt": None,
-            "lastOkAt": None,
-            "consecutiveFailures": 0,
-        }
-    return {
-        "key": info["key"],
+# What each module needs from the database to work. A module without an entry
+# (and without "connected") is reported as not connected.
+_HEALTH_QUERY = {
+    "inventory": "SELECT 1 FROM stock_balances LIMIT 1",
+    "sales": "SELECT 1 FROM bills LIMIT 1",
+    "procurement": "SELECT 1 FROM app_documents WHERE collection = 'suppliers' LIMIT 1",
+    "customers": "SELECT 1 FROM customers LIMIT 1",
+    "notifications": "SELECT 1 FROM notifications LIMIT 1",
+    "sync": "SELECT 1 FROM idempotency_keys LIMIT 1",
+    "database": "SELECT 1",
+}
+_SLOW_SECONDS = 1.5
+# key -> (last time it worked, failures in a row) since the server started
+_HEALTH_HISTORY: dict[str, tuple[str | None, int]] = {}
+
+
+async def _build_module_health(info: dict[str, Any], pool: Any) -> dict[str, Any]:
+    """Runs a real query for the module and reports what happened."""
+    key = info["key"]
+    result: dict[str, Any] = {
+        "key": key,
         "label": info["label"],
-        "status": "OPERATIONAL",
-        "message": None,
+        "status": "NOT_CONNECTED",
+        "message": "Not connected yet. This module has not published a health check.",
         "guidance": None,
-        "lastCheckedAt": now,
-        "lastOkAt": now,
+        "lastCheckedAt": None,
+        "lastOkAt": None,
         "consecutiveFailures": 0,
     }
+    if not info.get("connected", False):
+        return result
+    now = _now_iso()
+    last_ok, failures = _HEALTH_HISTORY.get(key, (None, 0))
+    started = time.monotonic()
+    try:
+        if pool is None:
+            raise RuntimeError("no database")
+        await pool.fetchval(_HEALTH_QUERY[key], timeout=5)
+        slow = time.monotonic() - started > _SLOW_SECONDS
+        status, message = ("DEGRADED", "Responding slowly.") if slow else ("OPERATIONAL", None)
+        last_ok, failures = now, 0
+    except Exception:
+        logger.exception("Health check failed for %s", key)
+        status, message, failures = "UNAVAILABLE", "The server could not read this module's data.", failures + 1
+    _HEALTH_HISTORY[key] = (last_ok, failures)
+    result.update(
+        status=status,
+        message=message,
+        guidance=info["guidance"].get(status.lower()),
+        lastCheckedAt=now,
+        lastOkAt=last_ok,
+        consecutiveFailures=failures,
+    )
+    return result
 
 
-async def get_integration_health(store_id: str) -> dict[str, Any]:
-    modules = [_build_module_health(m) for m in MODULE_CATALOG]
-    return {
-        "overall": "OPERATIONAL",
-        "checkedAt": _now_iso(),
-        "refreshAfterSec": 300,
-        "modules": modules,
-    }
+async def get_integration_health(pool: Any) -> dict[str, Any]:
+    modules = [await _build_module_health(m, pool) for m in MODULE_CATALOG]
+    found = {m["status"] for m in modules}
+    overall = next((s for s in ("UNAVAILABLE", "DEGRADED") if s in found), "OPERATIONAL")
+    return {"overall": overall, "checkedAt": _now_iso(), "refreshAfterSec": 300, "modules": modules}
 
 
-async def recheck_integration_health(store_id: str, key: str) -> dict[str, Any]:
+async def recheck_integration_health(pool: Any, key: str) -> dict[str, Any]:
     info = next((m for m in MODULE_CATALOG if m["key"] == key), None)
     if not info:
         raise ApiError(404, "MODULE_NOT_FOUND", "Unknown module.")
-    return {
-        "module": _build_module_health(info),
-        "checkedAt": _now_iso(),
-    }
+    return {"module": await _build_module_health(info, pool), "checkedAt": _now_iso()}
 
 
 # ---------------------------------------------------------------------------
@@ -316,34 +342,6 @@ def save_tour_progress(user_id: str, tour_version: str, step_id: str, status: st
 # ---------------------------------------------------------------------------
 
 
-def sync_status_m12(store_id: str, device_id: str | None = None) -> dict[str, Any]:
-    ops = [
-        op
-        for (sid, _), op in _SYNC_OPERATIONS.items()
-        if sid == store_id and (device_id is None or op.get("deviceId") == device_id)
-    ]
-    counts: dict[str, int] = {}
-    for op in ops:
-        st = op.get("status", "SYNCED")
-        counts[st] = counts.get(st, 0) + 1
-    changes = _SYNC_CHANGES.get(store_id, [])
-    return {
-        "counts": {
-            "synced": counts.get("SYNCED", 0),
-            "processing": counts.get("PROCESSING", 0) + counts.get("RECEIVED", 0),
-            "retryable": counts.get("RETRYABLE", 0),
-            "conflict": counts.get("CONFLICT", 0),
-            "failed": counts.get("FAILED", 0),
-            "cancelled": counts.get("CANCELLED", 0),
-        },
-        "lastSuccessfulSyncAt": _now_iso(),
-        "acknowledgedCursor": str(len(changes)),
-        "latestCursor": str(len(changes)),
-        "supportedOperations": ["inventory.stock_movement", "shop.profile_update"],
-        "serverTime": _now_iso(),
-    }
-
-
 def sync_push_m12(store_id: str, user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     device_id = str(payload.get("deviceId") or "unknown")
     operations = payload.get("operations") or []
@@ -432,6 +430,21 @@ def sync_push_m12(store_id: str, user_id: str, payload: dict[str, Any]) -> dict[
     return {"results": results, "serverTime": _now_iso()}
 
 
+def refuse_simulated_push(payload: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "results": [
+            {
+                "clientOperationId": str(op.get("clientOperationId") or ""),
+                "status": "FAILED_PERMANENT",
+                "errorCode": "OPERATION_NOT_SUPPORTED",
+                "message": "This action was not saved. Use the Stock or Shop screen instead.",
+            }
+            for op in payload.get("operations") or []
+        ],
+        "serverTime": _now_iso(),
+    }
+
+
 def sync_pull_m12(store_id: str, cursor: str | None = None, limit: int = 200) -> dict[str, Any]:
     after = int(cursor) if cursor and cursor.isdigit() else 0
     all_changes = _SYNC_CHANGES.get(store_id, [])
@@ -485,170 +498,3 @@ def cancel_sync_operation_m12(store_id: str, operation_id: str, payload: dict[st
         "updatedAt": _now_iso(),
     }
     return {"clientOperationId": operation_id, "status": "CANCELLED"}
-
-
-# ---------------------------------------------------------------------------
-# Support Tickets
-# ---------------------------------------------------------------------------
-
-
-def create_ticket(user_id: str, payload: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-    global _TICKET_SEQ
-    store_id = str(payload.get("storeId") or "")
-    client_req_id = str(payload.get("clientRequestId") or "")
-    for t in _TICKETS.values():
-        if (
-            t["storeId"] == store_id
-            and t["createdByUserId"] == user_id
-            and t["clientRequestId"] == client_req_id
-        ):
-            return t, True
-
-    _TICKET_SEQ += 1
-    ticket_id = str(uuid.uuid4())
-    now = _now_iso()
-    att_ids = payload.get("attachmentIds") or []
-    attachments = [_ATTACHMENTS[aid] for aid in att_ids if aid in _ATTACHMENTS]
-    ticket = {
-        "id": ticket_id,
-        "ticketNumber": f"TKT-{_TICKET_SEQ}",
-        "storeId": store_id,
-        "createdByUserId": user_id,
-        "clientRequestId": client_req_id,
-        "subject": payload.get("subject", ""),
-        "description": payload.get("description", ""),
-        "category": payload.get("category", "OTHER"),
-        "priority": payload.get("priority", "NORMAL"),
-        "status": "OPEN",
-        "relatedOperationId": payload.get("relatedOperationId"),
-        "relatedModule": payload.get("relatedModule"),
-        "lastActivityBy": "USER",
-        "createdAt": now,
-        "updatedAt": now,
-        "resolvedAt": None,
-        "closedAt": None,
-        "canReply": True,
-        "canClose": True,
-        "attachments": attachments,
-        "events": [
-            {
-                "id": str(uuid.uuid4()),
-                "type": "CREATED",
-                "authorRole": "USER",
-                "byViewer": True,
-                "body": None,
-                "fromStatus": None,
-                "toStatus": "OPEN",
-                "attachmentIds": att_ids,
-                "createdAt": now,
-            }
-        ],
-    }
-    _TICKETS[ticket_id] = ticket
-    return ticket, False
-
-
-def list_tickets(
-    store_id: str,
-    status: str | None = None,
-    category: str | None = None,
-    priority: str | None = None,
-    q: str | None = None,
-) -> dict[str, Any]:
-    items = [t for t in _TICKETS.values() if t["storeId"] == store_id]
-    if status:
-        items = [t for t in items if t["status"] == status]
-    if category:
-        items = [t for t in items if t["category"] == category]
-    if priority:
-        items = [t for t in items if t["priority"] == priority]
-    if q:
-        ql = q.lower()
-        items = [
-            t
-            for t in items
-            if ql in t["subject"].lower() or ql in t["ticketNumber"].lower()
-        ]
-    items.sort(key=lambda x: x["updatedAt"], reverse=True)
-    return {"tickets": items, "nextCursor": None}
-
-
-def get_ticket(store_id: str, ticket_id: str) -> dict[str, Any]:
-    t = _TICKETS.get(ticket_id)
-    if not t or t["storeId"] != store_id:
-        raise ApiError(404, "TICKET_NOT_FOUND", "Ticket not found.")
-    return t
-
-
-def add_ticket_message(user_id: str, ticket_id: str, payload: dict[str, Any]) -> dict[str, Any]:
-    store_id = str(payload.get("storeId") or "")
-    t = get_ticket(store_id, ticket_id)
-    if t["status"] == "CLOSED":
-        raise ApiError(409, "TICKET_CLOSED", "This ticket is closed.")
-    now = _now_iso()
-    t["events"].append(
-        {
-            "id": str(uuid.uuid4()),
-            "type": "MESSAGE",
-            "authorRole": "USER",
-            "byViewer": True,
-            "body": payload.get("body", ""),
-            "fromStatus": None,
-            "toStatus": None,
-            "attachmentIds": payload.get("attachmentIds") or [],
-            "createdAt": now,
-        }
-    )
-    if t["status"] == "WAITING_FOR_USER":
-        t["status"] = "IN_PROGRESS"
-    t["updatedAt"] = now
-    t["lastActivityBy"] = "USER"
-    return t
-
-
-def update_ticket_status(user_id: str, ticket_id: str, payload: dict[str, Any]) -> dict[str, Any]:
-    store_id = str(payload.get("storeId") or "")
-    t = get_ticket(store_id, ticket_id)
-    new_status = str(payload.get("status") or "CLOSED")
-    now = _now_iso()
-    old_status = t["status"]
-    t["status"] = new_status
-    t["updatedAt"] = now
-    if new_status == "CLOSED":
-        t["closedAt"] = now
-        t["canReply"] = False
-        t["canClose"] = False
-    t["events"].append(
-        {
-            "id": str(uuid.uuid4()),
-            "type": "STATUS_CHANGE",
-            "authorRole": "USER",
-            "byViewer": True,
-            "body": payload.get("note"),
-            "fromStatus": old_status,
-            "toStatus": new_status,
-            "attachmentIds": [],
-            "createdAt": now,
-        }
-    )
-    return t
-
-
-def store_attachment(store_id: str, file_name: str, content_type: str, data: bytes) -> dict[str, Any]:
-    att_id = str(uuid.uuid4())
-    meta = {
-        "id": att_id,
-        "storeId": store_id,
-        "fileName": file_name,
-        "contentType": content_type,
-        "size": len(data),
-        "bytes": data,
-    }
-    _ATTACHMENTS[att_id] = meta
-    return {
-        "id": att_id,
-        "fileName": file_name,
-        "contentType": content_type,
-        "size": len(data),
-    }
-

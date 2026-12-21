@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../api_session.dart';
@@ -18,31 +20,32 @@ class MockDataService extends ChangeNotifier {
   static final MockDataService _instance = MockDataService._internal();
   factory MockDataService() => _instance;
   MockDataService._internal() {
-    _initSeedData();
+    // Sample data is for tests only; a signed-in shop starts empty and fills
+    // from the server.
+    if (!ApiSession.isSignedIn) _initSeedData();
+    ApiSession.shopInUse.addListener(_onShopChanged);
     syncFromBackend();
+  }
+
+  void _onShopChanged() {
+    _suppliers.clear();
+    _medicines.clear();
+    _purchaseOrders.clear();
+    _customers.clear();
+    _stockMovements.clear();
+    notifyListeners();
+    if (ApiSession.isSignedIn) syncFromBackend();
   }
 
   bool _isLoadingFromBackend = false;
   bool get isLoadingFromBackend => _isLoadingFromBackend;
 
-  List<String> get _candidateStores {
-    final ownerStore = (ApiSession.user['ownerStoreId'] ??
-            ApiSession.user['storeId'] ??
-            '')
-        .toString()
-        .trim();
-    final cfgStore = AppConfig.storeId.trim();
-    return <String>{
-      // The signed-in shop first: its stock and orders are the real ones.
-      if (ownerStore.isNotEmpty && ownerStore != 's1') ownerStore,
-      'main_store',
-      if (cfgStore.isNotEmpty && cfgStore != 's1') cfgStore,
-    }.toList(growable: false);
-  }
+  List<String> get _candidateStores => [StockStore.id];
 
   Future<void> syncFromBackend() async {
     if (_isLoadingFromBackend) return;
     _isLoadingFromBackend = true;
+    final shop = ApiSession.shopInUse.value;
     try {
       await Future.wait([
         syncProductsFromBackend(),
@@ -54,6 +57,8 @@ class MockDataService extends ChangeNotifier {
       _isLoadingFromBackend = false;
       notifyListeners();
     }
+    // The shop changed while loading: drop what arrived and load the new one.
+    if (shop != ApiSession.shopInUse.value) _onShopChanged();
   }
 
   Future<void> syncSuppliersFromBackend() async {
@@ -110,7 +115,7 @@ class MockDataService extends ChangeNotifier {
           );
         }
       }
-      if (loaded.isNotEmpty) {
+      if (loaded.isNotEmpty || ApiSession.isSignedIn) {
         _suppliers.clear();
         _suppliers.addAll(loaded);
         notifyListeners();
@@ -191,6 +196,9 @@ class MockDataService extends ChangeNotifier {
       items: items,
       totalAmount: totalAmount,
       notes: raw['notes']?.toString(),
+      expectedDeliveryDate: DateTime.tryParse(
+        raw['expected_delivery_date']?.toString() ?? '',
+      ),
       sentAt: sentStr.isNotEmpty ? DateTime.tryParse(sentStr) : null,
     );
   }
@@ -206,7 +214,12 @@ class MockDataService extends ChangeNotifier {
       final loaded = <PurchaseOrder>[];
       for (final list in lists) {
         for (final raw in list) {
-          final po = _purchaseOrderFromBackendJson(raw);
+          var po = _purchaseOrderFromBackendJson(raw);
+          // The order list has no receipts; keep the ones made on this device.
+          final known = _purchaseOrders.where((p) => p.id == po.id);
+          if (known.isNotEmpty) {
+            po = po.copyWith(receipts: known.first.receipts);
+          }
           if (po.id.isEmpty) continue;
           if (seenIds.add(po.id) &&
               seenNumbers.add(po.purchaseOrderNumber.toLowerCase())) {
@@ -756,11 +769,98 @@ class MockDataService extends ChangeNotifier {
     }
   }
 
+  /// Checks in a delivery on the server, which adds the stock, and then shows
+  /// the result here. Throws when the server refuses or cannot be reached, so
+  /// a receipt is never shown as recorded when it was not.
+  Future<GoodsReceipt> postGoodsReceipt({
+    required String poId,
+    required List<GRNLineItem> receivedItems,
+    required String verifiedBy,
+    required String idempotencyKey,
+    String? notes,
+  }) async {
+    // Sample data only, never a real shop.
+    if (!ApiSession.isSignedIn) {
+      return recordGoodsReceipt(
+        poId: poId,
+        receivedItems: receivedItems,
+        notes: notes,
+        verifiedBy: verifiedBy,
+      );
+    }
+    final res = await ApiClient().receivePurchaseOrderStrict(
+      storeId: StockStore.id,
+      poId: poId,
+      idempotencyKey: idempotencyKey,
+      payload: {
+        'verified_by': verifiedBy,
+        'created_by': verifiedBy,
+        if (notes != null) 'notes': notes,
+        'items': [
+          for (final i in receivedItems)
+            {
+              'product_id': i.productId,
+              'product_name': i.productName,
+              'received_now': i.quantityReceived,
+              'damaged_or_short': i.quantityDamaged,
+              'batch_number': i.batchNumber,
+              'expiry_date': i.expiryDate,
+              'unit': i.unitOfPurchase,
+              if ((i.damageReason ?? '').trim().isNotEmpty)
+                'damage_reason': i.damageReason!.trim(),
+            },
+        ],
+      },
+    );
+    final index = _purchaseOrders.indexWhere((p) => p.id == poId);
+    final po = index == -1 ? null : _purchaseOrders[index];
+    final grn = GoodsReceipt(
+      id: res['id']?.toString() ?? '',
+      receiptNumber: res['receipt_number']?.toString() ?? '',
+      purchaseOrderId: poId,
+      purchaseOrderNumber: res['po_number']?.toString() ?? '',
+      supplierId: po?.supplierId ?? '',
+      receivedAt: DateTime.now(),
+      items: receivedItems,
+      notes: notes,
+      verifiedBy: verifiedBy,
+    );
+    if (po != null) {
+      _purchaseOrders[index] = po.copyWith(
+        status: _parseBackendPOStatus(res['po_status_after_receipt']?.toString()),
+        items: [
+          for (final line in po.items)
+            line.copyWith(
+              // Damaged units were delivered too: the server counts them.
+              receivedQuantity: receivedItems
+                  .where((r) => r.lineId == line.lineId)
+                  .fold<int>(
+                    line.receivedQuantity,
+                    (sum, r) => sum + r.quantityReceived,
+                  ),
+              damagedQuantity: receivedItems
+                  .where((r) => r.lineId == line.lineId)
+                  .fold<int>(
+                    line.damagedQuantity,
+                    (sum, r) => sum + r.quantityDamaged,
+                  ),
+            ),
+        ],
+        receipts: [...po.receipts, grn],
+      );
+      notifyListeners();
+    }
+    unawaited(syncProductsFromBackend());
+    return grn;
+  }
+
   // --- GOODS RECEIPT OPERATION (Atomic transition) ---
+  /// Sample-data version of [postGoodsReceipt]: changes this device only.
   GoodsReceipt recordGoodsReceipt({
     required String poId,
     required List<GRNLineItem> receivedItems,
     String? notes,
+    String verifiedBy = '',
   }) {
     final poIndex = _purchaseOrders.indexWhere((p) => p.id == poId);
     if (poIndex == -1) {
@@ -779,6 +879,7 @@ class MockDataService extends ChangeNotifier {
       receivedAt: DateTime.now(),
       items: receivedItems,
       notes: notes,
+      verifiedBy: verifiedBy,
       inventoryPostingStatus: InventoryPostingStatus.posted,
     );
 
@@ -883,7 +984,7 @@ class MockDataService extends ChangeNotifier {
             'quantity': baseUnits,
             'resultingBalance': newStock,
             'sourceRef': grnNumber,
-            'authorizedBy': 'Aditya (Pharmacist)',
+            'authorizedBy': verifiedBy,
             'timestamp': DateTime.now(),
           });
         }

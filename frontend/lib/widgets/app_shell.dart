@@ -45,6 +45,8 @@ class AppShell extends StatefulWidget {
     // Kept so older call sites still compile; the ＋ button replaced the bar.
     this.showNewBillCta = true,
     this.floatingActionButton,
+    this.showSyncButton = true,
+    this.showProfileButton = true,
   });
 
   final Widget body;
@@ -53,6 +55,11 @@ class AppShell extends StatefulWidget {
   final bool hideBackButton;
   final void Function()? onSignOut;
   final bool showNewBillCta;
+
+  /// Off on the page the button itself opens, where it would only open the
+  /// same page again.
+  final bool showSyncButton;
+  final bool showProfileButton;
 
   /// Optional round button at the bottom-right, above the bar (e.g. Help on
   /// Home).
@@ -76,6 +83,10 @@ class _AppShellState extends State<AppShell> {
   Timer? _pollTimer;
 
   bool get _isAdmin => (ApiSession.user['role'] as String?) == 'SUPER_ADMIN';
+
+  /// A Super Admin manages shops; the modules are a shop's daily work, so the
+  /// menu is there only while they work inside one (Shop details).
+  bool get _showModules => ApiSession.openShopId != null;
 
   @override
   void initState() {
@@ -221,7 +232,7 @@ class _AppShellState extends State<AppShell> {
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
       // The module list is an admin tool; shop owners navigate by job.
-      drawer: _isAdmin ? const ModuleDrawer(activeModuleNumber: 0) : null,
+      drawer: _showModules ? const ModuleDrawer(activeModuleNumber: 0) : null,
       floatingActionButton: widget.floatingActionButton,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: Column(
@@ -341,7 +352,7 @@ class _AppShellState extends State<AppShell> {
                     }
                   },
                 ),
-              if (_isAdmin && !widget.showBack)
+              if (_showModules && !widget.showBack)
                 Builder(
                   builder: (ctx) => IconButton(
                     visualDensity: VisualDensity.compact,
@@ -365,7 +376,7 @@ class _AppShellState extends State<AppShell> {
                   ),
                 ),
               ),
-              if (!_isAdmin)
+              if (!_isAdmin && widget.showSyncButton)
                 // Live sync state: offline, actions waiting, or all synced.
                 AnimatedBuilder(
                   animation: OfflineSync.instance,
@@ -411,7 +422,7 @@ class _AppShellState extends State<AppShell> {
                 ),
                 onPressed: _openNotifications,
               ),
-              if (!_isAdmin)
+              if (!_isAdmin && widget.showProfileButton)
                 IconButton(
                   key: const Key('header_profile'),
                   tooltip: tr('navProfile'),

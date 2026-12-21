@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import '../api_session.dart';
 import 'shop_details_screen.dart';
 import '../l10n/catalog.dart';
+import '../l10n/strings.dart';
+import '../utils/plans.dart';
 
 class CreateShopScreen extends StatefulWidget {
   final Function(String shopId, String shopName)? onShopCreated;
@@ -32,6 +34,11 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
   final _stateController = TextEditingController();
   final _postalCodeController = TextEditingController();
 
+  String _language = 'en';
+  List<Map<String, dynamic>> _plans = [];
+  String? _planId;
+  bool _plansFailed = false;
+
   bool _isLoading = false;
   String? _error;
   String? _successMessage;
@@ -44,6 +51,93 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
     'API_BASE_URL',
     defaultValue: 'http://127.0.0.1:8000',
   );
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPlans();
+  }
+
+  Future<void> _loadPlans() async {
+    setState(() => _plansFailed = false);
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$_kApiBaseUrl/api/plans'),
+            headers: ApiSession.headers,
+          )
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) {
+        throw Exception('plans ${response.statusCode}');
+      }
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _plans = (data['plans'] as List).cast<Map<String, dynamic>>();
+        _planId ??= _plans.firstOrNull?['id'] as String?;
+      });
+    } catch (error) {
+      debugPrint('Could not load plans: $error');
+      if (mounted) setState(() => _plansFailed = true);
+    }
+  }
+
+  Widget _languageField() => DropdownButtonFormField<String>(
+    key: ValueKey('shop_language_$_language'),
+    initialValue: _language,
+    isExpanded: true,
+    decoration: InputDecoration(
+      labelText: tx('Preferred Language *'),
+      helperText: tx("The owner's app opens in this language"),
+      prefixIcon: const Icon(Icons.language_rounded),
+      border: const OutlineInputBorder(),
+    ),
+    items: [
+      for (final (code, _, _) in kSupportedLanguages)
+        DropdownMenuItem(value: code, child: Text(languageDisplayName(code))),
+    ],
+    onChanged: (value) => setState(() => _language = value ?? 'en'),
+  );
+
+  Widget _planField() {
+    final chosen = _plans.where((p) => p['id'] == _planId).firstOrNull;
+    return DropdownButtonFormField<String>(
+      key: ValueKey('shop_plan_$_planId'),
+      initialValue: _planId,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: tx('Plan *'),
+        helperText: chosen == null ? null : planLimit(chosen),
+        prefixIcon: const Icon(Icons.workspace_premium_outlined),
+        suffixIcon: _plansFailed
+            ? IconButton(
+                tooltip: tx('Retry'),
+                onPressed: _loadPlans,
+                icon: const Icon(Icons.refresh),
+              )
+            : null,
+        border: const OutlineInputBorder(),
+      ),
+      hint: Text(tx(_plansFailed ? 'Could not load plans' : 'Choose a plan')),
+      items: [
+        for (final plan in _plans)
+          DropdownMenuItem(
+            value: plan['id'] as String,
+            child: Text(
+              '${tx(plan['name'].toString())} (${planPrice(plan)})',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: (value) => setState(() => _planId = value),
+      validator: (value) => value == null ? tx('Choose a plan') : null,
+    );
+  }
+
+  void _resetChoices() {
+    _language = 'en';
+    _planId = _plans.firstOrNull?['id'] as String?;
+  }
 
   @override
   void dispose() {
@@ -95,6 +189,8 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                   ? _ownerPhoneController.text.trim()
                   : _ownerEmailController.text.trim(),
               'licenceNumber': _licenseController.text.trim(),
+              'preferredLanguage': _language,
+              'plan': _planId,
             }),
           )
           .timeout(const Duration(seconds: 10));
@@ -153,6 +249,7 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
       controller.clear();
     }
     setState(() {
+      _resetChoices();
       _error = null;
       _successMessage = null;
       _tempPassword = null;
@@ -494,6 +591,17 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
               ),
               const SizedBox(height: 16),
               Text(
+                tx('Plan & Language'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF1E293B),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _pairedFields(_planField(), _languageField()),
+              const SizedBox(height: 16),
+              Text(
                 tx('Shop Address'),
                 style: TextStyle(
                   fontSize: 16,
@@ -604,6 +712,7 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
                         _stateController.clear();
                         _postalCodeController.clear();
                         setState(() {
+                          _resetChoices();
                           _error = null;
                           _successMessage = null;
                           _tempPassword = null;

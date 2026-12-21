@@ -18,6 +18,7 @@ from typing import Any, Optional
 
 from fastapi import HTTPException
 
+from app.modules.plans.service import check_medicine_limit
 from app.modules.stock import core as stock
 
 DETAILS = "shop_catalogue"
@@ -292,6 +293,11 @@ class ShopCatalogue:
         if current is None:
             raise HTTPException(status_code=404, detail="Medicine not found.")
         async with self.pool.acquire() as conn:
+            if active and not await conn.fetchval(
+                "SELECT EXISTS(SELECT 1 FROM stock_products WHERE store_id = $1 AND product_id = $2 AND NOT archived)",
+                self.store_id, current["id"],
+            ):
+                await check_medicine_limit(conn, self.store_id)
             await conn.execute(
                 """INSERT INTO stock_products (store_id, product_id, name, base_unit, selling_price, archived, created_at, updated_at)
                    VALUES ($1, $2, $3, $4, 0, $5, now(), now())

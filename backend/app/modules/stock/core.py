@@ -25,6 +25,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable
 
 from app.core.errors import ApiError
+from app.modules.plans.service import check_medicine_limit
 
 # Movement types understood by the ledger screens (M5).
 PURCHASE_IN = "PURCHASE_IN"
@@ -136,6 +137,8 @@ async def ensure_product(
     if existing is None and product_id:
         existing = await find_product(conn, store_id, name=clean_name)
     now = _now()
+    if existing is None or existing["archived"]:
+        await check_medicine_limit(conn, store_id)
     if existing:
         pid = existing["product_id"]
         await conn.execute(
@@ -171,6 +174,18 @@ async def ensure_product(
     if reorder_level is not None:
         await set_reorder_level(conn, store_id, pid, int(reorder_level))
     return pid
+
+
+async def check_room_for(conn: Any, store_id: str, lines: list[dict]) -> None:
+    """Check the plan's limit for every medicine in ``lines`` the shop does not have yet."""
+    new: set[str] = set()
+    for line in lines:
+        name = str(line["product_name"] or line["product_id"]).strip()
+        known = await find_product(conn, store_id, product_id=line["product_id"], name=name)
+        if known is None or known["archived"]:
+            new.add(name.lower())
+    if new:
+        await check_medicine_limit(conn, store_id, adding=len(new))
 
 
 async def set_reorder_level(conn: Any, store_id: str, product_id: str, level: int) -> None:

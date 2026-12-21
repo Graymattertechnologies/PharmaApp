@@ -8,65 +8,6 @@ from app.modules.purchase_invoice_scanning.llm_extractor import fallback_rule_ba
 from app.modules.purchase_invoice_scanning.validator import validate_invoice_draft
 
 
-def test_parse_test_endpoint_with_valid_raw_text():
-    client = TestClient(app)
-    sample_text = """MEDLIFE PHARMA PVT LTD
-Plot 44, Tech Zone, Hyderabad - 500081
-Contact : 9988776655 Tel: 040-1234567
-GSTIN : 36ABCDE1234F1Z5
-Invoice No : ML/2026/1092   Date : 2026-10-15
-P.O. No : PO-8871
-
-S.No Medicine Name               Batch     Expiry   Qty Free MRP   Rate  Tax% Total
-1    Paracetamol 500mg Tab       PCM2026   05/27    50  5    2.50  1.50  5.0  78.75
-2    Azithromycin 500mg Tab      AZI99     08/28    20  0    25.00 18.00 12.0 403.20
-
-Subtotal    : 430.00
-Total Tax   : 51.95
-Grand Total : 481.95
-"""
-    response = client.post(
-        "/api/v1/stores/store_test/purchase-invoices/parse-test",
-        json={"raw_text": sample_text, "fallback_only": True},
-    )
-    assert response.status_code == 200
-    data = response.json()
-    assert "parsed_data" in data
-    assert "validation" in data
-
-    parsed = data["parsed_data"]
-    assert "MEDLIFE" in parsed["supplier_name"]
-    assert parsed["supplier_gstin"] == "36ABCDE1234F1Z5"
-    assert parsed["invoice_number"] == "ML/2026/1092"
-    assert parsed["invoice_date"] == "2026-10-15"
-    assert len(parsed["items"]) == 2
-
-    item1 = parsed["items"][0]
-    assert "Paracetamol" in item1["product_name"]
-    assert item1["received_quantity"] == 50.0
-    assert item1["free_quantity"] == 5.0
-    assert item1["batch_number"] == "PCM2026"
-    assert item1["expiry_date"] == "2027-05"
-
-    item2 = parsed["items"][1]
-    assert "Azithromycin" in item2["product_name"]
-    assert item2["received_quantity"] == 20.0
-    assert item2["batch_number"] == "AZI99"
-
-    validation = data["validation"]
-    assert validation["is_valid"] is True
-    assert validation["can_confirm"] is True
-
-
-def test_parse_test_endpoint_empty_text_returns_422():
-    client = TestClient(app)
-    response = client.post(
-        "/api/v1/stores/store_test/purchase-invoices/parse-test",
-        json={"raw_text": "   ", "fallback_only": True},
-    )
-    assert response.status_code == 422
-
-
 def test_fallback_parser_ignores_contact_and_address_lines():
     text = """SRI SAI PHARMA
 Plot No. 12-3, Industrial Estate, Vijayawada - 520007
@@ -215,4 +156,3 @@ def test_pdf_digital_text_extraction(tmp_path):
     # If dummy has no text, fallback to raw or empty
     txt = _extract_from_pdf(pdf_file, tess_bin=None)
     assert isinstance(txt, str)
-

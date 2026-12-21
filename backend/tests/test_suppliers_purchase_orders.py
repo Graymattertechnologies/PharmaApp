@@ -1,5 +1,7 @@
 """Comprehensive unit and integration tests for Module 4: Suppliers, Purchase Orders & Goods Receipt."""
 
+import asyncio
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -428,3 +430,121 @@ def test_purchase_order_cancellation():
     )
     assert add_item_attempt.status_code == 400
 
+
+
+# -----------------------------------------------------------------------------
+# 6. RECEIPT LIMITS, STATUS RULES AND BILL-ADDED SUPPLIERS
+# -----------------------------------------------------------------------------
+def _sent_po(qty: int = 10) -> str:
+    sup_id = client.post(
+        f"/api/v1/stores/{STORE_ID}/suppliers",
+        json={"name": "Limit Test Agencies", "phone": "9885000000"},
+    ).json()["id"]
+    po_id = client.post(
+        f"/api/v1/stores/{STORE_ID}/purchase-orders",
+        json={
+            "supplier_id": sup_id,
+            "items": [{"product_id": "MED-1", "product_name": "Dolo 650", "ordered_quantity": qty, "unit_rate_paise": 3050}],
+        },
+    ).json()["id"]
+    assert client.post(f"/api/v1/stores/{STORE_ID}/purchase-orders/{po_id}/send").status_code == 200
+    return po_id
+
+
+def _receipt(product_id: str, qty: int, batch: str) -> dict:
+    return {
+        "items": [{
+            "product_id": product_id, "product_name": product_id, "received_now": qty,
+            "batch_number": batch, "expiry_date": "2029-01",
+        }],
+        "verified_by": "Test Pharmacist",
+    }
+
+
+def test_receipt_cannot_go_over_the_quantity_ordered():
+    po_id = _sent_po(10)
+    url = f"/api/v1/stores/{STORE_ID}/purchase-orders/{po_id}/receipts"
+    res = client.post(url, json=_receipt("MED-1", 11, "B1"))
+    assert res.status_code == 422
+    assert res.json()["detail"]["code"] == "OVER_RECEIPT"
+
+    assert client.post(url, json=_receipt("MED-1", 6, "B1")).status_code == 201
+    res = client.post(url, json=_receipt("MED-1", 5, "B2"))
+    assert res.status_code == 422 and "Only 4" in res.json()["detail"]["message"]
+    # Two lines of the same medicine are added up before checking.
+    two_lines = _receipt("MED-1", 3, "B2")
+    two_lines["items"].append({**two_lines["items"][0], "batch_number": "B3", "received_now": 2})
+    assert client.post(url, json=two_lines).status_code == 422
+
+    done = client.post(url, json=_receipt("MED-1", 4, "B2"))
+    assert done.status_code == 201
+    assert done.json()["po_status_after_receipt"] == "Received"
+    # A rejected receipt does not use up a GRN number.
+    numbers = [r["receipt_number"] for r in client.get(url).json()]
+    assert sorted(numbers) == ["GRN-000001", "GRN-000002"]
+
+
+def test_receipt_rejects_a_medicine_not_on_the_order():
+    po_id = _sent_po(10)
+    res = client.post(
+        f"/api/v1/stores/{STORE_ID}/purchase-orders/{po_id}/receipts",
+        json=_receipt("MED-OTHER", 1, "B1"),
+    )
+    assert res.status_code == 422
+    assert res.json()["detail"]["code"] == "ITEM_NOT_ON_PO"
+
+
+@pytest.mark.parametrize("target", ["Received", "Partially Received", "Draft"])
+def test_status_cannot_be_set_to_received_by_hand(target):
+    po_id = _sent_po(10)
+    res = client.patch(
+        f"/api/v1/stores/{STORE_ID}/purchase-orders/{po_id}/status", json={"status": target}
+    )
+    assert res.status_code == 400
+    assert res.json()["detail"]["code"] == "INVALID_TRANSITION"
+    assert client.get(f"/api/v1/stores/{STORE_ID}/purchase-orders/{po_id}").json()["status"] == "Sent"
+
+
+def test_supplier_added_from_a_bill_without_phone_is_listed():
+    # A bill from a new distributor adds a supplier with no phone.
+    asyncio.run(fake_db.suppliers.insert_one({
+        "id": "sup-bill", "store_id": STORE_ID, "code": "SUP-000009", "name": "EXAMPLE PHARMA",
+        "phone": "", "payment_terms": "Credit 30 Days", "active": True, "is_deleted": False,
+    }))
+    res = client.get(f"/api/v1/stores/{STORE_ID}/suppliers")
+    assert res.status_code == 200
+    assert [s["phone"] for s in res.json() if s["id"] == "sup-bill"] == [""]
+    # Adding or editing a supplier by hand still needs a phone.
+    assert client.post(f"/api/v1/stores/{STORE_ID}/suppliers", json={"name": "No Phone", "phone": ""}).status_code == 422
+
+
+def test_new_supplier_code_skips_codes_already_used():
+    # Suppliers seeded without the counter already hold SUP-000001 and SUP-000002.
+    for n in (1, 2):
+        asyncio.run(fake_db.suppliers.insert_one({
+            "id": f"sup-seed-{n}", "store_id": STORE_ID, "code": f"SUP-00000{n}", "name": f"Seeded {n}",
+            "phone": "9000000000", "active": True, "is_deleted": False,
+        }))
+    res = client.post(f"/api/v1/stores/{STORE_ID}/suppliers", json={"name": "Fresh Agencies", "phone": "9885011111"})
+    assert res.status_code == 201
+    assert res.json()["code"] == "SUP-000003"
+
+
+def test_expected_delivery_date_is_saved_with_the_order():
+    sup_id = client.post(
+        f"/api/v1/stores/{STORE_ID}/suppliers", json={"name": "Date Agencies", "phone": "9885000001"}
+    ).json()["id"]
+    url = f"/api/v1/stores/{STORE_ID}/purchase-orders"
+    body = {
+        "supplier_id": sup_id,
+        "items": [{"product_id": "MED-1", "product_name": "Dolo 650", "ordered_quantity": 1, "unit_rate_paise": 100}],
+    }
+    po = client.post(url, json={**body, "expected_delivery_date": "2026-12-24"}).json()
+    assert po["expected_delivery_date"] == "2026-12-24"
+    assert client.patch(f"{url}/{po['id']}", json={"expected_delivery_date": "2026-12-26"}).status_code == 200
+    # Changing something else, and sending, keep the date.
+    client.patch(f"{url}/{po['id']}", json={"notes": "Call first"})
+    client.post(f"{url}/{po['id']}/send")
+    assert client.get(f"{url}/{po['id']}").json()["expected_delivery_date"] == "2026-12-26"
+    # The date stays optional.
+    assert client.post(url, json=body).json()["expected_delivery_date"] is None

@@ -175,7 +175,6 @@ def _require_key(key: str | None) -> str:
 
 
 @router.get("", response_model=UdhaarListOut)
-@router.get("/summary", response_model=UdhaarListOut)
 async def list_udhaar(
     context: AuthContext = Depends(require_store_access),
     repo: Repository = Depends(get_repository),

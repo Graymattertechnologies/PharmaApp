@@ -420,18 +420,6 @@ class TransactionListResponse(BaseModel):
     limit: int
 
 
-class InventorySummaryMetrics(BaseModel):
-    """Aggregated operational metrics for store inventory overview."""
-    model_config = ConfigDict(extra="ignore")
-
-    store_id: str
-    total_products: int = 0
-    in_stock_units: float = 0.0
-    active_batches: int = 0
-    expired_batches: int = 0
-    low_stock_items: int = 0
-
-
 class ReversalRequest(BaseModel):
     """Payload to reverse a prior stock transaction."""
     model_config = ConfigDict(extra="ignore")
@@ -559,60 +547,6 @@ class FefoDispenseResponse(BaseModel):
 # Phase 6: Expiry Tracking, Near-Expiry Buckets & Waste Minimization Schemas
 # ==============================================================================
 
-class ExpiryTier(str, Enum):
-    """Categorized risk tiers based on days remaining until expiry."""
-    EXPIRED = "EXPIRED"            # Days < 0 (non-dispensable, quarantine required)
-    CRITICAL_30 = "CRITICAL_30"    # 0 <= Days <= 30 (immediate action required)
-    NEAR_60 = "NEAR_60"            # 31 <= Days <= 60 (high attention tier)
-    ATTENTION_90 = "ATTENTION_90"  # 61 <= Days <= 90 (reorder suppression window)
-    SAFE = "SAFE"                  # Days > 90 (healthy inventory)
-
-
-class ExpiryBucketSummary(BaseModel):
-    """Aggregated financial and inventory metrics for a specific expiry tier."""
-    model_config = ConfigDict(extra="ignore")
-
-    tier: ExpiryTier
-    label: str
-    days_min: Optional[int] = None
-    days_max: Optional[int] = None
-    batch_count: int = 0
-    total_units: float = 0.0
-    total_purchase_value: float = 0.0
-    total_mrp_value: float = 0.0
-
-
-class ExpiryBatchItem(BaseModel):
-    """Batch lot detail item enriched with calculated expiry metrics and valuations."""
-    model_config = ConfigDict(extra="ignore")
-
-    batch_id: str
-    batch_number: str
-    product_id: str
-    product_name: Optional[str] = None
-    expiry_date: date
-    days_until_expiry: int
-    tier: ExpiryTier
-    current_quantity: float
-    base_unit: str = "TABLET"
-    mrp: Optional[float] = None
-    purchase_rate: Optional[float] = None
-    at_risk_purchase_value: float = 0.0
-    at_risk_mrp_value: float = 0.0
-
-
-class ExpiryBucketResponse(BaseModel):
-    """Comprehensive store expiry status with tier summaries and detailed batch listings."""
-    model_config = ConfigDict(extra="ignore")
-
-    store_id: str
-    total_active_batches: int = 0
-    total_at_risk_units: float = 0.0
-    total_at_risk_purchase_value: float = 0.0
-    total_at_risk_mrp_value: float = 0.0
-    buckets: list[ExpiryBucketSummary]
-    batches: list[ExpiryBatchItem]
-
 
 class SegregateExpiredRequest(BaseModel):
     """Request payload to segregate / quarantine expired medication from active inventory."""
@@ -652,13 +586,6 @@ class ReturnToSupplierRequest(BaseModel):
 # Phase 7: Low Stock Alerts, Reorder Thresholds & Safety Stock Rules
 # ==============================================================================
 
-class StockAlertSeverity(str, Enum):
-    """Categorized low stock alert severity levels."""
-    OUT_OF_STOCK = "OUT_OF_STOCK"              # Available unexpired stock == 0
-    CRITICAL_LOW = "CRITICAL_LOW"              # Available unexpired stock <= safety_stock_level
-    REORDER_RECOMMENDED = "REORDER_RECOMMENDED"# safety_stock_level < stock <= reorder_point
-    ADEQUATE = "ADEQUATE"                      # Stock > reorder_point (healthy inventory)
-
 
 class ProductThresholdConfig(BaseModel):
     """Reorder and safety stock threshold configuration for a specific product in a store."""
@@ -694,43 +621,6 @@ class UpdateThresholdsRequest(BaseModel):
         if reorder is not None and v > reorder:
             raise ValueError("safety_stock_level cannot exceed reorder_point")
         return v
-
-
-class LowStockAlertItem(BaseModel):
-    """Product-level low stock status item with safety threshold and replenishment metrics."""
-    model_config = ConfigDict(extra="ignore")
-
-    product_id: str
-    product_name: str
-    category: Optional[str] = None
-    base_unit: str = "TABLET"
-    current_unexpired_stock: float
-    expired_stock: float = 0.0
-    total_stock: float
-    safety_stock_level: float
-    reorder_point: float
-    reorder_quantity: float
-    lead_time_days: int = 2
-    severity: StockAlertSeverity
-    suggested_reorder_quantity: float = 0.0
-    estimated_unit_cost: float = 0.0
-    estimated_reorder_cost: float = 0.0
-    active_batch_count: int = 0
-    earliest_expiry_date: Optional[date] = None
-
-
-class LowStockAlertsResponse(BaseModel):
-    """Aggregate store low-stock alerts overview with replenishment valuation."""
-    model_config = ConfigDict(extra="ignore")
-
-    store_id: str
-    total_monitored_products: int = 0
-    out_of_stock_count: int = 0
-    critical_low_count: int = 0
-    reorder_recommended_count: int = 0
-    adequate_count: int = 0
-    total_estimated_reorder_cost: float = 0.0
-    alerts: list[LowStockAlertItem]
 
 
 # ==============================================================================

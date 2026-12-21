@@ -220,6 +220,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS catalog_items_barcode_idx
     ON catalog_items (barcode) WHERE barcode IS NOT NULL;
 CREATE INDEX IF NOT EXISTS catalog_items_category_idx ON catalog_items (category);
 CREATE INDEX IF NOT EXISTS catalog_items_name_idx ON catalog_items (lower(name));
+-- Prefix search (lower(name) LIKE 'glycomet%') used when matching bill lines.
+CREATE INDEX IF NOT EXISTS catalog_items_name_prefix_idx ON catalog_items (lower(name) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS catalog_items_composition_idx ON catalog_items (lower(composition));
 
 CREATE TABLE IF NOT EXISTS barcode_lookup_cache (
@@ -501,3 +503,73 @@ CREATE TABLE IF NOT EXISTS daily_store_summaries (
   CONSTRAINT uq_store_summary_date UNIQUE (store_id, summary_date),
   CONSTRAINT uq_store_summary_idempotency UNIQUE (store_id, idempotency_key)
 );
+
+-- Support tickets (M12). Same as app/modules/offline_sync_reliability/ticket_store.py.
+CREATE SEQUENCE IF NOT EXISTS ticket_number_seq START 1001;
+CREATE TABLE IF NOT EXISTS tickets (
+    id UUID PRIMARY KEY,
+    ticket_number TEXT NOT NULL UNIQUE,
+    store_id TEXT NOT NULL,
+    created_by_user_id TEXT NOT NULL,
+    client_request_id TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'OTHER',
+    priority TEXT NOT NULL DEFAULT 'NORMAL',
+    status TEXT NOT NULL DEFAULT 'OPEN',
+    related_operation_id TEXT,
+    related_module TEXT,
+    resolution_note TEXT,
+    assigned_to_user_id TEXT,
+    last_activity_by TEXT NOT NULL DEFAULT 'USER',
+    last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    resolved_at TIMESTAMPTZ,
+    closed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_ticket_client_request UNIQUE (store_id, created_by_user_id, client_request_id)
+);
+CREATE INDEX IF NOT EXISTS idx_tickets_store_updated ON tickets (store_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS ticket_events (
+    id UUID PRIMARY KEY,
+    ticket_id UUID NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+    store_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    visibility TEXT NOT NULL DEFAULT 'PUBLIC',
+    author_role TEXT NOT NULL DEFAULT 'USER',
+    author_user_id TEXT,
+    author_name TEXT,
+    by_viewer BOOLEAN NOT NULL DEFAULT TRUE,
+    body TEXT,
+    from_status TEXT,
+    to_status TEXT,
+    attachment_ids TEXT[] NOT NULL DEFAULT '{}',
+    meta JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_ticket_events_ticket ON ticket_events (ticket_id, created_at);
+CREATE TABLE IF NOT EXISTS ticket_attachments (
+    id UUID PRIMARY KEY,
+    ticket_id UUID REFERENCES tickets(id) ON DELETE CASCADE,
+    store_id TEXT,
+    file_name TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    data BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Plans the Super Admin edits. Same as app/modules/plans/service.py, which also
+-- adds the starter plans when the server starts.
+CREATE TABLE IF NOT EXISTS subscription_plans (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    price_inr INTEGER NOT NULL DEFAULT 0 CHECK (price_inr >= 0),
+    duration_days INTEGER NOT NULL CHECK (duration_days > 0),
+    features JSONB NOT NULL DEFAULT '[]'::jsonb,
+    max_medicines INTEGER CHECK (max_medicines > 0),
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_subscription_plans_name ON subscription_plans (lower(name));

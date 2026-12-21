@@ -113,6 +113,66 @@ def _batch_can_cover(item: dict[str, Any], quantity: int) -> bool:
     return int(item.get("quantity") or 0) >= quantity
 
 
+async def _refuse_expired_typed_batch(pool: Any, store_id: str, medicine_name: str, batch_number: str) -> None:
+    """A line typed by hand has no stock item, but its batch may still be one of
+    the shop's own. Never bill it when that batch has expired."""
+    expired = await pool.fetchval(
+        """SELECT bool_and(b.expiry_date < $4)
+             FROM batches b
+             LEFT JOIN stock_products p ON p.store_id = b.store_id AND p.product_id = b.product_id
+            WHERE b.store_id = $1 AND upper(b.batch_number) = upper($2)
+              AND lower(COALESCE(p.name, b.product_id)) = lower($3)""",
+        store_id,
+        batch_number,
+        medicine_name,
+        stock._today(),
+    )
+    if expired:
+        raise ApiError(400, "BATCH_EXPIRED", f"Batch {batch_number} of {medicine_name} has expired")
+
+
+async def _plan_stock(
+    pool: Any, store_id: str, lines: list[tuple[dict[str, Any], dict[str, Any], int]]
+) -> list[tuple[str, str, int]]:
+    """Decide what leaves stock for the bill's lines: (bill line, batch, quantity).
+
+    Lines are added up per medicine first. Two lines for the same batch must
+    both be deducted, and together they may need more than that batch holds.
+    """
+    by_product: dict[str, list[tuple[dict[str, Any], dict[str, Any], int]]] = {}
+    for line in lines:
+        by_product.setdefault(str(line[1]["product_id"]), []).append(line)
+
+    deductions: list[tuple[str, str, int]] = []
+    for product_id, product_lines in by_product.items():
+        batches: dict[str, tuple[dict[str, Any], int]] = {}
+        for _, row, quantity in product_lines:
+            batch_id = str(row["id"])
+            batches[batch_id] = (row, batches.get(batch_id, (row, 0))[1] + quantity)
+        if all(_batch_can_cover(row, quantity) for row, quantity in batches.values()):
+            deductions += [("BATCH", batch_id, quantity) for batch_id, (_, quantity) in batches.items()]
+            continue
+        # A chosen batch has expired or is short. Never sell expired stock:
+        # take the medicine from its good batches instead, earliest expiry
+        # first. Fails with "Only N left" if the good stock is not enough.
+        total = sum(quantity for _, _, quantity in product_lines)
+        async with pool.acquire() as conn:
+            plan = [[b["batch_number"], take] for b, take in await stock.plan_fefo(conn, store_id, product_id, total)]
+        deductions.append(("PRODUCT", product_id, total))
+        for item, _, quantity in product_lines:
+            used: list[str] = []
+            needed = float(quantity)
+            while needed > 0 and plan:
+                take = min(needed, plan[0][1])
+                used.append(plan[0][0])
+                needed -= take
+                plan[0][1] -= take
+                if plan[0][1] <= 0:
+                    plan.pop(0)
+            item["batchNumber"] = ", ".join(used)
+    return deductions
+
+
 async def create_bill(
     db: Any,
     store_id: str,
@@ -138,7 +198,7 @@ async def create_bill(
 
     items: list[dict[str, Any]] = []
     subtotal = 0.0
-    stock_deductions: list[tuple[str, str, int]] = []
+    stock_lines: list[tuple[dict[str, Any], dict[str, Any], int]] = []
     touched_batches: list[str] = []
 
     for raw in payload["items"]:
@@ -164,19 +224,9 @@ async def create_bill(
         quantity = int(raw["quantity"])
         line_total = round(unit_price * quantity, 2)
         subtotal = round(subtotal + line_total, 2)
-        batch_number = raw.get("batchNumber") or (item_row["batch_number"] if item_row else "") or ""
-        if item_row:
-            if _batch_can_cover(item_row, quantity):
-                stock_deductions.append(("BATCH", str(item_row["id"]), quantity))
-            else:
-                # The chosen batch has expired or is short. Never sell expired
-                # stock: take the same medicine from its good batches instead,
-                # earliest expiry first. Fails with "Only N left" if the good
-                # stock is not enough.
-                async with pool.acquire() as conn:
-                    plan = await stock.plan_fefo(conn, store_id, item_row["product_id"], quantity)
-                batch_number = ", ".join(b["batch_number"] for b, _ in plan)
-                stock_deductions.append(("PRODUCT", str(item_row["product_id"]), quantity))
+        batch_number = (raw.get("batchNumber") or (item_row["batch_number"] if item_row else "") or "").strip()
+        if not item_row and batch_number:
+            await _refuse_expired_typed_batch(pool, store_id, medicine_name, batch_number)
         items.append(
             {
                 "inventoryItemId": str(item_row["id"]) if item_row else inventory_id,
@@ -187,9 +237,12 @@ async def create_bill(
                 "lineTotal": line_total,
             }
         )
+        if item_row:
+            stock_lines.append((items[-1], item_row, quantity))
 
     if not items:
         raise ApiError(400, "VALIDATION_ERROR", "A bill needs at least one line")
+    stock_deductions = await _plan_stock(pool, store_id, stock_lines)
 
     discount = round(float(payload.get("discount") or 0), 2)
     tax_percent = float(payload.get("taxPercent") or 0)

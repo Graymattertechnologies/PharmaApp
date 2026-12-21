@@ -189,6 +189,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         return Icons.person_rounded;
       case 'OWNER':
         return Icons.person_add_alt_rounded;
+      case 'SUPPORT':
+        return Icons.support_agent_rounded;
       default:
         return Icons.notifications_rounded;
     }
@@ -537,6 +539,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             ),
                       onTap: () {
                         if (isUnread) _markRead(id);
+                        // A ticket alert opens the tickets of whoever is signed in.
+                        if (item['type'] == 'SUPPORT') {
+                          Navigator.of(context).pushNamed(
+                            ApiSession.user['role'] == 'SUPER_ADMIN'
+                                ? '/admin-issues'
+                                : '/support',
+                          );
+                        }
                       },
                     ),
                   );

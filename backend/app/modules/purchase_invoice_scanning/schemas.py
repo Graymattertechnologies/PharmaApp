@@ -116,7 +116,6 @@ class PurchaseInvoiceManualCreate(BaseModel):
         return cleaned
 
 
-
 class PurchaseInvoiceDraftUpdate(BaseModel):
     """Schema for updating a draft purchase invoice during pharmacist review."""
     supplier_id: Optional[str] = None
@@ -240,7 +239,6 @@ class PurchaseInvoiceUploadResponse(BaseModel):
     created_at: datetime
 
 
-
 class PurchaseInvoiceSummaryResponse(BaseModel):
     """Brief summary item for invoice history listing."""
     id: str
@@ -265,13 +263,3 @@ class PurchaseInvoiceListResponse(BaseModel):
     page_size: int
 
 
-class PurchaseInvoiceParseTestRequest(BaseModel):
-    """Request payload for testing invoice parse logic without database writes."""
-    raw_text: str = Field(..., min_length=1, description="Raw OCR text to parse")
-    fallback_only: bool = Field(default=False, description="Force use of local rule-based fallback parser")
-
-
-class PurchaseInvoiceParseTestResponse(BaseModel):
-    """Response returned from invoice parse logic test endpoint."""
-    parsed_data: dict[str, Any]
-    validation: PurchaseInvoiceValidationResult

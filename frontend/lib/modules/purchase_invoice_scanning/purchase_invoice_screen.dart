@@ -1,6 +1,6 @@
+import '../../core/server_address.dart';
 import 'dart:async';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/brand_colors.dart';
@@ -12,6 +12,9 @@ import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_preview_d
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_upload_models.dart';
 import 'package:pharmacy_app/theme/pharmacy_theme.dart';
 import '../../core/stock_store.dart';
+import '../../features/invoices/screens/inward_bill_detail_sheet.dart';
+import '../../features/invoices/screens/inward_bills_register_screen.dart';
+import '../../utils/expiry_check.dart';
 import '../../l10n/catalog.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -29,6 +32,18 @@ class _LineControllers {
   final purchaseRate = TextEditingController();
   final taxPercent = TextEditingController(text: '12');
   final lineTotal = TextEditingController();
+
+  // Catalogue matching (review of a scanned bill only).
+  /// The medicine text as the bill was read; saved as raw_medicine_name.
+  String billText = '';
+  /// Catalogue suggestions for [billText], best first. Null until loaded.
+  List<CatalogueSuggestion>? suggestions;
+  /// The catalogue name the owner accepted (or that was pre-selected).
+  String? matchedName;
+  /// The owner chose to keep the bill's own text.
+  bool keptBillText = false;
+  /// The suggestion list is open again after a match was accepted.
+  bool showChoices = false;
 
   void dispose() {
     medicineName.dispose();
@@ -74,10 +89,8 @@ class PurchaseInvoiceScreen extends StatefulWidget {
   });
 
   static String resolveDefaultApiBaseUrl(String url) {
-    if (url == 'http://127.0.0.1:8000' && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8000';
-    }
-    return url;
+    // The default means "the app's server", wherever that is.
+    return url == 'http://127.0.0.1:8000' ? ServerAddress.origin : url;
   }
 
   @override
@@ -96,6 +109,14 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
   bool _isSelecting = false;
   bool _isUploading = false;
   String? _uploadError;
+
+  // The saved bill that a refused upload matches (same file or same bill number).
+  String? _duplicateInvoiceId;
+  Map<String, dynamic>? _duplicateInvoice;
+  bool _isLoadingDuplicate = false;
+  bool _isDeletingDraft = false;
+  // True while the review view shows a bill that is saved but not confirmed.
+  bool _reviewIsSavedDraft = false;
 
   // ── Manual Entry state (COMPLETELY INDEPENDENT FROM OCR) ──────────────────────
   final _manualFormKey = GlobalKey<FormState>();
@@ -373,6 +394,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
     setState(() {
       _isUploading = true;
       _uploadError = null;
+      _duplicateInvoiceId = null;
+      _duplicateInvoice = null;
       _selectedFile = item.copyWith(
         status: InvoiceUploadStatus.uploading,
         progress: 0.2,
@@ -418,7 +441,204 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
           errorMessage: msg,
         );
       });
+      final match = result.invoiceId;
+      if (result.isDuplicate && match != null && match.isNotEmpty) {
+        _loadDuplicate(match);
+      }
     }
+  }
+
+  // ── Saved bill that matches a refused upload ────────────────────────────────
+  static bool _isConfirmedBill(Map<String, dynamic>? bill) =>
+      (bill?['status']?.toString().toUpperCase() ?? '') == 'CONFIRMED';
+
+  Future<void> _loadDuplicate(String invoiceId) async {
+    setState(() {
+      _duplicateInvoiceId = invoiceId;
+      _duplicateInvoice = null;
+      _isLoadingDuplicate = true;
+    });
+    final res = await _apiService.fetchInvoice(invoiceId);
+    if (!mounted || _duplicateInvoiceId != invoiceId) return;
+    setState(() {
+      _isLoadingDuplicate = false;
+      _duplicateInvoice = res.success ? res.invoiceData : null;
+    });
+  }
+
+  void _openDuplicate() {
+    final bill = _duplicateInvoice;
+    final id = _duplicateInvoiceId;
+    if (bill == null || id == null) return;
+    if (_isConfirmedBill(bill)) {
+      // A confirmed bill only opens to be looked at.
+      showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => InwardBillDetailSheet(
+          invoiceId: id,
+          initialSummary: ConfirmedInvoiceSummary(
+            id: id,
+            storeId: _apiService.storeId,
+            invoiceNumber: bill['invoice_number']?.toString() ?? id,
+            supplierName: bill['supplier_name']?.toString() ?? '',
+            invoiceDate: (bill['invoice_date']?.toString() ?? '').split('T').first,
+            totalItems: (bill['items'] as List?)?.length ?? 0,
+            totalAmount: double.tryParse('${bill['grand_total'] ?? bill['total_amount'] ?? 0}') ?? 0,
+            status: 'CONFIRMED',
+          ),
+        ),
+      );
+      return;
+    }
+    // A draft opens in review, where it can be finished and confirmed.
+    _populateReviewFields(bill);
+    setState(() {
+      _currentReviewInvoiceId = id;
+      _reviewIsSavedDraft = true;
+      _view = _View.review;
+      _uploadError = null;
+      _selectedFile = null;
+      _duplicateInvoiceId = null;
+      _duplicateInvoice = null;
+    });
+  }
+
+  Future<void> _deleteSavedDraft(String invoiceId, {required bool fromReview}) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tx('Delete this draft?')),
+        content: Text(
+          tx('The saved bill and its photo will be removed. Stock is not affected. This cannot be undone.'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tx('Cancel')),
+          ),
+          FilledButton(
+            key: const Key('confirm_delete_draft_button'),
+            style: FilledButton.styleFrom(backgroundColor: CareStockColors.danger),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tx('Delete draft')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _isDeletingDraft = true);
+    final res = await _apiService.deleteInvoice(invoiceId);
+    if (!mounted) return;
+    setState(() => _isDeletingDraft = false);
+    if (!res.success) {
+      _showNotice(res.errorMessage ?? tx('Could not delete the bill'));
+      return;
+    }
+    final retry = fromReview ? null : _selectedFile;
+    setState(() {
+      _duplicateInvoiceId = null;
+      _duplicateInvoice = null;
+      _uploadError = null;
+      if (fromReview) {
+        _view = _View.home;
+        _currentReviewInvoiceId = null;
+        _reviewIsSavedDraft = false;
+        _selectedFile = null;
+      }
+    });
+    if (retry != null) {
+      _showNotice(tx('Draft deleted. Uploading the photo again…'));
+      _startUpload(retry.copyWith(status: InvoiceUploadStatus.previewReady, progress: 0));
+    } else {
+      _showNotice(tx('Draft deleted.'));
+    }
+  }
+
+  Widget _duplicatePanel() {
+    final bill = _duplicateInvoice;
+    final confirmed = _isConfirmedBill(bill);
+    final details = bill == null
+        ? ''
+        : [
+            bill['supplier_name']?.toString() ?? '',
+            if ((bill['invoice_number']?.toString() ?? '').isNotEmpty) '${tx('Bill')} ${bill['invoice_number']}',
+            (bill['invoice_date']?.toString() ?? '').split('T').first,
+          ].where((p) => p.trim().isNotEmpty).join(' · ');
+    return Container(
+      key: const Key('duplicate_bill_panel'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: CareStockColors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: CareStockColors.line),
+      ),
+      child: _isLoadingDuplicate
+          ? Row(
+              children: [
+                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 10),
+                Text(tx('Finding the saved bill…'), style: TextStyle(fontSize: 13, color: CareStockColors.muted)),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  bill == null
+                      ? tx('This file matches a bill that is already saved.')
+                      : confirmed
+                          ? tx('This bill is already saved and confirmed')
+                          : tx('This bill is already saved as a draft'),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: CareStockColors.ink),
+                ),
+                if (details.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(details, style: TextStyle(fontSize: 13, color: CareStockColors.muted)),
+                ],
+                const SizedBox(height: 6),
+                Text(
+                  bill == null
+                      ? tx('It could not be loaded. Check the Bills list.')
+                      : confirmed
+                          ? tx('It was already confirmed, so the same bill cannot be added again.')
+                          : tx('Open it to finish and confirm it, or delete the draft to upload this photo again.'),
+                  style: TextStyle(fontSize: 12.5, color: CareStockColors.muted, height: 1.35),
+                ),
+                if (bill != null) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        key: const Key('duplicate_open_button'),
+                        onPressed: _openDuplicate,
+                        icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                        label: Text(tx('Open it')),
+                        style: FilledButton.styleFrom(backgroundColor: CareStockColors.matcha),
+                      ),
+                      if (!confirmed)
+                        OutlinedButton.icon(
+                          key: const Key('duplicate_delete_button'),
+                          onPressed: _isDeletingDraft
+                              ? null
+                              : () => _deleteSavedDraft(_duplicateInvoiceId!, fromReview: false),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                          label: Text(tx('Delete draft')),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: CareStockColors.danger,
+                            side: const BorderSide(color: CareStockColors.danger),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+    );
   }
 
   // ── Manual entry: line management and recalculation ─────────────────────────
@@ -900,8 +1120,14 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
             ),
           ],
 
-          // Retry button on error
-          if (_selectedFile?.status == InvoiceUploadStatus.error) ...[
+          // The saved bill this upload matches, with what can be done about it.
+          if (_duplicateInvoiceId != null) ...[
+            const SizedBox(height: 16),
+            _duplicatePanel(),
+          ],
+
+          // Retry button on error (a matching saved bill always refuses a retry)
+          if (_selectedFile?.status == InvoiceUploadStatus.error && _duplicateInvoiceId == null) ...[
             const SizedBox(height: 16),
             OutlinedButton.icon(
               key: const Key('retry_invoice_upload_button'),
@@ -1149,6 +1375,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                           icon: const Icon(Icons.edit_note_rounded, size: 16, color: Colors.white),
                           label: Text(tx('Manual Entry'), style: TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(
+                            foregroundColor: Colors.white,
                             backgroundColor: CareStockColors.matcha,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
@@ -1175,6 +1402,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
                 ),
                 style: ElevatedButton.styleFrom(
+                  foregroundColor: Colors.white,
                   backgroundColor: CareStockColors.matcha,
                   padding: const EdgeInsets.symmetric(vertical: 13),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1241,6 +1469,11 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
           final l = _LineControllers();
           // 1. Medicine Name
           l.medicineName.text = it['product_name']?.toString() ?? it['raw_medicine_name']?.toString() ?? it['product_id']?.toString() ?? '';
+          l.billText = (it['raw_medicine_name']?.toString().trim().isNotEmpty ?? false)
+              ? it['raw_medicine_name'].toString().trim()
+              : l.medicineName.text.trim();
+          // A saved draft whose name differs from the bill text was already chosen.
+          if (l.medicineName.text.trim() != l.billText) l.matchedName = l.medicineName.text.trim();
           // 2. Quantity
           final rawQty = it['received_quantity'] ?? it['quantity'];
           l.receivedQty.text = (rawQty != null && rawQty != 0) ? rawQty.toString() : '';
@@ -1273,6 +1506,200 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
       _reviewLines.add(_LineControllers());
     }
     _recalculateReviewTotals();
+    unawaited(_matchReviewLinesToCatalogue());
+  }
+
+  /// Ask the server which master-catalogue medicines each bill line could be.
+  /// A clear winner is filled in; close calls (e.g. 850 vs 850 SR) wait for
+  /// the owner. Lines the owner already edited are never overwritten.
+  Future<void> _matchReviewLinesToCatalogue() async {
+    final lines = _reviewLines.where((l) => l.billText.isNotEmpty).toList();
+    if (lines.isEmpty) return;
+    final matches = await _apiService.matchCatalogue([for (final l in lines) l.billText]);
+    if (!mounted || matches == null || matches.length != lines.length) return;
+    setState(() {
+      for (var i = 0; i < lines.length; i++) {
+        final l = lines[i];
+        if (!_reviewLines.contains(l)) continue; // removed while loading
+        final m = matches[i];
+        l.suggestions = m.suggestions;
+        final untouched = l.medicineName.text.trim() == l.billText && l.matchedName == null;
+        if (m.autoSelect && m.suggestions.isNotEmpty && untouched) {
+          l.medicineName.text = m.suggestions.first.name;
+          l.matchedName = m.suggestions.first.name;
+        }
+      }
+    });
+  }
+
+  void _chooseCatalogueName(_LineControllers l, CatalogueSuggestion s) {
+    setState(() {
+      l.medicineName.text = s.name;
+      l.matchedName = s.name;
+      l.keptBillText = false;
+      l.showChoices = false;
+    });
+  }
+
+  void _keepBillText(_LineControllers l) {
+    setState(() {
+      l.medicineName.text = l.billText;
+      l.matchedName = null;
+      l.keptBillText = true;
+      l.showChoices = false;
+    });
+  }
+
+  /// Under the medicine name: the catalogue match, or the choices to pick from.
+  Widget _catalogueMatchPanel(int idx, _LineControllers l) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: l.medicineName,
+      builder: (context, value, _) {
+        final suggestions = l.suggestions;
+        if (l.billText.isEmpty || suggestions == null) return const SizedBox.shrink();
+        final name = value.text.trim();
+        final matched = l.matchedName != null && name == l.matchedName;
+        final billLine = Text(
+          '${tx('Bill says:')} ${l.billText}',
+          style: const TextStyle(fontSize: 11.5, color: CareStockColors.muted),
+        );
+        BoxDecoration box(Color bg) => BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: CareStockColors.line),
+            );
+
+        if (matched && !l.showChoices) {
+          CatalogueSuggestion? chosen;
+          for (final s in suggestions) {
+            if (s.name == name) chosen = s;
+          }
+          return Container(
+            key: Key('catalogue_match_$idx'),
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+            decoration: box(CareStockColors.pistache),
+            child: Row(
+              children: [
+                const Icon(Icons.verified_outlined, size: 18, color: CareStockColors.matcha),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tx('Catalogue match'),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: CareStockColors.matcha),
+                      ),
+                      if (chosen != null && chosen.details.isNotEmpty)
+                        Text(chosen.details, style: const TextStyle(fontSize: 11.5, color: CareStockColors.ink)),
+                      billLine,
+                    ],
+                  ),
+                ),
+                if (suggestions.isNotEmpty)
+                  TextButton(
+                    key: Key('catalogue_change_$idx'),
+                    onPressed: () => setState(() => l.showChoices = true),
+                    child: Text(tx('Change')),
+                  ),
+              ],
+            ),
+          );
+        }
+
+        if (suggestions.isEmpty) {
+          return Padding(
+            key: Key('catalogue_none_$idx'),
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              tx('Not found in the medicine catalogue. The name above will be used.'),
+              style: const TextStyle(fontSize: 11.5, color: CareStockColors.muted),
+            ),
+          );
+        }
+
+        if (l.keptBillText && !l.showChoices) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tx("Using the bill's text, not a catalogue medicine."),
+                    style: const TextStyle(fontSize: 11.5, color: CareStockColors.muted),
+                  ),
+                ),
+                TextButton(
+                  key: Key('catalogue_pick_$idx'),
+                  onPressed: () => setState(() => l.showChoices = true),
+                  child: Text(tx('Pick from catalogue')),
+                ),
+              ],
+            ),
+          );
+        }
+
+        // The owner has typed their own name: offer the list without pushing it.
+        final typedOwnName = name != l.billText && !matched;
+        return Container(
+          key: Key('catalogue_choices_$idx'),
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.all(10),
+          decoration: box(typedOwnName ? CareStockColors.background : CareStockColors.vanilla),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tx('Which medicine is this?'),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: CareStockColors.ink),
+              ),
+              billLine,
+              const SizedBox(height: 6),
+              for (var i = 0; i < suggestions.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: InkWell(
+                    key: Key('catalogue_option_${idx}_$i'),
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _chooseCatalogueName(l, suggestions[i]),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: CareStockColors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: suggestions[i].name == name ? CareStockColors.matcha : CareStockColors.line,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            suggestions[i].name,
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: CareStockColors.ink),
+                          ),
+                          if (suggestions[i].details.isNotEmpty)
+                            Text(
+                              suggestions[i].details,
+                              style: const TextStyle(fontSize: 11.5, color: CareStockColors.muted),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              TextButton(
+                key: Key('catalogue_keep_bill_text_$idx'),
+                onPressed: () => _keepBillText(l),
+                child: Text(tx("Keep the bill's text")),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildReviewView() {
@@ -1458,6 +1885,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                           _view = _View.home;
                           _selectedFile = null;
                           _currentReviewInvoiceId = null;
+                          _reviewIsSavedDraft = false;
                         });
                       },
                       style: OutlinedButton.styleFrom(
@@ -1501,6 +1929,19 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                   ),
                 ],
               ),
+              if (_reviewIsSavedDraft && _currentReviewInvoiceId != null) ...[
+                const SizedBox(height: 8),
+                Center(
+                  child: TextButton.icon(
+                    key: const Key('review_delete_draft_button'),
+                    onPressed: _isDeletingDraft || _isConfirming
+                        ? null
+                        : () => _deleteSavedDraft(_currentReviewInvoiceId!, fromReview: true),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18, color: CareStockColors.danger),
+                    label: Text(tx('Delete draft'), style: TextStyle(color: CareStockColors.danger)),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               _buildStockSafetyNote(),
             ],
@@ -1529,6 +1970,12 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
         if (l.medicineName.text.trim().isEmpty) errors.add(tx('Item ${i + 1}: Medicine name is required.'));
         if (l.batchNumber.text.trim().isEmpty) errors.add(tx('Item ${i + 1}: Batch number is required.'));
         if (l.expiryDate.text.trim().isEmpty) errors.add(tx('Item ${i + 1}: Expiry date is required.'));
+        if (l.expiryDate.text.trim().isNotEmpty) {
+          final problem = expiryProblem(l.expiryDate.text);
+          if (problem != null) {
+            errors.add('${l.medicineName.text.trim()} (${l.expiryDate.text.trim()}): $problem');
+          }
+        }
         final qty = double.tryParse(l.receivedQty.text) ?? 0;
         if (qty <= 0) errors.add(tx('Item ${i + 1}: Quantity must be greater than zero.'));
       }
@@ -1557,7 +2004,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
         final mrp = double.tryParse(l.mrp.text) ?? 0.0;
         final total = double.tryParse(l.lineTotal.text) ?? (qty * rate);
         return {
-          'raw_medicine_name': l.medicineName.text.trim(),
+          'raw_medicine_name': l.billText.isNotEmpty ? l.billText : l.medicineName.text.trim(),
           'product_name': l.medicineName.text.trim(),
           'product_id': l.medicineName.text.trim(),
           'batch_number': l.batchNumber.text.trim(),
@@ -1592,6 +2039,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
     setState(() => _isConfirming = false);
 
     if (result.success) {
+      setState(() => _reviewIsSavedDraft = false);
       _showNotice('Invoice confirmed! You can now post stock inward to inventory.');
       if (mounted) {
         showDialog(
@@ -1666,7 +2114,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
         final mrp = double.tryParse(l.mrp.text) ?? 0.0;
         final total = double.tryParse(l.lineTotal.text) ?? (qty * rate);
         return {
-          'raw_medicine_name': l.medicineName.text.trim(),
+          'raw_medicine_name': l.billText.isNotEmpty ? l.billText : l.medicineName.text.trim(),
           'product_name': l.medicineName.text.trim(),
           'product_id': l.medicineName.text.trim(),
           'batch_number': l.batchNumber.text.trim(),
@@ -2111,6 +2559,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
             validator: (v) =>
                 (v == null || v.trim().isEmpty) ? 'Required' : null,
           ),
+          if (isReview) _catalogueMatchPanel(idx, l),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -2144,8 +2593,9 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                   controller: l.expiryDate,
                   label: tx('Expiry Date *'),
                   hint: tx('YYYY-MM or YYYY-MM-DD'),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Required'
+                      : expiryProblem(v),
                 ),
               ),
             ],

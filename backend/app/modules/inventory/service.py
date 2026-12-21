@@ -359,12 +359,6 @@ async def list_movements(db: Any, store_id: str, item_id: str) -> list[dict[str,
     return out
 
 
-async def stock_summary(db: Any, store_id: str) -> dict[str, Any]:
-    pool = await get_pg_connection(db)
-    async with pool.acquire() as conn:
-        return await stock.summary(conn, store_id)
-
-
 async def import_template(
     db: Any,
     store_id: str,

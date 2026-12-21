@@ -88,6 +88,36 @@ List<dynamic> sellableBatches(List<dynamic> items, {DateTime? today}) {
   ];
 }
 
+/// The same medicine at the same price is one thing to sell, whatever batch
+/// it comes from.
+String _medicineKey(Map<String, dynamic> item) {
+  final product = item['productId']?.toString() ?? '';
+  final name = item['medicineName']?.toString().trim().toLowerCase() ?? '';
+  final price = ((item['sellingPrice'] as num?) ?? 0).toStringAsFixed(2);
+  return '${product.isEmpty ? name : product}|$price';
+}
+
+/// One search result per medicine instead of one per batch: the quantity is
+/// all its good stock and `batchCount` says how many batches that is. The
+/// rest comes from the batch that expires first, which is sold first. Batches
+/// with different prices stay apart, so the right price is billed.
+List<Map<String, dynamic>> groupedMedicines(List<dynamic> batches) {
+  final groups = <String, Map<String, dynamic>>{};
+  for (final raw in batches.whereType<Map>()) {
+    final item = Map<String, dynamic>.from(raw);
+    final expired = item['expiredOnly'] == true ? 'expired|' : '';
+    final group = groups['$expired${_medicineKey(item)}'];
+    if (group == null) {
+      groups['$expired${_medicineKey(item)}'] = {...item, 'batchCount': 1};
+    } else {
+      group['quantity'] =
+          (group['quantity'] as num) + ((item['quantity'] as num?) ?? 0);
+      group['batchCount'] = (group['batchCount'] as int) + 1;
+    }
+  }
+  return groups.values.toList();
+}
+
 String billExpiryLabel(dynamic raw) {
   final expiry = _expiryOf(raw);
   if (expiry == null) return '';
@@ -335,7 +365,9 @@ class _NewBillScreenState extends State<NewBillScreen> {
         if (mounted) {
           setState(
             () => _medicineResults =
-                sellableBatches(data['items'] as List<dynamic>? ?? []),
+                groupedMedicines(
+              sellableBatches(data['items'] as List<dynamic>? ?? []),
+            ),
           );
         }
       }
@@ -350,8 +382,22 @@ class _NewBillScreenState extends State<NewBillScreen> {
       AppToast.show(context, tx('This medicine is out of stock'), success: false);
       return;
     }
+    // Already on the bill: raise its quantity instead of adding a second line.
+    final key = _medicineKey(item);
+    final same = _lines.where((line) => line['medicineKey'] == key);
+    if (same.isNotEmpty) {
+      final line = same.first;
+      if (available > (line['available'] as int)) line['available'] = available;
+      setState(() {
+        _setQuantity(line, (line['quantity'] as int) + 1);
+        _medicineSearch.clear();
+        _medicineResults = [];
+      });
+      return;
+    }
     setState(() {
       _lines.add({
+        'medicineKey': key,
         'inventoryItemId': item['_id'],
         'medicineName': item['medicineName']?.toString() ?? 'Medicine',
         'batchNumber': item['batchNumber']?.toString(),
@@ -362,6 +408,19 @@ class _NewBillScreenState extends State<NewBillScreen> {
       _medicineSearch.clear();
       _medicineResults = [];
     });
+  }
+
+  /// Changes a line's quantity, never above what is in stock. Returns false,
+  /// and says why, when it had to stop there. Call inside setState.
+  bool _setQuantity(Map<String, dynamic> line, int quantity) {
+    final available = line['available'] as int?;
+    if (available != null && quantity > available) {
+      line['quantity'] = available;
+      AppToast.show(context, tx('Only $available in stock'), success: false);
+      return false;
+    }
+    line['quantity'] = quantity;
+    return true;
   }
 
   Future<void> _addManualLine() async {
@@ -405,13 +464,28 @@ class _NewBillScreenState extends State<NewBillScreen> {
       ),
     );
     if (added == true && name.text.trim().isNotEmpty) {
+      final typedName = name.text.trim();
+      final typedPrice = double.tryParse(price.text.trim()) ?? 0;
+      final typedQuantity = int.tryParse(quantity.text.trim()) ?? 1;
+      final same = _lines.where(
+        (line) =>
+            line['inventoryItemId'] == null &&
+            line['unitPrice'] == typedPrice &&
+            line['medicineName'].toString().toLowerCase() ==
+                typedName.toLowerCase(),
+      );
       setState(() {
+        if (same.isNotEmpty) {
+          final line = same.first;
+          line['quantity'] = (line['quantity'] as int) + typedQuantity;
+          return;
+        }
         _lines.add({
           'inventoryItemId': null,
-          'medicineName': name.text.trim(),
+          'medicineName': typedName,
           'batchNumber': null,
-          'quantity': int.tryParse(quantity.text.trim()) ?? 1,
-          'unitPrice': double.tryParse(price.text.trim()) ?? 0,
+          'quantity': typedQuantity,
+          'unitPrice': typedPrice,
           'available': null,
         });
       });
@@ -495,8 +569,9 @@ class _NewBillScreenState extends State<NewBillScreen> {
         case 'quantity':
           final quantity = int.tryParse(argument);
           if (quantity != null && quantity > 0 && _lines.isNotEmpty) {
-            _lines.last['quantity'] = quantity;
-            AppToast.show(context, tx('Quantity set to $quantity'));
+            if (_setQuantity(_lines.last, quantity)) {
+              AppToast.show(context, tx('Quantity set to $quantity'));
+            }
           }
           return;
         case 'discount':
@@ -584,21 +659,23 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 3),
                   child: Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _darkGreenSoft,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          tx(entry.$1),
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 12,
-                            color: _darkGreen,
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _darkGreenSoft,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            tx(entry.$1),
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 12,
+                              color: _darkGreen,
+                            ),
                           ),
                         ),
                       ),
@@ -1304,11 +1381,16 @@ class _NewBillScreenState extends State<NewBillScreen> {
           children: [
             Row(
               children: [
-                Text(
-                  tx('Medicines'),
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                Expanded(
+                  child: Text(
+                    tx('Medicines'),
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
                 ),
-                const Spacer(),
                 IconButton(
                   tooltip: tr('voiceHelpTitle'),
                   onPressed: _showVoiceHelp,
@@ -1358,7 +1440,14 @@ class _NewBillScreenState extends State<NewBillScreen> {
                         ),
                         title: Text(tx(raw['medicineName']?.toString() ?? '')),
                         subtitle: Text(
-                          tx(raw['expiredOnly'] == true
+                          (raw['batchCount'] as int? ?? 1) > 1
+                              ? [
+                                  tx('${raw['batchCount']} batches'),
+                                  billExpiryLabel(raw['expiryDate']),
+                                  '₹${raw['sellingPrice']}',
+                                  tx('${raw['quantity']} left'),
+                                ].where((s) => s.isNotEmpty).join(' · ')
+                              : tx(raw['expiredOnly'] == true
                               ? 'Only expired stock left · ${billExpiryLabel(raw['expiryDate'])}'
                               : [
                                   'Batch ${raw['batchNumber']}',
@@ -1457,7 +1546,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            onPressed: () => setState(() => line['quantity'] = quantity + 1),
+            onPressed: () =>
+                setState(() => _setQuantity(line, quantity + 1)),
             icon: const Icon(Icons.add_circle_outline, size: 20),
           ),
           SizedBox(

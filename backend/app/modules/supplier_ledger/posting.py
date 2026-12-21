@@ -70,7 +70,7 @@ async def _find_or_create_supplier(
     from app.modules.suppliers_purchase_orders.repository import SupplierPORepository
 
     repo = SupplierPORepository(db)
-    code = await repo.get_next_sequence(store_id, "supplier_code", "SUP-", 6)
+    code = await repo.next_free_supplier_code(store_id)
     doc = {
         "name": supplier_name.strip()[:120],
         "code": code,

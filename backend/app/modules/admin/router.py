@@ -13,6 +13,7 @@ from app.modules.auth import service as auth
 from app.modules.auth.schemas import CreateShopIn, RecoveryIn, ShopStatusIn, UpdateShopIn
 from app.modules.email import service as email_service
 from app.modules.notifications import service as notifications
+from app.modules.plans import service as plans
 from app.modules.shops import service as shops
 from app.modules.users import service as users
 
@@ -50,6 +51,7 @@ async def create_shop(
     else:
         shop_email = None
 
+    plan = await plans.plan_for_new_shop(db, payload.plan)
     temp_password = auth.generate_temp_password()
     owner = await users.create_owner(
         db,
@@ -79,6 +81,9 @@ async def create_shop(
     )
 
     await users.update_owner_store(db, str(owner["id"]), str(shop["id"]))
+    if payload.preferredLanguage:
+        await users.update_profile_fields(db, str(owner["id"]), {"language": payload.preferredLanguage})
+    await plans.give_plan(db, str(owner["id"]), plan)
     await notifications.send_owner_invite(owner_phone or owner_email or "contact", temp_password)
     # Send the credentials to the owner's own inbox so the account can be used
     # straight away. The email attempt is logged even when no address exists.
@@ -155,7 +160,13 @@ async def get_shop(
     shop = await shops.find_by_id(db, store_id)
     owner_id = str(shop.get("owner_user_id") or "")
     owner = await users.find_by_id(db, owner_id) if owner_id else None
-    return serialize({"shop": shop, "owner": users.sanitize_user(owner)})
+    return serialize(
+        {
+            "shop": shop,
+            "owner": users.sanitize_user(owner),
+            "plan": await plans.shop_plan(db, store_id),
+        }
+    )
 
 
 @router.patch("/shops/{store_id}")
@@ -296,15 +307,6 @@ async def export_data(
     snapshot = await build_snapshot(db, database)
     snapshot["note"] = "PostgreSQL-based snapshot"
     return serialize(snapshot)
-
-
-@router.delete("/shops/{store_id}")
-async def delete_shop(
-    store_id: str,
-    _admin: dict[str, Any] = Depends(admin_only),
-) -> dict[str, str]:
-    # Shops are never hard-deleted; stock/ledger protection per repo rules.
-    return {"message": "Shops are archived, not deleted. Use status update to suspend."}
 
 
 @router.get("/stats")

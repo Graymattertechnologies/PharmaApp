@@ -110,6 +110,54 @@ class InvoicePostInventoryResult {
   });
 }
 
+/// One master-catalogue medicine suggested for a bill line.
+class CatalogueSuggestion {
+  final String id;
+  final String name;
+  final String manufacturer;
+  final String composition;
+  final String pack;
+
+  const CatalogueSuggestion({
+    required this.id,
+    required this.name,
+    this.manufacturer = '',
+    this.composition = '',
+    this.pack = '',
+  });
+
+  factory CatalogueSuggestion.fromJson(Map<String, dynamic> json) => CatalogueSuggestion(
+        id: json['id']?.toString() ?? '',
+        name: json['name']?.toString() ?? '',
+        manufacturer: json['manufacturer']?.toString() ?? '',
+        composition: json['composition']?.toString() ?? '',
+        pack: json['pack']?.toString() ?? '',
+      );
+
+  /// "USV Ltd · Metformin 850mg · strip of 10 tablets"
+  String get details =>
+      [manufacturer, composition, pack].where((part) => part.trim().isNotEmpty).join(' · ');
+}
+
+/// Catalogue suggestions for one bill line, best first.
+class CatalogueMatch {
+  final String input;
+  /// The best suggestion clearly wins, so it can be pre-selected.
+  final bool autoSelect;
+  final List<CatalogueSuggestion> suggestions;
+
+  const CatalogueMatch({required this.input, this.autoSelect = false, this.suggestions = const []});
+
+  factory CatalogueMatch.fromJson(Map<String, dynamic> json) => CatalogueMatch(
+        input: json['input']?.toString() ?? '',
+        autoSelect: json['autoSelect'] == true,
+        suggestions: [
+          for (final s in (json['suggestions'] as List? ?? const []))
+            if (s is Map<String, dynamic>) CatalogueSuggestion.fromJson(s),
+        ],
+      );
+}
+
 class InvoiceApiService {
   final String baseUrl;
   final String storeId;
@@ -498,6 +546,86 @@ class InvoiceApiService {
         statusCode: 0,
       );
     }
+  }
+
+  /// Loads one saved bill (header and medicines) by its id.
+  Future<InvoiceProcessResult> fetchInvoice(String invoiceId) async {
+    final uri = Uri.parse('$baseUrl/api/v1/stores/$storeId/purchase-invoices/$invoiceId');
+    try {
+      final response = await _client.get(uri).timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) {
+        return InvoiceProcessResult(
+          success: true,
+          invoiceData: jsonDecode(response.body) as Map<String, dynamic>,
+        );
+      }
+      return InvoiceProcessResult(
+        success: false,
+        errorMessage: _detailMessage(response.body) ?? tx('Could not load the saved bill (${response.statusCode})'),
+        statusCode: response.statusCode,
+      );
+    } catch (e) {
+      return InvoiceProcessResult(
+        success: false,
+        errorMessage: tx('Could not reach the server: $e'),
+        statusCode: 0,
+      );
+    }
+  }
+
+  /// Deletes a saved bill that was never confirmed. The server refuses confirmed bills.
+  Future<InvoiceConfirmResult> deleteInvoice(String invoiceId) async {
+    final uri = Uri.parse('$baseUrl/api/v1/stores/$storeId/purchase-invoices/$invoiceId');
+    try {
+      final response = await _client.delete(uri).timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) {
+        return const InvoiceConfirmResult(success: true);
+      }
+      return InvoiceConfirmResult(
+        success: false,
+        errorMessage: _detailMessage(response.body) ?? tx('Could not delete the bill (${response.statusCode})'),
+        statusCode: response.statusCode,
+      );
+    } catch (e) {
+      return InvoiceConfirmResult(
+        success: false,
+        errorMessage: tx('Could not reach the server: $e'),
+        statusCode: 0,
+      );
+    }
+  }
+
+  /// Suggest master-catalogue medicines for bill line names (same order).
+  /// Returns null when the server cannot be reached; the review then simply
+  /// keeps the bill's own text.
+  Future<List<CatalogueMatch>?> matchCatalogue(List<String> names) async {
+    final uri = Uri.parse('$baseUrl/api/v1/stores/$storeId/purchase-invoices/catalogue-matches');
+    try {
+      final response = await _client
+          .post(uri, headers: {'Content-Type': 'application/json'}, body: jsonEncode({'names': names}))
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body);
+      final matches = data is Map ? data['matches'] : null;
+      if (matches is! List) return null;
+      return [
+        for (final m in matches)
+          if (m is Map<String, dynamic>) CatalogueMatch.fromJson(m),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String? _detailMessage(String body) {
+    try {
+      final data = jsonDecode(body);
+      final detail = data is Map ? data['detail'] : null;
+      if (detail is Map) return detail['message']?.toString();
+      if (detail != null) return detail.toString();
+      if (data is Map && data['message'] != null) return data['message'].toString();
+    } catch (_) {}
+    return null;
   }
 
   Future<void> cancelTempUpload(String invoiceId) async {

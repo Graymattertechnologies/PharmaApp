@@ -56,7 +56,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           child: Row(
             children: [
               if (effectiveLeading != null) ...[
-                effectiveLeading,
+                _onHeader(effectiveLeading),
                 const SizedBox(width: 4),
               ],
               Expanded(
@@ -93,9 +93,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                 const SizedBox(width: 6),
               ],
               if (actions != null)
-                IconTheme.merge(
-                  data: const IconThemeData(color: BrandColors.onHeader),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: actions!),
+                _onHeader(
+                  Row(mainAxisSize: MainAxisSize.min, children: actions!),
                 ),
             ],
           ),
@@ -103,4 +102,17 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       ),
     );
   }
+
+  /// Screens often pass their own back button or action icons without a
+  /// colour; on the dark-green header those came out dark and looked hidden.
+  /// Make every icon and icon button here white.
+  static Widget _onHeader(Widget child) => IconButtonTheme(
+    data: IconButtonThemeData(
+      style: IconButton.styleFrom(foregroundColor: BrandColors.onHeader),
+    ),
+    child: IconTheme.merge(
+      data: const IconThemeData(color: BrandColors.onHeader),
+      child: child,
+    ),
+  );
 }

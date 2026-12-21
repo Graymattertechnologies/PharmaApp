@@ -307,7 +307,7 @@ class _SupplierLedgerTabState extends State<SupplierLedgerTab> {
             child: Text(tx('Cancel')),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: ElevatedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.red.shade700),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(tx('Confirm Reversal')),
           ),

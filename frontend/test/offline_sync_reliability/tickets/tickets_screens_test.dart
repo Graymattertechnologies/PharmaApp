@@ -119,6 +119,14 @@ class FakeTicketsApi implements TicketsApi {
     uploads.add(fileName);
     return TicketAttachment.fromJson({'id': 'att1', 'fileName': fileName, 'contentType': 'image/png', 'size': bytes.length});
   }
+
+  final downloads = <String>[];
+
+  @override
+  Future<List<int>> download({required String storeId, required String id, required String attachmentId}) async {
+    downloads.add('$id/$attachmentId');
+    return const [1];
+  }
 }
 
 class FakePicker implements AttachmentPicker {
@@ -337,6 +345,34 @@ void main() {
       await pump(tester, const TicketDetailScreen(ticketId: 't1'));
       expect(find.text('Write a reply…'), findsNothing);
       expect(find.text('This ticket is closed. Create a new ticket if you need more help.'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('support reply arrives without pressing anything; files open', (tester) async {
+      api.detail = TicketDetail.fromJson({
+        ..._ticketJson(),
+        'attachments': [{'id': 'f1', 'fileName': 'bill.pdf', 'contentType': 'application/pdf', 'size': 2048}],
+      });
+      await pump(tester, const TicketDetailScreen(ticketId: 't1'));
+      await tester.enterText(find.byType(TextField), 'half written');
+      api.detail = TicketDetail.fromJson({
+        ..._ticketJson(
+          status: 'RESOLVED',
+          events: [
+            {'id': 'e2', 'type': 'MESSAGE', 'authorRole': 'SUPPORT', 'body': 'Fixed now.', 'createdAt': '2026-10-21T04:02:00.000Z'},
+          ],
+        ),
+        'attachments': [{'id': 'f1', 'fileName': 'bill.pdf', 'contentType': 'application/pdf', 'size': 2048}],
+      });
+      await tester.pump(const Duration(seconds: 15));
+      await settle(tester);
+      expect(find.text('Fixed now.'), findsOneWidget);
+      expect(find.textContaining('reply within 14 days'), findsOneWidget);
+      expect(find.text('half written'), findsOneWidget);
+
+      await tester.tap(find.textContaining('bill.pdf'));
+      await settle(tester);
+      expect(api.downloads, ['t1/f1']);
       await unmount(tester);
     });
   });

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../api_session.dart';
+import '../../../core/api/api_client.dart';
+import '../../../core/stock_store.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/models/supplier.dart';
@@ -32,6 +35,7 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
   final List<POLineItem> _items = [];
   final TextEditingController _notesController = TextEditingController();
   DateTime? _expectedDeliveryDate;
+  bool _isSaving = false;
 
   bool _isDirty = false;
 
@@ -315,7 +319,8 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
     );
   }
 
-  void _saveDraft() {
+  Future<void> _saveDraft() async {
+    if (_isSaving) return;
     if (_selectedSupplier == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tx('Please select a supplier first'))),
@@ -330,10 +335,50 @@ class _CreatePOScreenState extends State<CreatePOScreen> {
     }
 
     final service = MockDataService();
-    final newPoNumber = 'PO-2026-${(service.purchaseOrders.length + 100001)}';
+    var newPoNumber = 'PO-2026-${(service.purchaseOrders.length + 100001)}';
+    var poId = 'po-${DateTime.now().millisecondsSinceEpoch}';
+
+    if (ApiSession.isSignedIn) {
+      setState(() => _isSaving = true);
+      try {
+        final created = await ApiClient().createPurchaseOrderStrict(
+          storeId: StockStore.id,
+          payload: {
+            'supplier_id': _selectedSupplier!.id,
+            'items': [
+              for (final i in _items)
+                {
+                  'product_id': i.productId,
+                  'product_name': i.productName,
+                  'ordered_quantity': i.orderedQuantity,
+                  'unit': i.unitOfPurchase,
+                  'unit_rate_paise': (i.expectedUnitRate * 100).round(),
+                },
+            ],
+            if (_notesController.text.trim().isNotEmpty)
+              'notes': _notesController.text.trim(),
+            if (_expectedDeliveryDate case final date?)
+              'expected_delivery_date': date.toIso8601String().substring(0, 10),
+          },
+        );
+        poId = created['id']?.toString() ?? poId;
+        newPoNumber = created['po_number']?.toString() ?? newPoNumber;
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tx('Draft not saved: $e')),
+            backgroundColor: AppColors.dangerFg,
+          ),
+        );
+        return;
+      }
+      if (!mounted) return;
+    }
 
     final po = PurchaseOrder(
-      id: 'po-${DateTime.now().millisecondsSinceEpoch}',
+      id: poId,
       purchaseOrderNumber: newPoNumber,
       supplierId: _selectedSupplier!.id,
       supplierName: _selectedSupplier!.name,

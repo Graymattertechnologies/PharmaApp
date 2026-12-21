@@ -189,7 +189,7 @@ class OfflineSync extends ChangeNotifier {
 
   // ------------------------------------------------------------ cached reads
 
-  String _cacheKeyFor(Uri url) => '${ApiSession.user['_id'] ?? ApiSession.user['id'] ?? ''}|$url';
+  String _cacheKeyFor(Uri url) => '${ApiSession.user['_id'] ?? ApiSession.user['id'] ?? ''}@${ApiSession.openShopId ?? ''}|$url';
 
   void rememberRead(Uri url, List<int> body, String? contentType) {
     if (body.length > _maxCachedBodyBytes) return;
@@ -482,6 +482,12 @@ class OfflineAwareClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (!_isApi(request.url)) return _network.send(request);
+    // Every screen's request carries the sign-in (and, for a Super Admin, the
+    // shop they opened), whether or not that screen remembers to add it.
+    for (final name in const ['Authorization', 'X-Acting-Store']) {
+      final value = ApiSession.headers[name];
+      if (value != null) request.headers.putIfAbsent(name, () => value);
+    }
     final method = request.method.toUpperCase();
     final isRead = method == 'GET' || method == 'HEAD';
     final bodyBytes = request is http.Request ? request.bodyBytes : null;

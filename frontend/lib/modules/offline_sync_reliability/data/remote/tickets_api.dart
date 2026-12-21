@@ -197,6 +197,7 @@ abstract interface class TicketsApi {
   });
   Future<TicketDetail> close({required String storeId, required String id});
   Future<TicketAttachment> upload({required String storeId, required List<int> bytes, required String fileName});
+  Future<List<int>> download({required String storeId, required String id, required String attachmentId});
 }
 
 class HttpTicketsApi implements TicketsApi {
@@ -267,4 +268,8 @@ class HttpTicketsApi implements TicketsApi {
       TicketAttachment.fromJson(
         await _client.upload('/tickets/attachments', bytes: bytes, fileName: fileName, fields: {'storeId': storeId}),
       );
+
+  @override
+  Future<List<int>> download({required String storeId, required String id, required String attachmentId}) =>
+      _client.getBytes('/tickets/$id/attachments/$attachmentId?storeId=${Uri.encodeQueryComponent(storeId)}');
 }

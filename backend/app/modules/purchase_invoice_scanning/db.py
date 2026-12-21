@@ -464,6 +464,50 @@ async def get_purchase_invoice(
     return header
 
 
+# A bill in any of these states has been confirmed (and may have added stock).
+CONFIRMED_STATES = ("CONFIRMED", "POSTED", "PAID")
+
+
+def is_confirmed_invoice(invoice: dict[str, Any]) -> bool:
+    """True once a bill was confirmed or its stock was posted; such bills are kept forever."""
+    states = {str(invoice.get("payment_status") or "").upper(), str(invoice.get("status") or "").upper()}
+    return bool(
+        states & set(CONFIRMED_STATES)
+        or invoice.get("confirmed_at")
+        or invoice.get("stock_posted_at")
+    )
+
+
+async def delete_unconfirmed_invoice(
+    pool: AsyncConnectionPool,
+    store_id: str,
+    invoice_id: str,
+) -> Optional[dict[str, Any]]:
+    """Delete a saved bill that was never confirmed. Returns the deleted row, or None.
+
+    The confirmed check is repeated inside the DELETE so a bill confirmed a moment
+    ago can never be removed. Its line items go with it (ON DELETE CASCADE).
+    """
+    sql = """
+        DELETE FROM purchase_invoices
+         WHERE id = %s AND store_id = %s
+           AND UPPER(COALESCE(payment_status, '')) <> ALL(%s)
+           AND UPPER(COALESCE(status, '')) <> ALL(%s)
+           AND confirmed_at IS NULL
+           AND stock_posted_at IS NULL
+        RETURNING id, ocr_image_url, file_path
+    """
+    states = list(CONFIRMED_STATES)
+    async with pool.connection() as conn:
+        async with conn.cursor() as cur:
+            await cur.execute(sql, [invoice_id, store_id, states, states])
+            row = await cur.fetchone()
+            if row is None:
+                return None
+            cols = [d.name for d in cur.description]
+            return dict(zip(cols, row))
+
+
 async def list_purchase_invoices(
     pool: AsyncConnectionPool,
     store_id: str,

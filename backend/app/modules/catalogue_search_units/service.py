@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
 from difflib import SequenceMatcher
 import json
 from pathlib import Path
@@ -74,28 +73,6 @@ def conversion_factor(conversions: list, pack_unit: str) -> int:
         if p == wanted:
             return int(f)
     raise ConversionError(f"No conversion is defined for pack unit '{pack_unit}'.")
-
-
-def packs_to_units(packs: int, factor: int) -> int:
-    """e.g. 2 strips of 15 tablets = 30 tablets."""
-    if packs < 0 or factor < 1:
-        raise ConversionError("Packs cannot be negative, and the factor must be at least 1.")
-    return packs * factor
-
-
-def units_to_packs(units: int, factor: int) -> tuple[int, int]:
-    """e.g. 293 tablets with factor 15 = (19 strips, 8 loose tablets)."""
-    if units < 0 or factor < 1:
-        raise ConversionError("Units cannot be negative, and the factor must be at least 1.")
-    return units // factor, units % factor
-
-
-def loose_unit_price(pack_price: float, factor: int) -> Decimal:
-    """Loose unit price = pack price / factor, rounded to 2 decimal places (paise)."""
-    if factor < 1:
-        raise ConversionError("The factor must be at least 1.")
-    price = Decimal(str(pack_price)) / Decimal(factor)
-    return price.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 # ==============================================================================

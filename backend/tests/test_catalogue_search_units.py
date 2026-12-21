@@ -39,21 +39,18 @@ def test_list_medicines_and_filters():
 
 
 def test_search_medicines_with_typo_tolerance():
+    from app.modules.catalogue_search_units.service import rank_medicines
+
+    medicines = client.get("/api/v1/products").json()
+
     # 1. Exact match
-    res_exact = client.get("/api/v1/products/search?q=Dolo")
-    assert res_exact.status_code == 200
-    names = [m["brand_name"] for m in res_exact.json()]
-    assert "Dolo" in names
+    assert "Dolo" in [m["brand_name"] for m in rank_medicines(medicines, "Dolo")]
 
     # 2. Typo tolerance: "Dlo" should find "Dolo"
-    res_typo = client.get("/api/v1/products/search?q=Dlo")
-    assert res_typo.status_code == 200
-    assert any(m["brand_name"] == "Dolo" for m in res_typo.json())
+    assert any(m["brand_name"] == "Dolo" for m in rank_medicines(medicines, "Dlo"))
 
     # 3. Search by Generic name: "Paracetamol"
-    res_generic = client.get("/api/v1/products/search?q=Paracetamol")
-    assert res_generic.status_code == 200
-    assert any("Dolo" in m["brand_name"] for m in res_generic.json())
+    assert any("Dolo" in m["brand_name"] for m in rank_medicines(medicines, "Paracetamol"))
 
 
 def test_create_medicine_with_duplicate_warning():
@@ -92,31 +89,6 @@ def test_create_medicine_with_duplicate_warning():
     }
     res_conflict = client.post("/api/v1/products", json=exact_duplicate_payload)
     assert res_conflict.status_code == 409
-
-
-def test_unit_conversion_service():
-    # 1. Convert 3 packs of 15 tablets -> 45 tablets
-    conv_payload = {
-        "quantity": 3,
-        "from_unit": "pack",
-        "factor": 15,
-        "pack_price": 150.0,
-    }
-    res = client.post("/api/v1/products/convert", json=conv_payload)
-    assert res.status_code == 200
-    data = res.json()
-    assert data["converted_quantity"] == 45
-    assert data["loose_unit_price"] == 10.0
-
-    # 2. Convert 293 tablets with factor 15 -> 19 strips + 8 loose
-    res_loose = client.post(
-        "/api/v1/products/convert",
-        json={"quantity": 293, "from_unit": "base", "factor": 15},
-    )
-    assert res_loose.status_code == 200
-    data_loose = res_loose.json()
-    assert data_loose["packs"] == 19
-    assert data_loose["loose_units"] == 8
 
 
 def test_deactivate_medicine_rule():

@@ -56,7 +56,7 @@ class GoodsReceipt {
     required this.receivedAt,
     required this.items,
     this.notes,
-    this.verifiedBy = 'Aditya (Pharmacist)',
+    this.verifiedBy = '',
     this.inventoryPostingStatus = InventoryPostingStatus.posted,
   });
 

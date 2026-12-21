@@ -74,17 +74,3 @@ class CreateMedicineResponse(BaseModel):
     warnings: List[str] = Field(default_factory=list)
 
 
-class UnitConversionRequest(BaseModel):
-    quantity: int = Field(ge=0, description="Quantity to convert")
-    from_unit: str = Field(description="Source unit: either 'pack' or 'base'")
-    factor: int = Field(ge=1, description="Conversion factor")
-    pack_price: Optional[float] = Field(default=None, description="Optional pack price to compute loose unit price")
-
-
-class UnitConversionResponse(BaseModel):
-    input_quantity: int
-    converted_quantity: int
-    packs: Optional[int] = None
-    loose_units: Optional[int] = None
-    loose_unit_price: Optional[float] = None
-    summary_text: str

@@ -5,19 +5,18 @@ import pytest
 from fastapi.testclient import TestClient
 
 
-
 # ==============================================================================
-# Expiry Buckets & At-Risk Valuation Tests
+# Batches used by the tests below
 # ==============================================================================
 
-def test_expiry_buckets_multi_tier_classification_and_valuation(live_client: TestClient):
-    """Test multi-tier expiry classification across 5 tiers with at-risk capital valuation."""
+def test_expiry_batches_can_be_registered(live_client: TestClient):
+    """Registers the five batches (expired to safe) that the tests below work on."""
     store_id = "test-store-p6"
     prod_id = "prod-expiry-test"
     today = datetime.now(timezone.utc).date()
 
     # 1. Register Batch 1 (EXPIRED): -10 days, qty: 20, purchase: 10, mrp: 15
-    live_client.post(
+    res = live_client.post(
         f"/api/v1/stores/{store_id}/batches",
         json={
             "product_id": prod_id,
@@ -30,9 +29,10 @@ def test_expiry_buckets_multi_tier_classification_and_valuation(live_client: Tes
             "mrp": 15.0,
         },
     )
+    assert res.status_code == 201, res.text
 
     # 2. Register Batch 2 (CRITICAL_30): +15 days, qty: 30, purchase: 20, mrp: 30
-    live_client.post(
+    res = live_client.post(
         f"/api/v1/stores/{store_id}/batches",
         json={
             "product_id": prod_id,
@@ -45,9 +45,10 @@ def test_expiry_buckets_multi_tier_classification_and_valuation(live_client: Tes
             "mrp": 30.0,
         },
     )
+    assert res.status_code == 201, res.text
 
     # 3. Register Batch 3 (NEAR_60): +45 days, qty: 40, purchase: 25, mrp: 40
-    live_client.post(
+    res = live_client.post(
         f"/api/v1/stores/{store_id}/batches",
         json={
             "product_id": prod_id,
@@ -60,9 +61,10 @@ def test_expiry_buckets_multi_tier_classification_and_valuation(live_client: Tes
             "mrp": 40.0,
         },
     )
+    assert res.status_code == 201, res.text
 
     # 4. Register Batch 4 (ATTENTION_90): +75 days, qty: 50, purchase: 30, mrp: 50
-    live_client.post(
+    res = live_client.post(
         f"/api/v1/stores/{store_id}/batches",
         json={
             "product_id": prod_id,
@@ -75,9 +77,10 @@ def test_expiry_buckets_multi_tier_classification_and_valuation(live_client: Tes
             "mrp": 50.0,
         },
     )
+    assert res.status_code == 201, res.text
 
     # 5. Register Batch 5 (SAFE): +200 days, qty: 100, purchase: 50, mrp: 80
-    live_client.post(
+    res = live_client.post(
         f"/api/v1/stores/{store_id}/batches",
         json={
             "product_id": prod_id,
@@ -90,60 +93,7 @@ def test_expiry_buckets_multi_tier_classification_and_valuation(live_client: Tes
             "mrp": 80.0,
         },
     )
-
-    # Fetch Expiry Buckets
-    res = live_client.get(f"/api/v1/stores/{store_id}/inventory/expiry-buckets")
-    assert res.status_code == 200, res.text
-    data = res.json()
-
-    assert data["store_id"] == store_id
-    assert data["total_active_batches"] == 5
-
-    # At-risk units (non-safe stock: 20 + 30 + 40 + 50 = 140)
-    assert data["total_at_risk_units"] == 140.0
-
-    # At-risk purchase value: 20*10 + 30*20 + 40*25 + 50*30 = 200 + 600 + 1000 + 1500 = 3300.0
-    assert data["total_at_risk_purchase_value"] == 3300.0
-
-    # At-risk MRP value: 20*15 + 30*30 + 40*40 + 50*50 = 300 + 900 + 1600 + 2500 = 5300.0
-    assert data["total_at_risk_mrp_value"] == 5300.0
-
-    # Validate each bucket
-    buckets = {b["tier"]: b for b in data["buckets"]}
-
-    assert buckets["EXPIRED"]["batch_count"] == 1
-    assert buckets["EXPIRED"]["total_units"] == 20.0
-    assert buckets["EXPIRED"]["total_purchase_value"] == 200.0
-
-    assert buckets["CRITICAL_30"]["batch_count"] == 1
-    assert buckets["CRITICAL_30"]["total_units"] == 30.0
-    assert buckets["CRITICAL_30"]["total_purchase_value"] == 600.0
-
-    assert buckets["NEAR_60"]["batch_count"] == 1
-    assert buckets["NEAR_60"]["total_units"] == 40.0
-    assert buckets["NEAR_60"]["total_purchase_value"] == 1000.0
-
-    assert buckets["ATTENTION_90"]["batch_count"] == 1
-    assert buckets["ATTENTION_90"]["total_units"] == 50.0
-    assert buckets["ATTENTION_90"]["total_purchase_value"] == 1500.0
-
-    assert buckets["SAFE"]["batch_count"] == 1
-    assert buckets["SAFE"]["total_units"] == 100.0
-    assert buckets["SAFE"]["total_purchase_value"] == 5000.0
-
-
-def test_expiry_buckets_tier_filter_query_param(live_client: TestClient):
-    """Test filtering expiry buckets by tier query parameter."""
-    store_id = "test-store-p6"
-
-    res = live_client.get(f"/api/v1/stores/{store_id}/inventory/expiry-buckets?tier=CRITICAL_30")
-    assert res.status_code == 200, res.text
-    data = res.json()
-
-    # Batches list should only contain CRITICAL_30 batches
-    assert len(data["batches"]) == 1
-    assert data["batches"][0]["tier"] == "CRITICAL_30"
-    assert data["batches"][0]["batch_number"] == "B-CRIT-02"
+    assert res.status_code == 201, res.text
 
 
 # ==============================================================================

@@ -173,3 +173,23 @@ def live_client():
     db_module._async_engine = orig_engine
     db_module._async_session_factory = orig_factory
     app.state.db_engine = None
+
+
+@pytest.fixture(autouse=True)
+def skip_shop_sign_in(request: pytest.FixtureRequest):
+    """Module tests check their own logic without signing in.
+
+    Tests marked ``real_sign_in`` keep the real check (see test_shop_access_postgres.py).
+    """
+    if request.node.get_closest_marker("real_sign_in"):
+        yield
+        return
+    from app.common.shop_guard import require_shop_access
+
+    app.dependency_overrides[require_shop_access] = lambda: None
+    yield
+    app.dependency_overrides.pop(require_shop_access, None)
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line("markers", "real_sign_in: run with the real sign-in and shop check")

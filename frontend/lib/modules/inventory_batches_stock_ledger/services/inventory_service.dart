@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
+import '../../../core/server_address.dart';
 import '../models/batch_model.dart';
 import '../models/enums.dart';
 import '../models/expiry_tier_model.dart';
@@ -24,7 +25,7 @@ class InventoryService extends ChangeNotifier {
   };
 
   // Backend Connectivity status & HTTP Config
-  String _baseUrl = 'http://127.0.0.1:8000/api/v1';
+  String _baseUrl = ServerAddress.v1;
   bool _isBackendConnected = true;
   String _backendDbStatus = 'connected (PostgreSQL - pharmacy_store_dev)';
   bool _isSyncing = false;
@@ -1349,16 +1350,7 @@ class InventoryService extends ChangeNotifier {
 
   /// Fetches expiry date risk bucket classification and at-risk capital metrics
   Future<ExpiryBucketResponse> fetchExpiryBucketsAsync({ExpiryTierEnum? tier}) async {
-    // 1. Live Backend HTTP fetch if connected
-    if (_isBackendConnected) {
-      final queryParam = tier != null ? '?tier=${tier.code}' : '';
-      final res = await _httpGet('/stores/$_currentStoreId/inventory/expiry-buckets$queryParam');
-      if (res is Map<String, dynamic> && res['buckets'] is List) {
-        return ExpiryBucketResponse.fromJson(res);
-      }
-    }
-
-    // 2. Offline / Local In-Memory Calculation
+    // Worked out from the batches held on this device.
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
@@ -1751,19 +1743,7 @@ class InventoryService extends ChangeNotifier {
     StockAlertSeverityEnum? severity,
     String? search,
   }) async {
-    // 1. Live Backend HTTP fetch if connected
-    if (_isBackendConnected) {
-      final params = <String>[];
-      if (severity != null) params.add('severity=${severity.code}');
-      if (search != null && search.isNotEmpty) params.add('search=${Uri.encodeComponent(search)}');
-      final queryStr = params.isNotEmpty ? '?${params.join('&')}' : '';
-      final res = await _httpGet('/stores/$_currentStoreId/inventory/low-stock-alerts$queryStr');
-      if (res is Map<String, dynamic> && res['alerts'] is List) {
-        return LowStockAlertsResponseModel.fromJson(res);
-      }
-    }
-
-    // 2. Offline / Local In-Memory Calculation
+    // Worked out from the batches held on this device.
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 

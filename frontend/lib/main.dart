@@ -56,6 +56,7 @@ import 'screens/shop_list_screen.dart';
 import 'screens/shop_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'widgets/app_shell.dart';
+import 'widgets/shop_in_use.dart';
 
 import 'core/localization/language_controller.dart';
 import 'features/shell/screens/main_shell_screen.dart';
@@ -77,7 +78,7 @@ void main() {
     WidgetsFlutterBinding.ensureInitialized();
     // Open in the language chosen on this device last time.
     await AppLanguage.restore();
-    SupplierPOProvider().initialize();
+    SupplierPOProvider(); // loads when someone signs in
     // One bottom bar for the whole app; module screens use their back button.
     PharmacyBottomNavigation.visible = false;
     OfflineSync.instance.start(network);
@@ -173,6 +174,7 @@ class _PharmacyAppState extends State<PharmacyApp> {
         strings: AppStrings(_language),
         onLanguageChanged: AppLanguage.set,
         child: MaterialApp(
+          navigatorKey: appNavigatorKey,
           scaffoldMessengerKey: OfflineSync.instance.messengerKey,
           title: tx('Pharmacy Store'),
           debugShowCheckedModeBanner: false,
@@ -198,7 +200,9 @@ class _PharmacyAppState extends State<PharmacyApp> {
           // dark text on a dark background when the device was in dark mode.
           themeMode: ThemeMode.light,
           builder: (context, child) =>
-              MobileViewWrapper(child: child ?? const SizedBox.shrink()),
+              MobileViewWrapper(
+                child: ShopInUseBar(child: child ?? const SizedBox.shrink()),
+              ),
           home: widget.home ?? const WelcomeScreen(),
           routes: {
             '/login': (_) => const LoginScreen(),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../api_session.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/stock_store.dart';
 import '../models/goods_receipt.dart';
 import '../models/purchase_order.dart';
 import '../models/supplier.dart';
@@ -16,7 +18,20 @@ class SupplierPOProvider extends ChangeNotifier {
     }
     return _instance ??= SupplierPOProvider._internal(SupplierPOService());
   }
-  SupplierPOProvider._internal(this._service);
+  SupplierPOProvider._internal(this._service) {
+    ApiSession.shopInUse.addListener(_onShopChanged);
+  }
+
+  void _onShopChanged() {
+    reset();
+    if (ApiSession.isSignedIn && StockStore.id != 'no-shop-open') initialize();
+  }
+
+  @override
+  void dispose() {
+    ApiSession.shopInUse.removeListener(_onShopChanged);
+    super.dispose();
+  }
 
   final SupplierPOService _service;
 

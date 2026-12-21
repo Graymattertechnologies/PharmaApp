@@ -87,24 +87,9 @@ class CompleteProfileIn(BaseModel):
         return _contact(value)
 
 
-class CompleteProfileLiteIn(BaseModel):
-    """Payload sent by the mobile onboarding screen."""
-
-    fullName: str | None = None
-    shopName: str = Field(min_length=2, max_length=120)
-    addressLine1: str | None = None
-    addressLine2: str | None = None
-    shopAddress: str | None = None
-    city: str | None = None
-    state: str | None = None
-    postalCode: str | None = None
-    shopContactNumber: str | None = None
-
-
 class UpdateMeIn(BaseModel):
     fullName: str | None = Field(default=None, min_length=2, max_length=120)
     language: str | None = Field(default=None, max_length=8)
-    plan: str | None = Field(default=None, max_length=32)
     # Small avatar stored as a data URL (base64) so no file server is needed.
     profileImage: str | None = Field(default=None, max_length=1_500_000)
 
@@ -167,6 +152,9 @@ class CreateShopIn(BaseModel):
     ownerContact: str
     licenceNumber: str | None = Field(default=None, min_length=2, max_length=120)
     licenceAuthority: str | None = Field(default=None, min_length=2, max_length=120)
+    # The owner's app opens in this language the first time they sign in.
+    preferredLanguage: Literal["en", "hi", "ta", "te", "ml", "kn"] | None = None
+    plan: str | None = Field(default=None, min_length=1, max_length=32)
 
     @field_validator("postalCode")
     @classmethod

@@ -905,6 +905,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                 flex: 2,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
+                    foregroundColor: Colors.white,
                     backgroundColor: AppColors.matchaDeep,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
@@ -1602,6 +1603,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                 flex: 2,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
+                    foregroundColor: Colors.white,
                     backgroundColor: AppColors.matchaDeep,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
@@ -1781,6 +1783,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(double.infinity, 44),
+                foregroundColor: Colors.white,
                 backgroundColor: AppColors.matchaDeep,
               ),
               onPressed: () => Navigator.of(context).pop(),

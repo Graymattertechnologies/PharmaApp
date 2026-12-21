@@ -21,7 +21,11 @@ async def my_shop(
     db: Any = Depends(get_db),
 ) -> Any:
     owner = await users.find_by_id(db, str(user["sub"]))
-    shop = await service.find_by_owner(db, str(user["sub"]), str(user.get("storeId") or ""))
+    store_id = str(user.get("storeId") or "")
+    if user.get("role") == "SUPER_ADMIN":
+        shop = await service.find_by_id(db, store_id) if store_id else None
+    else:
+        shop = await service.find_by_owner(db, str(user["sub"]), store_id)
     return serialize({"user": users.sanitize_user(owner), "shop": shop})
 
 

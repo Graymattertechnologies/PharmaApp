@@ -99,6 +99,12 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (mounted) {
         setState(() => _shops = data['items'] as List<dynamic>? ?? []);
+        // Start on the shop the Super Admin opened, if it is in the list.
+        final open = ApiSession.openShopId;
+        if (_selectedStoreId == null && _shops.any((shop) => shop['_id']?.toString() == open)) {
+          _selectedStoreId = open;
+          unawaited(_loadItems());
+        }
       }
     } catch (error) {
       if (mounted) setState(() => _error = 'Could not load shops. Try again.');

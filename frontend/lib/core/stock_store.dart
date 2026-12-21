@@ -18,6 +18,9 @@ abstract final class StockStore {
   static String idOr(String placeholder) {
     final user = ApiSession.user;
     final value = (user['ownerStoreId'] ?? user['storeId'] ?? '').toString().trim();
-    return value.isEmpty ? placeholder : value;
+    if (value.isNotEmpty) return value;
+    // Signed in without a shop (a Super Admin who has not opened one): the
+    // server refuses this id, so no sample or other shop's data can appear.
+    return ApiSession.isSignedIn ? 'no-shop-open' : placeholder;
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show DateUtils;
 import 'package:intl/intl.dart';
 
 import '../../data/remote/tickets_api.dart';
@@ -88,13 +89,13 @@ class TicketStrings {
   static String detailMeta(TicketDetail t, DateTime now) => tr('ticket.detail.meta', {
     'priority': priorityLabel(t.priority),
     'category': categoryName(t.category),
-    'created': SyncStrings.time(t.createdAt),
+    'created': when(t.createdAt, now),
     'updated': updated(t.updatedAt, now),
   });
   static String get waitingBanner => tr('ticket.detail.waitingBanner');
   static String related(String text) => tr('ticket.detail.related', {'text': text});
   static String statusChanged(TicketStatus s, DateTime t) =>
-      tr('ticket.detail.statusChanged', {'status': statusLabel(s), 'time': SyncStrings.time(t)});
+      tr('ticket.detail.statusChanged', {'status': statusLabel(s), 'time': when(t, DateTime.now())});
   static String get replyHint => tr('ticket.detail.replyHint');
   static String get connectToReply => tr('ticket.detail.connectToReply');
   static String get send => tr('ticket.detail.send');
@@ -110,10 +111,15 @@ class TicketStrings {
 
   static String statusLabel(TicketStatus s) => tr('ticket.status.${s.wire}');
 
-  /// Short labels for the lifecycle steps (I1).
-  static String stepLabel(TicketStatus s) => tr('ticket.step.${s.wire}');
   static String priorityLabel(TicketPriority p) => tr('ticket.priority.${p.wire}');
   static String categoryName(TicketCategory c) => tr('ticket.category.${c.wire}');
+
+  /// The time today; the date as well for anything older.
+  static String when(DateTime t, DateTime now) {
+    final local = t.toLocal();
+    final today = DateUtils.isSameDay(local, now);
+    return today ? SyncStrings.time(local) : DateFormat('d MMM, HH:mm').format(local);
+  }
 
   static String updated(DateTime t, DateTime now) {
     final local = t.toLocal();

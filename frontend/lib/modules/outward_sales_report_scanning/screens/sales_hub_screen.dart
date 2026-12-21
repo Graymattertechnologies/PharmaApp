@@ -47,16 +47,7 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
 
   Future<void> _loadUdhaarCollections() async {
     try {
-      final ownerStoreId = (ApiSession.user['ownerStoreId'] ??
-              ApiSession.user['storeId'] ??
-              '')
-          .toString()
-          .trim();
-      final candidateStores = <String>{
-        if (AppConfig.storeId.trim().isNotEmpty) AppConfig.storeId.trim(),
-        if (ownerStoreId.isNotEmpty) ownerStoreId,
-        's1',
-      }.toList(growable: false);
+      final candidateStores = [AppConfig.storeId];
 
       final api = ApiClient(
         baseUrl: AppConfig.baseUrl,

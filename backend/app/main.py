@@ -23,6 +23,7 @@ from app.db.postgres import (
     close_pg_pool,
 )
 from app.modules.catalogue_search_units.service import SeedCatalogueService
+from app.modules.plans.service import ensure_plan_table
 from app.modules.customers_refills_prescriptions.dependencies import (
     ApiError as Group3ApiError,
     api_error_handler as group3_api_error_handler,
@@ -42,6 +43,7 @@ allow_headers = [
     "X-User-Id",
     "X-User-Role",
     "X-Store-Id",
+    "X-Acting-Store",
     "X-Store-Ids",
     "X-Store-Role",
     "X-Store-Name",
@@ -76,6 +78,11 @@ async def lifespan(app: FastAPI):
             app.state.pg_pool = await create_postgres_pool()
         except Exception:
             logger.exception("Could not connect to PostgreSQL pool")
+        if app.state.pg_pool is not None:
+            try:
+                await ensure_plan_table(app.state.pg_pool)
+            except Exception:
+                logger.exception("Could not set up the plans table")
         try:
             app.state.db_engine = get_async_engine(settings.sqlalchemy_database_url)
         except Exception:
@@ -149,21 +156,6 @@ async def api_root() -> dict[str, str]:
         "health": "/health",
         "readiness": "/ready",
     }
-
-
-@app.post("/api/v1/admin/clear-database", tags=["System"])
-async def clear_database() -> dict[str, str]:
-    if getattr(app.state, "postgres", None) is not None:
-        await app.state.postgres.pool.execute("TRUNCATE TABLE app_documents")
-    from app.modules.inventory.service import fallback_inventory_store
-    from app.modules.catalogue_search_units.service import fallback_catalogue_store
-    from app.modules.outward_sales_report_scanning.service import fallback_sales_report_store
-    from app.modules.suppliers_purchase_orders.service import fallback_store
-    fallback_inventory_store.clear()
-    fallback_catalogue_store.clear()
-    fallback_sales_report_store.clear()
-    fallback_store.clear()
-    return {"status": "ok", "message": "All database documents and fallback stores cleared"}
 
 
 @app.get("/ready", tags=["System"])

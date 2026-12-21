@@ -33,14 +33,6 @@ def _store(user: dict[str, Any]) -> str:
     return store_id
 
 
-@router.get("/state")
-async def sync_state(
-    user: dict[str, Any] = Depends(sync_roles),
-    db: Any = Depends(get_db),
-) -> Any:
-    return serialize(await service.state(db, _store(user)))
-
-
 @router.post("/push")
 async def sync_push(
     payload: dict[str, Any] = Body(default_factory=dict),
@@ -50,8 +42,10 @@ async def sync_push(
     ops = payload.get("operations") or []
     # M12 format uses deviceId or clientOperationId
     if "deviceId" in payload or (ops and isinstance(ops[0], dict) and "clientOperationId" in ops[0]):
-        store_id = str(payload.get("storeId") or user.get("storeId") or "00000000-0000-4000-9000-000000000001")
-        return serialize(m12_service.sync_push_m12(store_id, str(user.get("sub") or ""), payload))
+        # These operations are only simulated: nothing in a shop changes. Say so
+        # instead of answering "synced". Real saves use each module's own address.
+        _store(user)
+        return serialize(m12_service.refuse_simulated_push(payload))
     parsed = SyncPushIn.model_validate(payload)
     return serialize(
         await service.push(

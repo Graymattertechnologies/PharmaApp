@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import '../../../../../l10n/catalog.dart';
 
 import 'package:flutter/material.dart';
@@ -45,130 +46,132 @@ class _TicketsListScreenState extends ConsumerState<TicketsListScreen> {
     final query = ref.watch(ticketQueryProvider);
     final list = ref.watch(ticketListProvider(query));
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else if (Navigator.of(context, rootNavigator: true).canPop()) {
-              Navigator.of(context, rootNavigator: true).pop();
-            }
-          },
+    return AutoRefresh(
+      onTick: () => ref.invalidate(ticketListProvider),
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else if (Navigator.of(context, rootNavigator: true).canPop()) {
+                Navigator.of(context, rootNavigator: true).pop();
+              }
+            },
+          ),
+          title: Text(tx(TicketStrings.supportTickets)),
+          actions: [
+            TextButton.icon(
+              // Readable on the dark green header.
+              style: TextButton.styleFrom(foregroundColor: Theme.of(context).appBarTheme.foregroundColor),
+              onPressed: () => context.push('/support/new'),
+              icon: const Icon(Icons.add_rounded),
+              label: Text(tx(TicketStrings.newTicketAction)),
+            ),
+            const SizedBox(width: 8),
+          ],
         ),
-        title: Text(tx(TicketStrings.supportTickets)),
-        actions: [
-          TextButton.icon(
-            // Readable on the dark green header.
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).appBarTheme.foregroundColor,
-            ),
-            onPressed: () => context.push('/support/new'),
-            icon: const Icon(Icons.add_rounded),
-            label: Text(tx(TicketStrings.newTicketAction)),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: TextField(
-              controller: _search,
-              onChanged: _onSearch,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: TicketStrings.searchHint,
-                prefixIcon: const Icon(Icons.search_rounded),
-                border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
-                isDense: true,
-                suffixIcon: _search.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: TicketStrings.clearSearch,
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () {
-                          _search.clear();
-                          _onSearch('');
-                        },
-                      ),
-              ),
-            ),
-          ),
-          _Filters(query: query),
-          Expanded(
-            child: list.when(
-              skipLoadingOnRefresh: true,
-              loading: () => ListView(
-                padding: const EdgeInsets.all(16),
-                children: List.generate(
-                  4,
-                  (_) => const Padding(padding: EdgeInsets.only(bottom: 12), child: SkeletonBox(height: 84)),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: TextField(
+                controller: _search,
+                onChanged: _onSearch,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: TicketStrings.searchHint,
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
+                  isDense: true,
+                  suffixIcon: _search.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: TicketStrings.clearSearch,
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () {
+                            _search.clear();
+                            _onSearch('');
+                          },
+                        ),
                 ),
               ),
-              error: (_, _) => StateMessage(
-                icon: Icons.cloud_off_rounded,
-                title: TicketStrings.loadError,
-                body: TicketStrings.loadErrorBody,
-                actionLabel: SyncStrings.retry,
-                onAction: () => ref.invalidate(ticketListProvider(query)),
-              ),
-              data: (state) {
-                if (state.tickets.isEmpty && !query.isFiltered) {
-                  return StateMessage(
-                    icon: Icons.support_agent_rounded,
-                    title: TicketStrings.emptyTitle,
-                    body: TicketStrings.emptyBody,
-                    actionLabel: TicketStrings.createTicket,
-                    onAction: () => context.push('/support/new'),
-                  );
-                }
-                if (state.tickets.isEmpty) {
-                  return StateMessage(
-                    icon: Icons.filter_alt_off_rounded,
-                    title: TicketStrings.noMatchTitle,
-                    body: TicketStrings.noMatchBody,
-                    actionLabel: TicketStrings.clearFilters,
-                    onAction: () {
-                      _search.clear();
-                      ref.read(ticketQueryProvider.notifier).clear();
-                    },
-                  );
-                }
-                return RefreshIndicator(
-                  onRefresh: () => ref.refresh(ticketListProvider(query).future),
-                  child: ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    itemCount: state.tickets.length + (state.nextCursor != null ? 1 : 0),
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (_, i) {
-                      if (i == state.tickets.length) {
-                        return Center(
-                          child: OutlinedButton(
-                            onPressed: state.loadingMore
-                                ? null
-                                : () => ref.read(ticketListProvider(query).notifier).loadMore().catchError((_) {
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text(tx(TicketStrings.loadError))),
-                                      );
-                                    }
-                                  }),
-                            child: Text(tx(state.loadingMore ? TicketStrings.loading : TicketStrings.loadMore)),
-                          ),
-                        );
-                      }
-                      return TicketCard(ticket: state.tickets[i]);
-                    },
-                  ),
-                );
-              },
             ),
-          ),
-        ],
+            _Filters(query: query),
+            Expanded(
+              child: list.when(
+                skipLoadingOnRefresh: true,
+                skipLoadingOnReload: true,
+                skipError: true, // a missed refresh keeps the list that is on screen
+                loading: () => ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: List.generate(
+                    4,
+                    (_) => const Padding(padding: EdgeInsets.only(bottom: 12), child: SkeletonBox(height: 84)),
+                  ),
+                ),
+                error: (_, _) => StateMessage(
+                  icon: Icons.cloud_off_rounded,
+                  title: TicketStrings.loadError,
+                  body: TicketStrings.loadErrorBody,
+                  actionLabel: SyncStrings.retry,
+                  onAction: () => ref.invalidate(ticketListProvider(query)),
+                ),
+                data: (state) {
+                  if (state.tickets.isEmpty && !query.isFiltered) {
+                    return StateMessage(
+                      icon: Icons.support_agent_rounded,
+                      title: TicketStrings.emptyTitle,
+                      body: TicketStrings.emptyBody,
+                      actionLabel: TicketStrings.createTicket,
+                      onAction: () => context.push('/support/new'),
+                    );
+                  }
+                  if (state.tickets.isEmpty) {
+                    return StateMessage(
+                      icon: Icons.filter_alt_off_rounded,
+                      title: TicketStrings.noMatchTitle,
+                      body: TicketStrings.noMatchBody,
+                      actionLabel: TicketStrings.clearFilters,
+                      onAction: () {
+                        _search.clear();
+                        ref.read(ticketQueryProvider.notifier).clear();
+                      },
+                    );
+                  }
+                  return RefreshIndicator(
+                    onRefresh: () => ref.refresh(ticketListProvider(query).future),
+                    child: ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      itemCount: state.tickets.length + (state.nextCursor != null ? 1 : 0),
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (_, i) {
+                        if (i == state.tickets.length) {
+                          return Center(
+                            child: OutlinedButton(
+                              onPressed: state.loadingMore
+                                  ? null
+                                  : () => ref.read(ticketListProvider(query).notifier).loadMore().catchError((_) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(SnackBar(content: Text(tx(TicketStrings.loadError))));
+                                      }
+                                    }),
+                              child: Text(tx(state.loadingMore ? TicketStrings.loading : TicketStrings.loadMore)),
+                            ),
+                          );
+                        }
+                        return TicketCard(ticket: state.tickets[i]);
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -263,12 +266,12 @@ class _FilterChip<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FilterChip(
-        label: Text(tx(value == null ? label : TicketStrings.filterValue(label, optionLabel(value as T)))),
-        selected: value != null,
-        showCheckmark: false,
-        avatar: const Icon(Icons.arrow_drop_down_rounded, size: 18),
-        onSelected: (_) => _pick(context),
-      );
+    label: Text(tx(value == null ? label : TicketStrings.filterValue(label, optionLabel(value as T)))),
+    selected: value != null,
+    showCheckmark: false,
+    avatar: const Icon(Icons.arrow_drop_down_rounded, size: 18),
+    onSelected: (_) => _pick(context),
+  );
 }
 
 class TicketCard extends StatelessWidget {

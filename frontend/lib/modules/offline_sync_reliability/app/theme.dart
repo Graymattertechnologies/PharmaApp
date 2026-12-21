@@ -77,6 +77,7 @@ ThemeData buildTheme(Brightness brightness) {
       titleTextStyle: base.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, color: scheme.onSurface),
     ),
     cardTheme: CardThemeData(
+      color: brightness == Brightness.light ? BrandColors.surface : null,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: scheme.outlineVariant)),

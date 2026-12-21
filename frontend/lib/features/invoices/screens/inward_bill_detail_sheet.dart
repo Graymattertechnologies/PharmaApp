@@ -34,16 +34,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
     _fetchDetail();
   }
 
-  String get _storeId {
-    final activeStore = ApiSession.user['ownerStoreId']?.toString() ??
-        ApiSession.user['storeId']?.toString() ??
-        '';
-    if (activeStore.isNotEmpty && activeStore != 's1') return activeStore;
-    if (AppConfig.storeId.isNotEmpty && AppConfig.storeId != 's1') {
-      return AppConfig.storeId;
-    }
-    return 'default_store';
-  }
+  String get _storeId => AppConfig.storeId;
 
   String get _baseUrl {
     final base = AppConfig.baseUrl;
@@ -55,13 +46,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
   }
 
   Future<void> _fetchDetail() async {
-    final candidateStores = <String>{
-      if (widget.initialSummary.storeId.trim().isNotEmpty)
-        widget.initialSummary.storeId.trim(),
-      _storeId,
-      'default_store',
-      'main_store',
-    }.toList(growable: false);
+    final candidateStores = [_storeId];
 
     final token = ApiSession.accessToken;
     final headers = <String, String>{
