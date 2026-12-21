@@ -356,23 +356,49 @@ def test_inventory_source_reads_the_shop_stock_list():
     assert facts[1].minimum_text == "10"
 
 
-def test_credit_source_uses_customer_balance_and_payments():
-    class CreditPool:
-        async def fetch(self, query, *_args):
-            assert "customer_payments" in query
-            return [{
-                "id": "customer-1",
-                "name": "Customer",
-                "balance": 25.5,
-                "created_at": NOW - timedelta(days=60),
-                "last_payment": NOW - timedelta(days=20),
-            }]
+class CreditPool:
+    """Bill balances, and optionally an Udhaar book."""
 
+    def __init__(self, book=False):
+        self.book = book
+
+    async def fetchval(self, query, *_args):
+        assert "to_regclass('udhaar_accounts')" in query
+        return self.book
+
+    async def fetch(self, query, *_args):
+        if "FROM udhaar_accounts a" in query:
+            return [{
+                "customer_id": "crm-1",
+                "name": "Book customer",
+                "balance_paise": 85000,
+                "last_payment": (NOW - timedelta(days=45)).date(),
+            }]
+        assert "customer_payments" in query
+        return [{
+            "id": "customer-1",
+            "name": "Customer",
+            "balance": 25.5,
+            "created_at": NOW - timedelta(days=60),
+            "last_payment": NOW - timedelta(days=20),
+        }]
+
+
+def test_credit_source_uses_customer_balance_and_payments():
     facts = asyncio.run(PostgresCreditSource(CreditPool()).fetch("demo-store", NOW))
     assert len(facts) == 1
     assert facts[0].balance_paise == 2550
     assert facts[0].days_since_payment == 20
     assert facts[0].credit_limit_paise is None
+
+
+def test_credit_source_adds_the_udhaar_book():
+    # Udhaar written in the Udhaar book is owed too, next to unpaid bills.
+    facts = asyncio.run(PostgresCreditSource(CreditPool(book=True)).fetch("demo-store", NOW))
+    assert [f.key for f in facts] == ["credit:customer-1", "credit:book:crm-1"]
+    assert facts[1].customer == "Book customer"
+    assert facts[1].balance_paise == 85000
+    assert facts[1].days_since_payment == 45
 
 
 def test_supplier_source_uses_shared_purchase_order_columns():
@@ -437,6 +463,92 @@ def test_stock_now_reads_the_shop_stock_list():
     assert result.expiring_30_value_paise == 1050
     assert result.below_minimum == 4
     assert result.out_of_stock == 1
+
+
+class LiveShopPool:
+    """No confirmed summary; the shop has bills, a payment, an invoice and a write-off."""
+
+    def __init__(self, day):
+        self.day = day
+
+    async def fetchval(self, query, *_args):
+        assert "to_regclass" in query
+        return True
+
+    async def fetchrow(self, query, *_args):
+        if "daily_store_summaries" in query:
+            return None
+        assert "stock_products" in query  # today's low-stock count
+        return {"n": 23, "out_of_stock": 5}
+
+    async def fetch(self, query, *_args):
+        if "daily_store_summaries" in query:
+            return []
+        if "FROM bills b" in query:
+            return [{"d": self.day, "sales": 128.05, "issued": 100.0}]
+        if "FROM customer_payments cp" in query:
+            return [{"d": self.day, "amount": 40.0}]
+        if "FROM purchase_invoices pi" in query:
+            return [{"d": self.day, "amount": 482.43}]
+        if "FROM stock_transactions st" in query:
+            return [{"d": self.day, "amount": 120.0}]
+        if "FROM udhaar_transactions" in query:
+            # The Udhaar book: Rs 300 written, Rs 700 collected (paise).
+            return [{"d": self.day, "issued": 30000, "collected": 70000}]
+        raise AssertionError(query)
+
+
+def test_daily_summary_is_live_from_shop_records_when_not_confirmed():
+    day = NOW.date()
+    s = asyncio.run(reports.daily_summary(LiveShopPool(day), "demo-store", day, day))
+    assert s.confirmed is False and s.live is True
+    assert s.total_sales_paise == 12805
+    # Credit on bills plus the Udhaar book.
+    assert s.udhaar_issued_paise == 10000 + 30000
+    assert s.udhaar_collected_paise == 4000 + 70000
+    assert s.total_purchases_paise == 48243
+    assert s.expired_stock_value_paise == 12000
+    assert s.low_stock_sku_count == 23
+
+
+def test_live_summary_of_a_quiet_past_day_is_zero_and_low_stock_unknown():
+    day = NOW.date()
+    past = day - timedelta(days=3)
+    s = asyncio.run(reports.daily_summary(LiveShopPool(day), "demo-store", past, day))
+    # Nothing happened that day: a real zero, not 'waiting'.
+    assert s.live is True and s.total_sales_paise == 0 and s.udhaar_collected_paise == 0
+    # Stock levels are only known for today.
+    assert s.low_stock_sku_count is None
+
+
+def test_trend_uses_live_figures_for_unconfirmed_days():
+    day = NOW.date()
+    t = asyncio.run(reports.trend(LiveShopPool(day), "demo-store", day))
+    assert len(t.points) == 7
+    assert t.points[-1].total_sales_paise == 12805
+    assert t.points[-1].total_purchases_paise == 48243
+    assert t.points[0].total_sales_paise == 0
+
+
+def test_register_counts_invoices_the_purchase_module_confirmed():
+    # The purchase module's confirm step sets payment_status, not status.
+    assert "pi.payment_status" in reports._CONFIRMED_INVOICE
+    assert "pi.status" in reports._CONFIRMED_INVOICE
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("2028-07", date(2028, 7, 31)),
+        ("2028-02", date(2028, 2, 29)),
+        ("2027-09-15", date(2027, 9, 15)),
+        (date(2027, 1, 1), date(2027, 1, 1)),
+        ("soon", None),
+        (None, None),
+    ],
+)
+def test_invoice_line_expiry_reads_month_and_year(raw, expected):
+    assert reports._expiry(raw) == expected
 
 
 def test_daily_summary_confirmation_requires_explicit_nonnegative_values():

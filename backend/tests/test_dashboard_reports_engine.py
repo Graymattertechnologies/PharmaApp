@@ -39,6 +39,14 @@ def test_expiry_closed_window_is_not_a_return_task():
     assert task.action.type == "view_batch"
 
 
+def test_view_batch_link_carries_the_batch_number():
+    fact = ExpiryFact(key="expiry:b1", medicine="Augmentin 625", batch_no="AB 1/2", quantity_text="18 strips",
+                      days_to_expiry=10, value_paise=100000)
+    task = build_task(fact)
+    assert task.action.type == "view_batch"
+    assert task.action.target == "app://inventory/batches?task=expiry%3Ab1&batch=AB%201%2F2"
+
+
 def test_expired_title():
     assert build_task(expiry(0)).title == "Augmentin 625 has expired"
 

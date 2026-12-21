@@ -58,7 +58,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
       if (cameras.isEmpty) {
         if (!mounted) return;
         setState(() {
-          _cameraError = 'No physical camera detected on this device.\n(ఈ పరికరంలో కెమెరా కనుగొనబడలేదు)';
+          _cameraError = 'No physical camera detected on this device.';
           _isInitializing = false;
         });
         return;
@@ -87,10 +87,10 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
         _isInitializing = false;
         if (e.code == 'CameraAccessDenied' ||
             e.code == 'CameraAccessDeniedWithoutPrompt') {
-          _cameraError = 'Camera permission denied. Please allow camera access in device settings.\n(కెమెరా అనుమతి నిరాకరించబడింది)';
+          _cameraError = 'Camera permission denied. Please allow camera access in device settings.';
         } else {
           _cameraError =
-              tx('Camera initialization failed: ${e.description ?? e.code}\n(కెమెరా ప్రారంభించడం విఫలమైంది)');
+              tx('Camera initialization failed: ${e.description ?? e.code}');
         }
       });
     } catch (e) {
@@ -210,8 +210,8 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                     children: [
                       Text(
                         tx(_capturedBytes != null
-                            ? 'Review Photo (ఫోటో సమీక్షించండి)'
-                            : 'Scan Bill (ఇన్వాయిస్ స్కాన్)'),
+                            ? 'Review Photo'
+                            : 'Scan Bill'),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
@@ -332,7 +332,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                             ),
                             SizedBox(height: 14),
                             Text(
-                              tx('Initializing camera...\n(కెమెరా ప్రారంభమవుతోంది...)'),
+                              tx('Initializing camera...'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: Colors.white70,
@@ -406,7 +406,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                               CircularProgressIndicator(color: Colors.white),
                               SizedBox(height: 12),
                               Text(
-                                tx('Capturing invoice photo...\n(ఫోటో తీయబడుతోంది...)'),
+                                tx('Capturing invoice photo...'),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: Colors.white,
@@ -442,7 +442,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                               color: Colors.white,
                             ),
                             label: Text(
-                              tx('Retake (మరలా తీయండి)'),
+                              tx('Retake'),
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 13,
@@ -467,7 +467,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                               color: Colors.white,
                             ),
                             label: Text(
-                              tx('Use Photo (ఉపయోగించండి)'),
+                              tx('Use Photo'),
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
@@ -540,18 +540,18 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
               color: Colors.black54,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                const Icon(
                   Icons.crop_free_rounded,
                   color: CareStockColors.matcha,
                   size: 18,
                 ),
-                SizedBox(width: 8),
+                const SizedBox(width: 8),
                 Text(
-                  'బిల్లు స్పష్టంగా కనిపించేలా ఉంచండి',
-                  style: TextStyle(color: Colors.white, fontSize: 12),
+                  tx('Keep the whole bill clearly in view'),
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
                 ),
               ],
             ),

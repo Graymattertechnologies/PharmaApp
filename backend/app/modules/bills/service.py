@@ -9,6 +9,7 @@ from app.db.postgres import get_pg_connection
 from app.modules.audit import service as audit
 from app.modules.notifications import service as notifications
 from app.modules.stock import core as stock
+from app.modules.udhaar_credit_payments import bill_sync
 
 MODE_LABELS = {
     "CASH": "Cash",
@@ -287,6 +288,23 @@ async def create_bill(
                     due,
                     now,
                     str(customer["id"]),
+                )
+
+            if due > 0:
+                # Udhaar on a bill goes into the Udhaar book too, in this same
+                # transaction, so the book always shows what the bill left unpaid.
+                await bill_sync.record_bill_credit(
+                    conn,
+                    store_id,
+                    {
+                        "id": bill_id,
+                        "invoice_number": invoice_number,
+                        "customer_name": customer_name,
+                        "customer_phone": (customer or {}).get("phone") or payload.get("customerPhone"),
+                        "due_amount": due,
+                        "created_at": now,
+                    },
+                    actor_id,
                 )
 
     document = {
@@ -588,6 +606,9 @@ async def record_payment(
                 now,
             )
             await _refresh_bill_totals(conn, store_id, bill_id)
+            await bill_sync.record_bill_payment(
+                conn, store_id, dict(bill), payment_id, amount, mode, actor_id
+            )
 
     payment = await pool.fetchrow("SELECT * FROM customer_payments WHERE id = $1", payment_id)
     await notifications.notify(
@@ -652,6 +673,15 @@ async def reverse_payment(
                 payment_id,
             )
             await _refresh_bill_totals(conn, store_id, bill_id)
+            bill_row = await conn.fetchrow(
+                "SELECT id, invoice_number FROM bills WHERE id = $1 AND store_id = $2",
+                bill_id,
+                store_id,
+            )
+            if bill_row:
+                await bill_sync.record_bill_reversal(
+                    conn, store_id, dict(bill_row), str(payment_id), float(payment["amount"]), actor_id
+                )
     await notifications.notify(
         db,
         user_id=actor_id,

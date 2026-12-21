@@ -335,7 +335,10 @@ class _ReorderLevelDialogState extends State<_ReorderLevelDialog> {
         decoration: InputDecoration(
           labelText: tx('Reorder level'),
           suffixText: widget.item.baseUnit,
-          helperText: tx('Enter 0 to stop tracking this medicine'),
+          // Two short lines, allowed to wrap so nothing is cut off on phones.
+          helperText: '${tx("We'll warn you when stock falls to this number.")}\n'
+              '${tx('Enter 0 to warn only when it runs out.')}',
+          helperMaxLines: 4,
           errorText: _error,
           border: const OutlineInputBorder(),
         ),

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'core/stock_store.dart';
+
 class AppConfig {
   static const String _configuredBaseUrl = String.fromEnvironment('API_BASE_URL');
 
@@ -18,7 +20,13 @@ class AppConfig {
     return 'http://127.0.0.1:8000/api/v1';
   }
 
-  static const String storeId = String.fromEnvironment('STORE_ID', defaultValue: 's1');
+  /// Fixed shop id used only when nobody is signed in (widget tests, previews).
+  static const String fallbackStoreId = String.fromEnvironment('STORE_ID', defaultValue: 's1');
+
+  /// The signed-in shop. Customers, refills, udhaar and special orders save
+  /// here, the same shop as bills, stock and the Home figures. (They used to
+  /// always use the demo shop 's1', so Home never saw their udhaar.)
+  static String get storeId => StockStore.idOr(fallbackStoreId);
   static const String userId = String.fromEnvironment('USER_ID', defaultValue: 'dev-user');
   static const String storeName =
       String.fromEnvironment('STORE_NAME', defaultValue: 'Sri Sai Medicals');

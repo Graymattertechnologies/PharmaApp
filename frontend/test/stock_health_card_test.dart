@@ -93,6 +93,20 @@ void main() {
     expect(find.text('Pan 40'), findsNothing);
   });
 
+  testWidgets('a disposed expired batch is no longer shown', (tester) async {
+    await _pump(tester, [
+      // Disposed: expired and nothing left.
+      _item('ORS Powder', expiry: DateTime(2025, 2, 28), qty: 0),
+      _item('Expired syrup', expiry: DateTime(2026, 11, 1), qty: 4),
+      _item('Pan 40'),
+    ]);
+    expect(find.text('1 of 2 batches need attention'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('stock_health_expired')));
+    await tester.pumpAndSettle();
+    expect(find.text('Expired syrup'), findsOneWidget);
+    expect(find.text('ORS Powder'), findsNothing);
+  });
+
   testWidgets('empty stock offers Add stock', (tester) async {
     var tapped = false;
     await _pump(tester, const [], onAddStock: () => tapped = true);

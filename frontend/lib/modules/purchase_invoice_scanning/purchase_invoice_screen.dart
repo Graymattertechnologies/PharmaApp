@@ -611,13 +611,13 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
   String _appBarTitle() {
     switch (_view) {
       case _View.home:
-        return 'Purchase Inward (కొనుగోలు ఇన్వాయిస్)';
+        return 'Purchase Inward';
       case _View.upload:
         return 'Upload Invoice';
       case _View.manual:
         return 'Manual Entry';
       case _View.review:
-        return 'Review & Edit Invoice (ఇన్వాయిస్ సమీక్ష)';
+        return 'Review & Edit Invoice';
     }
   }
 
@@ -1031,7 +1031,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      '${item.formattedSize} · ${item.sourceLabelTelugu}',
+                      '${item.formattedSize} · ${tx(item.sourceLabel)}',
                       style: const TextStyle(
                         fontSize: 11,
                         color: CareStockColors.muted,
@@ -1171,7 +1171,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 onPressed: () => _startOcrProcessing(item.invoiceId ?? ''),
                 icon: const Icon(Icons.rate_review_rounded, size: 18, color: Colors.white),
                 label: Text(
-                  tx('Review & Edit Invoice (ఇన్వాయిస్ సమీక్షించండి)'),
+                  tx('Review & Edit Invoice'),
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
                 ),
                 style: ElevatedButton.styleFrom(
@@ -1301,7 +1301,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            tx('Review Extracted Invoice (ఇన్వాయిస్ సమీక్ష)'),
+                            tx('Review Extracted Invoice'),
                             style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: CareStockColors.ink),
                           ),
                           Text(

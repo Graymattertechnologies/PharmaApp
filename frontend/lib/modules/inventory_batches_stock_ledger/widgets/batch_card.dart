@@ -11,6 +11,20 @@ class BatchCard extends StatelessWidget {
   final VoidCallback? onSegregateTap;
   final VoidCallback? onReturnSupplierTap;
 
+  /// Set when stock of this batch was quarantined: how much, and when.
+  final double? quarantinedQuantity;
+  final DateTime? quarantinedOn;
+  final VoidCallback? onMarkDisposedTap;
+  final VoidCallback? onReturnQuarantinedTap;
+
+  /// Set when quarantined stock of this batch was thrown away.
+  final double? disposedQuantity;
+  final DateTime? disposedOn;
+
+  /// Set when quarantined stock of this batch was sent back to the supplier.
+  final double? returnedQuantity;
+  final DateTime? returnedOn;
+
   const BatchCard({
     super.key,
     required this.batch,
@@ -18,7 +32,38 @@ class BatchCard extends StatelessWidget {
     required this.onAdjustTap,
     this.onSegregateTap,
     this.onReturnSupplierTap,
+    this.quarantinedQuantity,
+    this.quarantinedOn,
+    this.onMarkDisposedTap,
+    this.onReturnQuarantinedTap,
+    this.disposedQuantity,
+    this.disposedOn,
+    this.returnedQuantity,
+    this.returnedOn,
   });
+
+  bool get _isQuarantined => quarantinedQuantity != null && quarantinedOn != null;
+
+  /// A line like "Quarantined: 1 TUBE on 21/12/2026".
+  Widget _statusLine(String label, double quantity, DateTime when, IconData icon, Color color) {
+    final on = when.toLocal();
+    final date = '${on.day.toString().padLeft(2, '0')}/${on.month.toString().padLeft(2, '0')}/${on.year}';
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              tx('$label: ${quantity.toStringAsFixed(0)} ${batch.baseUnit} on $date'),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -127,64 +172,86 @@ class BatchCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '${batch.currentQuantity.toStringAsFixed(0)} ${batch.baseUnit}',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: batch.isExpired
-                          ? AppTheme.roseDanger
-                          : (batch.currentQuantity <= 0 ? AppTheme.slateMuted : AppTheme.slateDark),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: expiryBadgeBg,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      tx(expiryText),
+              // Wraps on narrow phones instead of running off the card.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '${batch.currentQuantity.toStringAsFixed(0)} ${batch.baseUnit}',
+                      textAlign: TextAlign.end,
                       style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: expiryBadgeFg,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: batch.isExpired
+                            ? AppTheme.roseDanger
+                            : (batch.currentQuantity <= 0 ? AppTheme.slateMuted : AppTheme.slateDark),
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: expiryBadgeBg,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        tx(expiryText),
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: expiryBadgeFg,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
+
+          if (_isQuarantined)
+            _statusLine('Quarantined', quarantinedQuantity!, quarantinedOn!, Icons.shield_outlined, AppTheme.roseDanger),
+          if (disposedQuantity != null && disposedOn != null)
+            _statusLine('Disposed', disposedQuantity!, disposedOn!, Icons.delete_outline, AppTheme.slateBody),
+          if (returnedQuantity != null && returnedOn != null)
+            _statusLine('Returned to supplier', returnedQuantity!, returnedOn!, Icons.reply_outlined, AppTheme.slateBody),
 
           const SizedBox(height: 10),
           const Divider(height: 1, color: AppTheme.slateBorder),
           const SizedBox(height: 10),
 
-          // Pricing & action row
-          Row(
+          // Pricing & action row. Prices and buttons share one line when it
+          // fits; on narrow phones the buttons move to the next line instead
+          // of overflowing.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 8,
+            spacing: 12,
             children: [
-              Text(
-                'MRP: ₹${batch.mrp.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.slateHeading,
-                ),
+              Wrap(
+                spacing: 12,
+                children: [
+                  Text(
+                    'MRP: ₹${batch.mrp.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.slateHeading,
+                    ),
+                  ),
+                  Text(
+                    tx('Cost: ₹${batch.purchaseRate.toStringAsFixed(2)}'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppTheme.slateMuted,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Text(
-                tx('Cost: ₹${batch.purchaseRate.toStringAsFixed(2)}'),
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppTheme.slateMuted,
-                ),
-              ),
-              const Spacer(),
               Wrap(
                 spacing: 6,
                 runSpacing: 4,
@@ -209,6 +276,64 @@ class BatchCard extends StatelessWidget {
                             Text(
                               tx('Quarantine'),
                               style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.roseDanger,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (_isQuarantined && onReturnQuarantinedTap != null)
+                    InkWell(
+                      key: const Key('return_quarantined'),
+                      onTap: onReturnQuarantinedTap,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.amberLight,
+                          border: Border.all(color: AppTheme.amberWarning.withOpacity(0.4)),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.reply_outlined, size: 13, color: AppTheme.slateDark),
+                            const SizedBox(width: 4),
+                            Text(
+                              tx('Return to supplier'),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.slateDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (_isQuarantined && onMarkDisposedTap != null)
+                    InkWell(
+                      key: const Key('mark_disposed'),
+                      onTap: onMarkDisposedTap,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.roseLight,
+                          border: Border.all(color: AppTheme.roseDanger.withOpacity(0.5)),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.delete_outline, size: 13, color: AppTheme.roseDanger),
+                            const SizedBox(width: 4),
+                            Text(
+                              tx('Mark as disposed'),
+                              style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: AppTheme.roseDanger,

@@ -20,6 +20,7 @@ from app.modules.inventory_batches_stock_ledger.models import (
     AuditType,
     BatchCreate,
     BatchResponse,
+    DisposeQuarantinedRequest,
     ExpiryBucketResponse,
     ExpiryTier,
     FefoAllocationPreviewRequest,
@@ -376,6 +377,20 @@ async def segregate_expired_batch(
     async with session_factory() as session:
         repo = InventorySqlRepository(session)
         return await repo.segregate_expired(store_id, batch_id, payload)
+
+
+@router.post("/batches/{batch_id}/dispose-quarantined", response_model=StockTransactionResponse, status_code=status.HTTP_201_CREATED)
+async def dispose_quarantined_batch(
+    store_id: str,
+    batch_id: str,
+    payload: DisposeQuarantinedRequest,
+    request: Request,
+) -> StockTransactionResponse:
+    """Record that a batch's quarantined stock has been disposed of."""
+    session_factory = get_session_factory()
+    async with session_factory() as session:
+        repo = InventorySqlRepository(session)
+        return await repo.dispose_quarantined(store_id, batch_id, payload)
 
 
 @router.post("/batches/{batch_id}/return-to-supplier", response_model=StockTransactionResponse, status_code=status.HTTP_201_CREATED)

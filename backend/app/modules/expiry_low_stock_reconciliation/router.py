@@ -3,8 +3,12 @@ from datetime import date, datetime, timezone, timedelta
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Body, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 
+from app.common.deps import get_current_user, get_db
+from app.common.store_scope import resolve_store_id
+from app.core.errors import ApiError
 from app.modules.inventory_batches_stock_ledger.sql_sync import mirror_adjustment_to_sql
 from app.modules.stock import core as stock
 
@@ -287,6 +291,187 @@ async def expiry_list(
     start = (page - 1) * page_size
 
     return {"items": rows[start:start + page_size], "total": total}
+
+
+# ---------------------------------------------------------------------------
+# Disposal of expired / expiring batches (the "Dispose batch" screen)
+#
+# A disposal is first saved as a request (PENDING_APPROVAL). Approving it takes
+# the quantity off the batch in the single stock list and records the movement
+# in the stock ledger: ADJUSTMENT_SUBTRACT when destroyed, RETURN_OUT when sent
+# back to the supplier. Requests are kept in the "disposals" collection, the
+# same document store reconciliations use.
+# ---------------------------------------------------------------------------
+
+_DISPOSAL_MOVEMENT = {
+    "DESTROYED": stock.ADJUST_SUBTRACT,
+    "SUPPLIER_RETURN": stock.RETURN_OUT,
+}
+_DISPOSABLE_STATUSES = {"EXPIRED", "CRITICAL", "WARNING"}
+_APPROVER_ROLES = {"SHOP_OWNER", "SUPER_ADMIN"}
+
+
+class DisposalRequest(BaseModel):
+    batch_id: str = Field(min_length=1, max_length=64)
+    quantity_base: float = Field(gt=0)
+    disposal_type: str
+    note: str | None = Field(default=None, max_length=500)
+
+
+def _disposals(db: Any):
+    col = _col(db, "disposals")
+    if col is None:
+        _service_unavailable("DISPOSALS_UNAVAILABLE", "Disposal storage is unavailable")
+    return col
+
+
+def _disposal_out(doc: dict) -> dict:
+    keys = (
+        "id", "status", "batch_id", "product_id", "product_name", "batch_number",
+        "expiry_date", "base_unit", "quantity_base", "disposal_type", "note",
+        "requested_by", "requested_at", "approved_by", "approved_at",
+        "transaction_id", "new_balance_base",
+    )
+    return {k: doc.get(k) for k in keys}
+
+
+async def post_disposal(conn: Any, store_id: str, doc: dict, actor: str) -> dict:
+    """Take a disposal's quantity off its batch. Safe to repeat: the ledger key
+    is the disposal id, so a retried approval never removes stock twice."""
+    kind = "Returned to supplier" if doc["disposal_type"] == "SUPPLIER_RETURN" else "Destroyed"
+    note = f"Disposal {doc['id']} ({kind})"
+    if doc.get("note"):
+        note = f"{note}: {doc['note']}"
+    updated = await stock.issue_from_batch(
+        conn,
+        store_id,
+        doc["batch_id"],
+        float(doc["quantity_base"]),
+        movement_type=_DISPOSAL_MOVEMENT[doc["disposal_type"]],
+        source={"type": "EXPIRY_DISPOSAL", "id": doc["id"]},
+        idempotency_key=f"DISPOSAL:{doc['id']}",
+        actor=actor,
+        notes=note[:500],
+        allow_expired=True,
+    )
+    tx_id = updated.get("transaction_id")
+    if not tx_id:
+        # Already posted earlier: read back the ledger row written then.
+        tx_id = await conn.fetchval(
+            "SELECT id FROM stock_transactions WHERE store_id = $1 AND idempotency_key = $2",
+            store_id,
+            f"DISPOSAL:{doc['id']}",
+        )
+    return {"transaction_id": tx_id, "new_balance_base": float(updated["current_quantity"])}
+
+
+@router.post("/stores/{store_id}/inventory/expiry/disposals", status_code=201)
+async def request_disposal(
+    store_id: str,
+    payload: DisposalRequest,
+    request: Request,
+    user: dict[str, Any] = Depends(get_current_user),
+    pool: Any = Depends(get_db),
+):
+    store_id = await resolve_store_id(pool, user, store_id)
+    db = _database(request)
+    if payload.disposal_type not in _DISPOSAL_MOVEMENT:
+        raise ApiError(422, "INVALID_DISPOSAL_TYPE", "Choose Destroyed or Returned to supplier")
+
+    row = next(
+        (r for r in await _expiry_rows(db, store_id) if r["batch_id"] == payload.batch_id),
+        None,
+    )
+    if row is None:
+        raise ApiError(404, "BATCH_NOT_FOUND", "This batch was not found or has no stock left")
+    if row["status"] not in _DISPOSABLE_STATUSES:
+        raise ApiError(400, "BATCH_NOT_DISPOSABLE", "Only expired or expiring batches can be disposed of here")
+    if payload.quantity_base > float(row["quantity_base"]) + 1e-9:
+        raise ApiError(
+            400,
+            "INSUFFICIENT_STOCK",
+            f"Only {float(row['quantity_base']):g} {row['base_unit']} left in this batch",
+        )
+
+    disposal_id = f"DSP-{uuid.uuid4().hex[:10].upper()}"
+    doc = {
+        "_id": disposal_id,
+        "id": disposal_id,
+        "store_id": store_id,
+        "status": "PENDING_APPROVAL",
+        "batch_id": row["batch_id"],
+        "product_id": row["product_id"],
+        "product_name": row["product_name"],
+        "batch_number": row["batch_number"],
+        "expiry_date": row["expiry_date"],
+        "base_unit": row["base_unit"],
+        "quantity_base": float(payload.quantity_base),
+        "disposal_type": payload.disposal_type,
+        "note": (payload.note or "").strip() or None,
+        "requested_by": str(user.get("sub") or ""),
+        "requested_at": datetime.now(timezone.utc).isoformat(),
+        "approved_by": None,
+        "approved_at": None,
+        "transaction_id": None,
+        "new_balance_base": None,
+    }
+    await _disposals(db).insert_one(doc)
+    return _disposal_out(doc)
+
+
+@router.get("/stores/{store_id}/inventory/expiry/disposals")
+async def list_disposals(
+    store_id: str,
+    request: Request,
+    status: str | None = Query(default=None, max_length=32),
+    user: dict[str, Any] = Depends(get_current_user),
+    pool: Any = Depends(get_db),
+):
+    store_id = await resolve_store_id(pool, user, store_id)
+    query: dict[str, Any] = {"store_id": store_id}
+    if status:
+        query["status"] = status
+    items = [_disposal_out(d) async for d in _disposals(_database(request)).find(query)]
+    items.sort(key=lambda d: d.get("requested_at") or "", reverse=True)
+    return {"items": items, "total": len(items)}
+
+
+@router.post("/stores/{store_id}/inventory/expiry/disposals/{disposal_id}/approve")
+async def approve_disposal(
+    store_id: str,
+    disposal_id: str,
+    request: Request,
+    user: dict[str, Any] = Depends(get_current_user),
+    pool: Any = Depends(get_db),
+):
+    store_id = await resolve_store_id(pool, user, store_id)
+    if user.get("role") not in _APPROVER_ROLES:
+        raise ApiError(403, "FORBIDDEN_ROLE", "Only the shop owner can approve a disposal")
+    db = _database(request)
+    col = _disposals(db)
+    doc = await col.find_one({"id": disposal_id, "store_id": store_id})
+    if doc is None:
+        raise ApiError(404, "DISPOSAL_NOT_FOUND", "This disposal request was not found")
+    if doc.get("status") == "APPROVED":
+        return _disposal_out(doc)  # approving twice changes nothing
+    if doc.get("status") != "PENDING_APPROVAL":
+        raise ApiError(400, "DISPOSAL_CLOSED", "This disposal request is already closed")
+    if not _live(db):
+        _service_unavailable("STOCK_UNAVAILABLE", "The stock list is not available right now")
+
+    approver = str(user.get("sub") or "")
+    async with stock.pool_of(db).acquire() as conn:
+        async with conn.transaction():
+            posted = await post_disposal(conn, store_id, doc, approver)
+
+    changes = {
+        "status": "APPROVED",
+        "approved_by": approver,
+        "approved_at": datetime.now(timezone.utc).isoformat(),
+        **posted,
+    }
+    await col.update_one({"id": disposal_id, "store_id": store_id}, {"$set": changes})
+    return _disposal_out({**doc, **changes})
 
 
 def _low_stock_threshold(product, settings):

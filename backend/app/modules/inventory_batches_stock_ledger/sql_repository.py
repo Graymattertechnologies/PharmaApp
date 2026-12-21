@@ -52,6 +52,7 @@ from app.modules.inventory_batches_stock_ledger.models import (
     MovementType,
     ProductInventorySummary,
     ProductThresholdConfig,
+    DisposeQuarantinedRequest,
     ReturnToSupplierRequest,
     ReversalRequest,
     SegregateExpiredRequest,
@@ -1245,6 +1246,105 @@ class InventorySqlRepository:
         return self._map_tx_to_response(tx)
 
     # --------------------------------------------------------------------------
+    # Quarantined Stock: disposed of or returned
+    # --------------------------------------------------------------------------
+    async def _quarantined_waiting(self, store_id: str, batch_id: str) -> float:
+        """How much of a batch is still in quarantine: quarantined, and not yet
+        disposed of or returned to the supplier. Reversed entries are left out."""
+        entries = (
+            await self.session.scalars(
+                select(StockTransactionTable).where(
+                    StockTransactionTable.store_id == store_id,
+                    StockTransactionTable.batch_id == batch_id,
+                )
+            )
+        ).all()
+
+        def document_id(entry: StockTransactionTable) -> str:
+            source = entry.source_document
+            return str(source.get("document_id") or "") if isinstance(source, dict) else ""
+
+        reversed_ids = {document_id(e) for e in entries if e.movement_type == MovementType.REVERSAL.value}
+        waiting = 0.0
+        for entry in entries:
+            if entry.id in reversed_ids or entry.movement_type == MovementType.REVERSAL.value:
+                continue
+            if document_id(entry).startswith("QUARANTINE-"):
+                waiting += abs(float(entry.quantity))
+            elif document_id(entry).startswith(("DISPOSED-", "QRETURN-")):
+                waiting -= float(entry.entered_quantity or 0)
+        return max(0.0, waiting)
+
+    async def dispose_quarantined(
+        self, store_id: str, batch_id: str, payload: DisposeQuarantinedRequest
+    ) -> StockTransactionResponse:
+        """Record that everything quarantined from this batch was thrown away.
+
+        Quarantining already took the stock off the batch, so this ledger entry
+        has quantity 0; ``entered_quantity`` holds how much was disposed of.
+        """
+        idem_stmt = select(StockTransactionTable).where(
+            StockTransactionTable.store_id == store_id,
+            StockTransactionTable.idempotency_key == payload.idempotency_key,
+        )
+        if await self.session.scalar(idem_stmt):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={"code": "DUPLICATE_IDEMPOTENCY_KEY", "message": f"Transaction with idempotency key '{payload.idempotency_key}' already posted"},
+            )
+
+        # Locked, so two taps at once cannot record the disposal twice.
+        clean = batch_id.strip()
+        batch = await self.session.scalar(
+            select(BatchTable)
+            .where(
+                BatchTable.store_id == store_id,
+                (BatchTable.id == clean) | (BatchTable.batch_number == clean.upper()),
+            )
+            .with_for_update()
+        )
+        if not batch:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "BATCH_NOT_FOUND", "message": f"Batch '{batch_id}' not found in store '{store_id}'"},
+            )
+
+        waiting = await self._quarantined_waiting(store_id, batch.id)
+        if waiting <= 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "NOTHING_QUARANTINED", "message": f"Batch '{batch.batch_number}' has no quarantined stock to dispose of"},
+            )
+
+        tx = StockTransactionTable(
+            id=f"TXN-{uuid.uuid4().hex[:12].upper()}",
+            store_id=store_id,
+            product_id=batch.product_id,
+            batch_id=batch.id,
+            batch_number=batch.batch_number,
+            movement_type=MovementType.ADJUSTMENT_SUBTRACT.value,
+            quantity=0,
+            base_unit=batch.base_unit,
+            entered_quantity=waiting,
+            entered_unit=batch.base_unit,
+            conversion_factor=1.0,
+            source_document={
+                "document_type": SourceDocumentType.STOCK_AUDIT.value,
+                "document_id": f"DISPOSED-{batch.batch_number}",
+                "document_number": f"DISPOSED-{batch.batch_number}",
+            },
+            idempotency_key=payload.idempotency_key,
+            is_inferred=False,
+            notes=f"Quarantined stock disposed of: {waiting:g} {batch.base_unit}",
+            created_by=payload.actor_id or "PHARMACIST-DISPOSAL",
+            created_at=datetime.now(timezone.utc),
+        )
+        self.session.add(tx)
+        await self.session.commit()
+        await self.session.refresh(tx)
+        return self._map_tx_to_response(tx)
+
+    # --------------------------------------------------------------------------
     # Return to Supplier
     # --------------------------------------------------------------------------
     async def return_to_supplier(
@@ -1266,14 +1366,21 @@ class InventorySqlRepository:
             BatchTable.store_id == store_id,
             (BatchTable.id == clean) | (BatchTable.batch_number == clean.upper()),
         )
-        batch = await self.session.scalar(b_stmt)
+        # Locked, so two returns at once cannot send back more than there is.
+        batch = await self.session.scalar(b_stmt.with_for_update())
         if not batch:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail={"code": "BATCH_NOT_FOUND", "message": f"Batch '{batch_id}' not found in store '{store_id}'"},
             )
 
-        avail = float(batch.current_quantity)
+        # Quarantined stock already left the batch, so returning it moves no
+        # stock: the entry has quantity 0 and the amount in entered_quantity.
+        from_quarantine = payload.from_quarantine
+        if from_quarantine:
+            avail = await self._quarantined_waiting(store_id, batch.id)
+        else:
+            avail = float(batch.current_quantity)
         ret_qty = float(payload.quantity)
         if ret_qty > avail:
             raise HTTPException(
@@ -1285,18 +1392,19 @@ class InventorySqlRepository:
             )
 
         now = datetime.now(timezone.utc)
-        batch.current_quantity = avail - ret_qty
-        batch.updated_at = now
+        if not from_quarantine:
+            batch.current_quantity = avail - ret_qty
+            batch.updated_at = now
 
-        bal_stmt = select(StockBalanceTable).where(
-            StockBalanceTable.store_id == store_id,
-            StockBalanceTable.product_id == batch.product_id,
-            StockBalanceTable.batch_number == batch.batch_number,
-        )
-        bal = await self.session.scalar(bal_stmt)
-        if bal:
-            bal.current_quantity = float(bal.current_quantity) - ret_qty
-            bal.updated_at = now
+            bal_stmt = select(StockBalanceTable).where(
+                StockBalanceTable.store_id == store_id,
+                StockBalanceTable.product_id == batch.product_id,
+                StockBalanceTable.batch_number == batch.batch_number,
+            )
+            bal = await self.session.scalar(bal_stmt)
+            if bal:
+                bal.current_quantity = float(bal.current_quantity) - ret_qty
+                bal.updated_at = now
 
         tx_id = f"TXN-{uuid.uuid4().hex[:12].upper()}"
         doc_num = payload.credit_note_reference or payload.supplier_invoice_reference or f"RET-{payload.supplier_id}"
@@ -1308,19 +1416,22 @@ class InventorySqlRepository:
             batch_id=batch.id,
             batch_number=batch.batch_number,
             movement_type=MovementType.RETURN_OUT.value,
-            quantity=-ret_qty,
+            quantity=0 if from_quarantine else -ret_qty,
             base_unit=batch.base_unit,
             entered_quantity=ret_qty,
             entered_unit=batch.base_unit,
             conversion_factor=1.0,
             source_document={
                 "document_type": SourceDocumentType.SUPPLIER_RETURN.value,
-                "document_id": f"SUPPLIER-{payload.supplier_id}",
+                "document_id": f"QRETURN-{batch.batch_number}" if from_quarantine else f"SUPPLIER-{payload.supplier_id}",
                 "document_number": doc_num.strip().upper(),
             },
             idempotency_key=payload.idempotency_key,
             is_inferred=False,
-            notes=f"Supplier return ({payload.supplier_name or payload.supplier_id}): {payload.reason}",
+            notes=(
+                (f"Quarantined stock returned: {ret_qty:g} {batch.base_unit}. " if from_quarantine else "")
+                + f"Supplier return ({payload.supplier_name or payload.supplier_id}): {payload.reason}"
+            ),
             created_by=payload.actor_id or "PHARMACIST-RETURNS",
             created_at=now,
         )

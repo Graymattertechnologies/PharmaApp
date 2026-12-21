@@ -6,11 +6,13 @@ import 'package:provider/provider.dart';
 
 import '../core/api_client.dart';
 import '../core/app_config.dart';
+import '../core/theme/brand_buttons.dart';
+import '../core/theme/brand_colors.dart';
 import '../data/reconciliation_repository.dart';
 import '../models/expiry.dart' show formatQty;
 import '../models/reconciliation.dart';
 import '../widgets/message_state.dart';
-import 'reconciliation_screen.dart' show ReconStatusStyle;
+import 'reconciliation_screen.dart' show ReconDialog, ReconStatusBadge;
 import '../l10n/catalog.dart';
 
 /// One stock count: enter counted quantities, submit, and (managers) approve.
@@ -181,6 +183,8 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
         ];
         _actionError = null;
       });
+      // Keep the "N of M counted" totals in step with what was just saved.
+      await _refreshTotals();
       return true;
     } on ApiException catch (e) {
       if (mounted && !silent) setState(() => _actionError = e.message);
@@ -191,17 +195,36 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
     }
   }
 
+  /// Re-reads only the count totals (counted, with differences) from the
+  /// server, leaving the list and scroll position as they are.
+  Future<void> _refreshTotals() async {
+    try {
+      final d = await _repo.detail(widget.sessionId, view: _view, query: _query, pageSize: 1);
+      if (mounted) setState(() => _recon = d.recon);
+    } on ApiException {
+      // The totals refresh again on the next save or load.
+    }
+  }
+
+  /// Saves any unsaved counts, then fetches fresh totals. The Submit and
+  /// Update stock buttons call this first so they never act on old totals.
+  Future<bool> _saveAndRefresh() async {
+    if (!await _flush()) return false;
+    await _refreshTotals();
+    return true;
+  }
+
   // ------------------------------------------------------------------ actions
   Future<bool> _confirm(String title, String body, String action) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tx(title)),
+      builder: (ctx) => ReconDialog(
+        title: title,
         content: Text(tx(body)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Back'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tx(action))),
-        ],
+        backLabel: 'Back',
+        onBack: () => Navigator.pop(ctx, false),
+        actionLabel: action,
+        onAction: () => Navigator.pop(ctx, true),
       ),
     );
     return ok ?? false;
@@ -226,8 +249,15 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
       setState(() => _actionError = 'Fix the quantities marked in red first.');
       return;
     }
+    var ready = false;
+    await _run(() async => ready = await _saveAndRefresh());
+    if (!ready || !mounted) return;
     final r = _recon!;
     final counted = r.linesCounted;
+    if (counted == 0) {
+      setState(() => _actionError = 'Enter at least one counted quantity first.');
+      return;
+    }
     final skipped = r.linesTotal - counted;
     if (!await _confirm(
       'Submit this count?',
@@ -253,14 +283,11 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
       setState(() => _actionError = 'Fix the quantities marked in red first.');
       return;
     }
-    if (_pending.isNotEmpty) {
-      var saved = false;
-      await _run(() async {
-        saved = await _flush();
-        if (saved) await _load();
-      });
-      if (!saved) return;
-    }
+    // Always save and re-read the totals first: they can be out of date after
+    // an auto-save, which used to make this say nothing was counted.
+    var ready = false;
+    await _run(() async => ready = await _saveAndRefresh());
+    if (!ready || !mounted) return;
     final r = _recon!;
     final counted = r.linesCounted;
     if (counted == 0) {
@@ -325,8 +352,9 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
   Widget build(BuildContext context) {
     final r = _recon;
     return Scaffold(
+      backgroundColor: BrandColors.canvas,
       appBar: AppBar(
-        title: Text(tx('Stock count')),
+        title: Text(tx('Stock count'), style: BrandColors.appBar.titleTextStyle),
         actions: [
           if (_saving)
             const Padding(
@@ -335,7 +363,10 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
                 child: SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: BrandColors.onHeader,
+                  ),
                 ),
               ),
             ),
@@ -413,11 +444,9 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
       };
 
   Widget _header(Reconciliation r) {
-    final theme = Theme.of(context);
-    final c = r.status.color;
     final progress = r.linesTotal == 0 ? 0.0 : r.linesCounted / r.linesTotal;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -426,27 +455,29 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
               Expanded(
                 child: Text(
                   tx(DateFormat('dd MMM yyyy, hh:mm a').format(r.createdAt)),
-                  style: theme.textTheme.titleMedium,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: BrandColors.ink,
+                  ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: c.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: c.withValues(alpha: 0.5)),
-                ),
-                child: Text(tx(r.status.label),
-                    style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 12)),
-              ),
+              const SizedBox(width: 8),
+              ReconStatusBadge(r.status),
             ],
           ),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(value: progress, minHeight: 6),
-          const SizedBox(height: 4),
+          const SizedBox(height: 10),
+          LinearProgressIndicator(
+            value: progress,
+            minHeight: 6,
+            borderRadius: BorderRadius.circular(3),
+            color: BrandColors.header,
+            backgroundColor: BrandColors.outline,
+          ),
+          const SizedBox(height: 6),
           Text(
             tx('${r.linesCounted} of ${r.linesTotal} counted · ${r.linesWithVariance} with differences'),
-            style: theme.textTheme.bodySmall,
+            style: const TextStyle(fontSize: 12.5, color: BrandColors.muted),
           ),
           if (_actionError != null)
             Container(
@@ -454,19 +485,28 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: theme.colorScheme.errorContainer,
-                borderRadius: BorderRadius.circular(8),
+                color: BrandColors.dangerBg,
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Text(tx(_actionError!),
-                  style: TextStyle(color: theme.colorScheme.onErrorContainer)),
+                  style: const TextStyle(color: BrandColors.dangerFg)),
             ),
           const SizedBox(height: 8),
           TextField(
             onChanged: _onSearch,
             decoration: InputDecoration(
               hintText: tx('Search medicine or batch number'),
-              prefixIcon: const Icon(Icons.search),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              prefixIcon: const Icon(Icons.search_rounded),
+              filled: true,
+              fillColor: BrandColors.surface,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: BrandColors.outline),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: BrandColors.outline),
+              ),
               isDense: true,
             ),
           ),
@@ -482,6 +522,16 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
                 ChoiceChip(
                   label: Text(tx(v.$2)),
                   selected: _view == v.$1,
+                  showCheckmark: false,
+                  selectedColor: BrandColors.primarySurface,
+                  backgroundColor: BrandColors.surface,
+                  side: BorderSide(
+                    color: _view == v.$1 ? BrandColors.primary : BrandColors.outline,
+                  ),
+                  labelStyle: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: _view == v.$1 ? BrandColors.header : BrandColors.body,
+                  ),
                   onSelected: (_) => _setView(v.$1),
                 ),
             ],
@@ -500,6 +550,7 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
         children: [
           Expanded(
             child: OutlinedButton(
+              style: BrandButtons.second(height: 48),
               onPressed: _busy || _saving || _pending.isEmpty
                   ? null
                   : () => _run(() async {
@@ -512,6 +563,7 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
           Expanded(
             child: FilledButton(
               key: const Key('count_primary_action'),
+              style: BrandButtons.main(height: 48),
               onPressed: _busy ? null : (AppConfig.canApprove ? _updateStock : _submit),
               child: _busy
                   ? const _Spinner()
@@ -522,6 +574,7 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
       );
     } else if (AppConfig.canApprove) {
       child = FilledButton(
+        style: BrandButtons.main(height: 48),
         onPressed: _busy ? null : _approve,
         child: _busy ? const _Spinner() : Text(tx('Approve & post adjustments')),
       );
@@ -531,8 +584,15 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
         textAlign: TextAlign.center,
       );
     }
-    return SafeArea(
-      child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: child),
+    return Container(
+      decoration: const BoxDecoration(
+        color: BrandColors.surface,
+        border: Border(top: BorderSide(color: BrandColors.outline)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 12), child: child),
+      ),
     );
   }
 }
@@ -557,32 +617,33 @@ class _LineTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    const small = TextStyle(fontSize: 12.5, color: BrandColors.muted);
     final variance = counted == null ? null : counted! - line.systemBase;
     final expiry =
         line.expiryDate == null ? 'No expiry' : 'Exp ${DateFormat('MM/yyyy').format(line.expiryDate!)}';
 
-    Color vColor = theme.colorScheme.outline;
+    Color vColor = BrandColors.muted;
     String vText = 'Not counted';
     if (variance != null) {
       if (variance.abs() < 1e-9) {
-        vColor = const Color(0xFF2E7D32);
+        vColor = BrandColors.successFg;
         vText = 'Matches';
       } else if (variance < 0) {
-        vColor = const Color(0xFFC62828);
+        vColor = BrandColors.dangerFg;
         vText = tx('Short ${formatQty(-variance)} ${line.baseUnit}');
       } else {
-        vColor = const Color(0xFFEF6C00);
+        vColor = BrandColors.warningFg;
         vText = tx('Extra ${formatQty(variance)} ${line.baseUnit}');
       }
     }
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      color: BrandColors.surface,
+      margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: vColor.withValues(alpha: 0.45)),
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: BrandColors.outline),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -594,18 +655,25 @@ class _LineTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(tx(line.productName),
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: BrandColors.ink,
+                      )),
                   const SizedBox(height: 2),
-                  Text(tx('Batch ${line.batchNumber} · $expiry'), style: theme.textTheme.bodySmall),
+                  Text(tx('Batch ${line.batchNumber} · $expiry'), style: small),
                   const SizedBox(height: 4),
                   Text(tx('System: ${formatQty(line.systemBase)} ${line.baseUnit}'),
-                      style: theme.textTheme.bodyMedium),
+                      style: const TextStyle(fontSize: 13.5, color: BrandColors.body)),
                   const SizedBox(height: 2),
                   Text(tx(vText),
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(color: vColor, fontWeight: FontWeight.w600)),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: vColor,
+                      )),
                   if (line.transactionId != null)
-                    Text(tx('Posted · ${line.transactionId}'), style: theme.textTheme.bodySmall),
+                    Text(tx('Posted · ${line.transactionId}'), style: small),
                 ],
               ),
             ),
@@ -621,7 +689,7 @@ class _LineTile extends StatelessWidget {
                 decoration: InputDecoration(
                   labelText: tx('Counted'),
                   isDense: true,
-                  border: const OutlineInputBorder(),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   errorText: invalid ? 'Invalid' : null,
                 ),
               ),

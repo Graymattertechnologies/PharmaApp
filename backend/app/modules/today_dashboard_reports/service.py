@@ -1,6 +1,7 @@
 """Builds the Today response: fans out to sources, applies the engine, applies task state."""
 
 import asyncio
+import logging
 from datetime import date, datetime, timedelta, timezone
 
 from .engine import build_task, rank
@@ -8,6 +9,8 @@ from .facts import CreditFact, ExpiryFact, Fact, LowStockFact
 from .repository import TaskState, TaskStateRepo
 from .schemas import Category, Counts, Glance, SourceStatus, Task, TodayResponse
 from .sources import TaskSource
+
+logger = logging.getLogger(__name__)
 
 IST = timezone(timedelta(hours=5, minutes=30))  # India has no daylight saving
 SOURCE_TIMEOUT_SECONDS = 1.5
@@ -39,8 +42,12 @@ async def collect_facts(
             facts = await asyncio.wait_for(src.fetch(store_id, now), timeout=SOURCE_TIMEOUT_SECONDS)
             return src.name, facts, SourceStatus(source=src.name, ok=True)
         except asyncio.TimeoutError:
+            logger.warning("Today source %s timed out for store %s", src.name, store_id)
             return src.name, None, SourceStatus(source=src.name, ok=False, error="timeout")
         except Exception:  # noqa: BLE001 - one source must never take the screen down
+            # Logged so a broken query shows up in the server log instead of only as
+            # "could not load" on the screen.
+            logger.exception("Today source %s failed for store %s", src.name, store_id)
             return src.name, None, SourceStatus(source=src.name, ok=False, error="unavailable")
 
     results = await asyncio.gather(*(one(s) for s in sources))

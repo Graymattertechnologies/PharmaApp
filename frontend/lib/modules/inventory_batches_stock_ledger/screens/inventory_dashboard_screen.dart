@@ -26,10 +26,15 @@ class InventoryDashboardScreen extends StatefulWidget {
   final InventoryService service;
   final VoidCallback? onOpenDrawer;
 
+  /// When set, the screen opens on the Batches tab with this text in the
+  /// search box (the caller sets the same query on [service]).
+  final String? initialSearch;
+
   const InventoryDashboardScreen({
     super.key,
     required this.service,
     this.onOpenDrawer,
+    this.initialSearch,
   });
 
   @override
@@ -44,7 +49,14 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    final search = widget.initialSearch;
+    final openOnBatch = search != null && search.isNotEmpty;
+    _tabController = TabController(
+      length: 3,
+      vsync: this,
+      initialIndex: openOnBatch ? 1 : 0,
+    );
+    if (openOnBatch) _searchController.text = search;
   }
 
   @override
@@ -87,7 +99,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
     );
   }
 
-  void _openReturnToSupplierModal(BatchItem batch) {
+  void _openReturnToSupplierModal(BatchItem batch, {double? quarantinedQuantity}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -95,6 +107,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
       builder: (context) => ReturnToSupplierDialog(
         service: widget.service,
         batch: batch,
+        quarantinedQuantity: quarantinedQuantity,
       ),
     );
   }
@@ -112,6 +125,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
   }
 
   void _openAuditsModal() {
+    var loading = widget.service.fetchAuditSessionsAsync();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -119,13 +133,15 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            final audits = widget.service.auditSessions.where((s) => s.storeId == widget.service.currentStoreId).toList();
-
             return DraggableScrollableSheet(
               initialChildSize: 0.75,
               maxChildSize: 0.95,
               minChildSize: 0.4,
-              builder: (ctx, scrollController) {
+              builder: (ctx, scrollController) => FutureBuilder<void>(
+                future: loading,
+                builder: (ctx, snapshot) {
+                final isLoading = snapshot.connectionState != ConnectionState.done;
+                final audits = widget.service.auditSessions.where((s) => s.storeId == widget.service.currentStoreId).toList();
                 return Container(
                   decoration: const BoxDecoration(
                     color: AppTheme.backgroundLight,
@@ -144,18 +160,17 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                       ),
                       const SizedBox(height: 16),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              Icon(Icons.fact_check, color: BrandColors.primary),
-                              SizedBox(width: 8),
-                              Text(
-                                tx('Physical Audits & Counts'),
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.slateDark),
-                              ),
-                            ],
+                          const Icon(Icons.fact_check, color: BrandColors.primary),
+                          const SizedBox(width: 8),
+                          // Wraps on narrow phones; the button keeps its size.
+                          Expanded(
+                            child: Text(
+                              tx('Physical Audits & Counts'),
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.slateDark),
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: BrandColors.primary,
@@ -164,7 +179,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                             ),
                             icon: const Icon(Icons.add, size: 16),
                             label: Text(tx('New Audit'), style: TextStyle(fontSize: 12)),
-                            onPressed: () async {
+                            onPressed: isLoading ? null : () async {
                               final newAudit = await showDialog<AuditSessionModel>(
                                 context: context,
                                 builder: (_) => AuditSessionDialog(service: widget.service),
@@ -177,8 +192,28 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                         ],
                       ),
                       const Divider(height: 24),
+                      if (!isLoading && widget.service.auditsLoadFailed)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                tx('Could not load saved audits. Check your connection and try again.'),
+                                style: const TextStyle(fontSize: 12, color: AppTheme.roseDanger),
+                              ),
+                            ),
+                            TextButton(
+                              key: const Key('retry_audits'),
+                              onPressed: () => setModalState(() { loading = widget.service.fetchAuditSessionsAsync(); }),
+                              child: Text(tx('Try again')),
+                            ),
+                          ],
+                        ),
                       Expanded(
-                        child: audits.isEmpty
+                        child: isLoading
+                            ? const Center(child: CircularProgressIndicator())
+                            : audits.isEmpty && widget.service.auditsLoadFailed
+                            ? const SizedBox.shrink()
+                            : audits.isEmpty
                             ? Center(
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
@@ -258,10 +293,12 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                                               ),
                                             ),
                                           const SizedBox(height: 10),
-                                          Row(
-                                            mainAxisAlignment: MainAxisAlignment.end,
+                                          Wrap(
+                                            alignment: WrapAlignment.end,
+                                            spacing: 8,
+                                            runSpacing: 4,
                                             children: [
-                                              if (a.status != AuditStatusEnum.reconciled && a.status != AuditStatusEnum.cancelled) ...[
+                                              if (a.status != AuditStatusEnum.reconciled && a.status != AuditStatusEnum.cancelled)
                                                 OutlinedButton.icon(
                                                   icon: const Icon(Icons.qr_code_scanner, size: 14),
                                                   label: Text(tx('Count Sheet'), style: TextStyle(fontSize: 11)),
@@ -273,8 +310,6 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                                                     setModalState(() {});
                                                   },
                                                 ),
-                                                const SizedBox(width: 8),
-                                              ],
                                               ElevatedButton.icon(
                                                 style: ElevatedButton.styleFrom(
                                                   backgroundColor: a.status == AuditStatusEnum.reconciled ? Colors.teal : BrandColors.primary,
@@ -302,7 +337,8 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                     ],
                   ),
                 );
-              },
+                },
+              ),
             );
           },
         );
@@ -411,6 +447,84 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
           },
         );
       },
+    );
+  }
+
+  void _openMarkDisposedDialog(BatchItem batch, double quantity) {
+    // One key per dialog, so trying again never records the disposal twice.
+    final idempotencyKey = 'IDEM-DISPOSED-${DateTime.now().microsecondsSinceEpoch}';
+    bool isProcessing = false;
+    String? error;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: AppTheme.backgroundLight,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            tx('Mark as disposed?'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.slateDark),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${batch.productName}\n${tx('Batch: ${batch.batchNumber}')} · ${quantity.toStringAsFixed(0)} ${batch.baseUnit}',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.slateDark),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                tx("Do this only after the medicine has been thrown away. It leaves the Quarantined list, and today's date is saved. This can't be undone here."),
+                style: const TextStyle(fontSize: 13, color: AppTheme.slateBody),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(tx(error!), style: const TextStyle(fontSize: 12, color: AppTheme.roseDanger, fontWeight: FontWeight.bold)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isProcessing ? null : () => Navigator.of(dialogContext).pop(),
+              child: Text(tx('Cancel')),
+            ),
+            FilledButton(
+              key: const Key('confirm_mark_disposed'),
+              onPressed: isProcessing
+                  ? null
+                  : () async {
+                      setDialogState(() {
+                        isProcessing = true;
+                        error = null;
+                      });
+                      final err = await widget.service.disposeQuarantinedBatchAsync(
+                        batchId: batch.id,
+                        idempotencyKey: idempotencyKey,
+                      );
+                      if (!dialogContext.mounted) return;
+                      if (err != null) {
+                        setDialogState(() {
+                          isProcessing = false;
+                          error = err;
+                        });
+                        return;
+                      }
+                      Navigator.of(dialogContext).pop();
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(tx('Batch ${batch.batchNumber} marked as disposed.')),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    },
+              child: Text(tx('Mark as disposed')),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -746,65 +860,125 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
     );
   }
 
+  /// A calm summary line, not an alarm: the counts are information, and the
+  /// red/amber colour stays on the small dots only. The explanation opens from
+  /// the info button instead of sitting on screen all the time.
+  Widget _buildSummaryLine({
+    required Key key,
+    required IconData icon,
+    required List<Widget> pills,
+    String? detail,
+    required Key infoKey,
+    required String infoTitle,
+    required String infoText,
+  }) {
+    return Container(
+      key: key,
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.slateBorder),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: AppTheme.slateBody, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: pills,
+                ),
+                if (detail != null) ...[
+                  const SizedBox(height: 6),
+                  Text(detail, style: const TextStyle(fontSize: 11, color: AppTheme.slateBody)),
+                ],
+              ],
+            ),
+          ),
+          IconButton(
+            key: infoKey,
+            tooltip: infoTitle,
+            icon: const Icon(Icons.info_outline, size: 18, color: AppTheme.slateBody),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text(infoTitle),
+                content: Text(infoText),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: Text(tx('Got it')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _countPill(Key key, Color dot, String label) {
+    return Container(
+      key: key,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppTheme.slateBorder.withOpacity(0.35),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          // Wraps instead of running off narrow screens.
+          Flexible(
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.slateDark),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBalancesTab(InventoryService service) {
     final balances = service.currentStoreBalances;
     final outOfStockCount = service.outOfStockProductsCount;
     final lowStockCount = service.lowStockProductsCount;
     // The low count already includes the out-of-stock medicines.
     final runningLowCount = (lowStockCount - outOfStockCount).clamp(0, lowStockCount);
-    final bannerTitle = outOfStockCount > 0 && runningLowCount > 0
-        ? tx('$lowStockCount medicines need restocking: $outOfStockCount out of stock · $runningLowCount running low')
-        : outOfStockCount > 0
-            ? '$outOfStockCount ${outOfStockCount == 1 ? 'medicine is' : 'medicines are'} out of stock'
-            : '$runningLowCount ${runningLowCount == 1 ? 'medicine is' : 'medicines are'} running low';
-
     return CustomScrollView(
       slivers: [
-        // Low Stock & Replenishment Alert Banner
+        // Restock summary
         if (outOfStockCount > 0 || lowStockCount > 0)
           SliverToBoxAdapter(
-            child: Container(
-              margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: outOfStockCount > 0 ? AppTheme.roseLight : AppTheme.amberLight,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: outOfStockCount > 0
-                      ? AppTheme.roseDanger.withOpacity(0.3)
-                      : AppTheme.amberWarning.withOpacity(0.4),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    outOfStockCount > 0 ? Icons.error_outline : Icons.notification_important_outlined,
-                    color: outOfStockCount > 0 ? AppTheme.roseDanger : AppTheme.amberWarning,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tx(bannerTitle),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: outOfStockCount > 0 ? AppTheme.roseDanger : AppTheme.slateDark,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          tx('Their unexpired stock is at or below the reorder level. Tap "Threshold" on a medicine to change its reorder level.'),
-                          style: TextStyle(fontSize: 11, color: AppTheme.slateBody),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            child: _buildSummaryLine(
+              key: const Key('restock_summary'),
+              icon: Icons.inventory_2_outlined,
+              pills: [
+                _countPill(const Key('restock_total'), AppTheme.slateBody, tx('$lowStockCount medicines to restock')),
+                if (outOfStockCount > 0)
+                  _countPill(const Key('restock_out_of_stock'), AppTheme.roseDanger, tx('$outOfStockCount out of stock')),
+                if (runningLowCount > 0)
+                  _countPill(const Key('restock_running_low'), AppTheme.amberWarning, tx('$runningLowCount running low')),
+              ],
+              infoKey: const Key('restock_info'),
+              infoTitle: tx('How restocking works'),
+              infoText: tx('A medicine is counted here when its unexpired stock falls to its reorder level or below. To change that level, tap "Threshold" on the medicine.'),
             ),
           ),
 
@@ -894,6 +1068,9 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
 
   Widget _buildBatchesTab(InventoryService service) {
     final batches = service.batchesTabList;
+    final quarantined = service.quarantinedBatches;
+    final disposed = service.disposedBatches;
+    final returned = service.returnedQuarantineBatches;
     final tierCounts = service.expiryTierCounts;
     final expiredCount = service.expiredBatchesCount;
     final criticalCount = service.criticalExpiryCount;
@@ -902,53 +1079,21 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
 
     return Column(
       children: [
-        // At-Risk Capital & Expiry Alerts Banner
+        // Expiry summary
         if (expiredCount > 0 || criticalCount > 0)
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: expiredCount > 0 ? AppTheme.roseLight : AppTheme.amberLight,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: expiredCount > 0
-                    ? AppTheme.roseDanger.withOpacity(0.3)
-                    : AppTheme.amberWarning.withOpacity(0.4),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  expiredCount > 0 ? Icons.warning_amber_rounded : Icons.schedule,
-                  color: expiredCount > 0 ? AppTheme.roseDanger : AppTheme.amberWarning,
-                  size: 20,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tx([
-                          if (expiredCount > 0) tx('$expiredCount expired'),
-                          if (criticalCount > 0) tx('$criticalCount expiring within 30 days'),
-                        ].join(' · ') + ' (batches with stock)'),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: expiredCount > 0 ? AppTheme.roseDanger : AppTheme.slateDark,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        tx('Total Capital at Risk: ₹${atRiskCost.toStringAsFixed(2)} ($atRiskUnits units across early tiers)'),
-                        style: const TextStyle(fontSize: 11, color: AppTheme.slateBody),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          _buildSummaryLine(
+            key: const Key('expiry_summary'),
+            icon: Icons.event_busy_outlined,
+            pills: [
+              if (expiredCount > 0)
+                _countPill(const Key('expiry_expired'), AppTheme.roseDanger, tx('$expiredCount expired')),
+              if (criticalCount > 0)
+                _countPill(const Key('expiry_within_30'), AppTheme.amberWarning, tx('$criticalCount expiring within 30 days')),
+            ],
+            detail: tx('Total Capital at Risk: ₹${atRiskCost.toStringAsFixed(2)} ($atRiskUnits units expired or expiring within 60 days)'),
+            infoKey: const Key('expiry_info'),
+            infoTitle: tx('What these numbers mean'),
+            infoText: tx('Only batches that still have stock are counted. The amount at risk is what you paid for the $atRiskUnits units that have expired or will expire within 60 days.'),
           ),
 
         // Expiry Risk Pill Filter Row
@@ -959,7 +1104,7 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
             children: [
               FilterChip(
                 label: Text(tx('All with stock (${service.activeBatchesCount})'), style: const TextStyle(fontSize: 11)),
-                selected: service.selectedExpiryTierFilter == null && !service.showSoldOutBatches,
+                selected: service.selectedExpiryTierFilter == null && !service.showSoldOutBatches && !service.showQuarantinedBatches,
                 onSelected: (_) => service.setExpiryTierFilter(null),
                 selectedColor: AppTheme.tealSurface,
                 checkmarkColor: AppTheme.primaryTeal,
@@ -1005,6 +1150,15 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                 );
               }),
               FilterChip(
+                key: const Key('quarantined_filter'),
+                label: Text(tx('Quarantined (${service.quarantinedBatchesCount})'), style: const TextStyle(fontSize: 11)),
+                selected: service.showQuarantinedBatches,
+                onSelected: (selected) => service.setShowQuarantinedBatches(selected),
+                selectedColor: AppTheme.roseLight,
+                checkmarkColor: AppTheme.primaryTeal,
+              ),
+              const SizedBox(width: 6),
+              FilterChip(
                 label: Text(tx('Sold out (${service.soldOutBatchesCount})'), style: const TextStyle(fontSize: 11)),
                 selected: service.showSoldOutBatches,
                 onSelected: (selected) => service.setShowSoldOutBatches(selected),
@@ -1018,7 +1172,11 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
         // Batches List
         Expanded(
           child: batches.isEmpty
-              ? _buildEmptyState(service.showSoldOutBatches ? 'No sold-out batches' : 'No batches with stock in this group')
+              ? _buildEmptyState(service.showQuarantinedBatches
+                  ? 'No quarantined batches'
+                  : service.showSoldOutBatches
+                      ? 'No sold-out batches'
+                      : 'No batches with stock in this group')
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
                   itemCount: batches.length,
@@ -1026,6 +1184,17 @@ class _InventoryDashboardScreenState extends State<InventoryDashboardScreen>
                     final batch = batches[index];
                     return BatchCard(
                       batch: batch,
+                      quarantinedQuantity: quarantined[batch.id]?.quantity,
+                      quarantinedOn: quarantined[batch.id]?.date,
+                      disposedQuantity: disposed[batch.id]?.quantity,
+                      disposedOn: disposed[batch.id]?.date,
+                      returnedQuantity: returned[batch.id]?.quantity,
+                      returnedOn: returned[batch.id]?.date,
+                      onReturnQuarantinedTap: () => _openReturnToSupplierModal(
+                        batch,
+                        quarantinedQuantity: quarantined[batch.id]!.quantity,
+                      ),
+                      onMarkDisposedTap: () => _openMarkDisposedDialog(batch, quarantined[batch.id]!.quantity),
                       fefoRank: index + 1,
                       onAdjustTap: () => _openPostMovementModal(
                         productId: batch.productId,

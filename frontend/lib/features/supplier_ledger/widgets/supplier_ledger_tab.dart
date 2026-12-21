@@ -534,23 +534,30 @@ class _SupplierLedgerTabState extends State<SupplierLedgerTab> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: LedgerColors.primarySoft,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        tx(e.transactionType),
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                    // The type tag gives way on small phones so the date and
+                    // balance always fit.
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: LedgerColors.primarySoft,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          tx(e.transactionType),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     const Spacer(),
                     Text(
                       tx('Bal: ${_fmt(e.runningBalance)}'),

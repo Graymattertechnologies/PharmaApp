@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../l10n/catalog.dart';
 
+import '../core/theme/brand_buttons.dart';
 import '../core/theme/brand_colors.dart';
 
 import '../api/models.dart';
@@ -239,57 +240,49 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
   Widget build(BuildContext context) {
     final strings = AppScope.of(context).strings;
     return Scaffold(
+      backgroundColor: BrandColors.canvas,
       appBar: AppBackHeader(
         backgroundColor: BrandColors.header,
         foregroundColor: Colors.white,
         title: Text(
-          '${strings.refills} · ${strings.telugu}',
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          tx(strings.refills),
+          style: BrandColors.appBar.titleTextStyle,
         ),
         actions: [NotificationBell(strings: strings, onOpenRefill: (_) => _load(), onOpenDue: (_) => _load(), onOpenCustomer: (id) => ReminderNotificationActions.openCustomerProfile(context, AppScope.of(context).api, id), onFixNumber: (id) => ReminderNotificationActions.openCustomerProfile(context, AppScope.of(context).api, id, editPhone: true), onCall: (id) => ReminderNotificationActions.call(context, AppScope.of(context).api, id))],
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Row(
               children: [
                 _filterChip('${strings.due} $_dueCount', 'due'),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 _filterChip('${strings.thisWeek} $_weekCount', 'this_week'),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 _filterChip(strings.delivered, 'delivered'),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
             child: Text(
               tx(strings.remindersNote),
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 12,
-              ),
+              style: const TextStyle(color: BrandColors.muted, fontSize: 12.5),
             ),
           ),
-          const SizedBox(height: 8),
           Expanded(child: _buildContent(strings)),
           if (_bucket == 'due' && !_loading && _error == null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              decoration: const BoxDecoration(
+                color: BrandColors.surface,
+                border: Border(top: BorderSide(color: BrandColors.outline)),
+              ),
               child: SizedBox(
-                height: 48,
                 width: double.infinity,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
+                  style: BrandButtons.main(height: 50),
                   onPressed: _bulkPlan.recipients.isEmpty
                       ? null
                       : _startGuidedSend,
@@ -297,6 +290,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                     tx(_bulkPlan.recipients.isEmpty
                         ? strings.noRemindersToSend
                         : strings.sendAll(_bulkPlan.recipients.length)),
+                    textAlign: TextAlign.center,
                   ),
                 ),
               ),
@@ -352,7 +346,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
-        padding: const EdgeInsets.only(bottom: 68),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         itemCount: customerGroups.length,
         itemBuilder: (context, index) =>
             _customerRefillCard(strings, customerGroups[index]),
@@ -362,7 +356,6 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
 
   Widget _filterChip(String label, String value) {
     final selected = _bucket == value;
-    final colors = Theme.of(context).colorScheme;
     return Expanded(
       child: ChoiceChip(
         label: SizedBox(
@@ -377,15 +370,15 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
           setState(() => _bucket = value);
           _load();
         },
-        selectedColor: colors.onSurface,
-        labelStyle: TextStyle(
-          color: selected ? colors.surface : colors.onSurface,
-          fontSize: 12,
+        selectedColor: BrandColors.primarySurface,
+        backgroundColor: BrandColors.surface,
+        side: BorderSide(
+          color: selected ? BrandColors.primary : BrandColors.outline,
         ),
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: selected ? colors.onSurface : colors.outlineVariant,
-          ),
+        labelStyle: TextStyle(
+          color: selected ? BrandColors.header : BrandColors.body,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
         ),
         showCheckmark: false,
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -401,7 +394,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: BrandColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -481,6 +474,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                       children: [
                         Expanded(
                           child: FilledButton(
+                            style: BrandButtons.main(),
                             onPressed: entries.isEmpty
                                 ? null
                                 : () async {
@@ -493,29 +487,14 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                                     await sender.start(entries);
                                     if (mounted) await _load();
                                   },
-                            style: FilledButton.styleFrom(
-                              textStyle: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              minimumSize: const Size.fromHeight(44),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
                             child: Text(tx(strings.startSendingLabel)),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: OutlinedButton(
+                            style: BrandButtons.second(),
                             onPressed: () => Navigator.pop(sheetContext),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(44),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
                             child: Text(tx(strings.cancel)),
                           ),
                         ),
@@ -618,7 +597,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
     final strings = AppScope.of(context).strings;
     final sent = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: BrandColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -637,6 +616,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                 children: [
                   Expanded(
                     child: FilledButton(
+                      style: BrandButtons.main(),
                       onPressed: () => Navigator.pop(sheetContext, true),
                       child: Text(tx(strings.yesSent)),
                     ),
@@ -644,6 +624,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
+                      style: BrandButtons.second(),
                       onPressed: () => Navigator.pop(sheetContext, false),
                       child: Text(tx(strings.notYet)),
                     ),
@@ -693,7 +674,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
     final strings = AppScope.of(context).strings;
     final agrees = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: BrandColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -712,6 +693,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                 children: [
                   Expanded(
                     child: FilledButton(
+                      style: BrandButtons.main(),
                       onPressed: () => Navigator.pop(sheetContext, true),
                       child: Text(tx(strings.agreesAgain)),
                     ),
@@ -719,6 +701,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
+                      style: BrandButtons.second(),
                       onPressed: () => Navigator.pop(sheetContext, false),
                       child: Text(tx(strings.close)),
                     ),
@@ -743,7 +726,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
     final strings = AppScope.of(context).strings;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: BrandColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -759,6 +742,7 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
               Text(tx(customer.name + ' garu. ' + strings.phoneEditHelp)),
               const SizedBox(height: 8),
               OutlinedButton(
+                style: BrandButtons.second(),
                 onPressed: () => Navigator.pop(sheetContext),
                 child: Text(tx(strings.close)),
               ),
@@ -841,6 +825,15 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
     final canSend = customer.whatsappConsent &&
         PhoneNormalizer.normalize(customer.mobile) != null;
     final noReply = isLate && count >= 3;
+    // A reminder already went out today: say so plainly, and make "Send
+    // again" the lighter button so Delivered reads as the next real step.
+    final sentToday = refills.any((item) {
+      final sent = DateTime.tryParse(item.reminderLastSentAt ?? '')?.toLocal();
+      return sent != null &&
+          sent.year == today.year &&
+          sent.month == today.month &&
+          sent.day == today.day;
+    });
     final shopName = _reminderSettings.shopName.isEmpty
         ? AppConfig.storeName
         : _reminderSettings.shopName;
@@ -877,17 +870,16 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
       return item.medicineName + ' (' + quantity + ' ' + item.unit + ')';
     }).join(', ');
     final busy = refills.any((item) => _busyRefillId == item.id);
-    final colors = Theme.of(context).colorScheme;
     return Card(
-      color: colors.surface,
+      color: BrandColors.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: BrandColors.outline),
       ),
-      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      margin: const EdgeInsets.only(bottom: 12),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => MessagesLogScreen(
@@ -897,74 +889,139 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
+                  InitialsAvatar(name: refill.customerName, radius: 20),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      tx(refill.customerHonorific
-                          ? refill.customerName + ' ' + strings.garu
-                          : refill.customerName),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tx(refill.customerHonorific
+                              ? refill.customerName + ' ' + strings.garu
+                              : refill.customerName),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: BrandColors.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tx(medicines),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: BrandColors.body,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   StatusChip(
                     label: status,
-                    color: _dueColor(isLate ? 'late' : refill.dueStatus),
+                    color: _dueColor(
+                      _bucket == 'delivered'
+                          ? 'delivered'
+                          : isLate
+                          ? 'late'
+                          : refill.dueStatus,
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(tx(medicines)),
               if (_bucket != 'delivered') ...[
-                const SizedBox(height: 2),
+                const SizedBox(height: 10),
+                if (sentToday && !noReply)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Row(
+                      key: const Key('refill_sent_today'),
+                      children: [
+                        const Icon(Icons.check_circle, size: 16, color: BrandColors.success),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            tx(strings.sentToday),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: BrandColors.success,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 Text(
                   tx(count == 0
                       ? strings.notRemindedYet
                       : noReply
                       ? strings.reminderSentNoReply(count)
-                      : strings.reminderSentNext(count)),
-                  style: Theme.of(context).textTheme.bodySmall,
+                      : strings.reminderSentCount(count)),
+                  style: _smallText,
                 ),
                 if (!canSend)
                   Text(
                     tx(customer.whatsappConsent
                         ? strings.invalidPhoneReason
                         : strings.optedOutReason),
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: _smallText.copyWith(color: BrandColors.warningFg),
                   )
                 else ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: colors.surfaceContainerLow,
+                      color: BrandColors.surfaceMuted,
                       borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: BrandColors.outline),
                     ),
                     child: Text(
                       tx(message),
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: _smallText.copyWith(color: BrandColors.body),
                     ),
                   ),
                 ],
-                const SizedBox(height: 4),
+                const SizedBox(height: 12),
                 if (busy || _openingWhatsApp)
                   const LinearProgressIndicator()
+                else if (sentToday && !noReply)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          style: BrandButtons.second(),
+                          key: const Key('refill_send_again'),
+                          onPressed: () => _sendCustomerReminder(refills),
+                          child: Text(tx(strings.sendAgain)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton(
+                          style: BrandButtons.main(),
+                          onPressed: () => _markCustomerGroupDelivered(refills),
+                          child: Text(tx(strings.delivered)),
+                        ),
+                      ),
+                    ],
+                  )
                 else
                   Row(
                     children: [
                       Expanded(
                         child: FilledButton(
+                          style: BrandButtons.main(),
                           onPressed: noReply
                               ? () => _callCustomer(refill)
                               : () => _sendCustomerReminder(refills),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(44),
-                          ),
                           child: Text(tx(noReply
                               ? strings.call
                               : count == 0
@@ -975,10 +1032,8 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
                       const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton(
+                          style: BrandButtons.second(),
                           onPressed: () => _markCustomerGroupDelivered(refills),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(44),
-                          ),
                           child: Text(tx(strings.delivered)),
                         ),
                       ),
@@ -992,11 +1047,16 @@ class _RefillsDueScreenState extends State<RefillsDueScreen>
     );
   }
 
-  Color _dueColor(String? status) => switch (status) {
-    'late' => Theme.of(context).colorScheme.error,
-    'today' => Theme.of(context).colorScheme.tertiary,
-    'this_week' => Theme.of(context).colorScheme.secondary,
-    _ => Theme.of(context).colorScheme.primary,
-  };
+  static const TextStyle _smallText = TextStyle(
+    fontSize: 12.5,
+    height: 1.35,
+    color: BrandColors.muted,
+  );
 
+  static Color _dueColor(String? status) => switch (status) {
+    'late' => BrandColors.dangerFg,
+    'today' => BrandColors.warningFg,
+    'delivered' => BrandColors.successFg,
+    _ => BrandColors.primary,
+  };
 }

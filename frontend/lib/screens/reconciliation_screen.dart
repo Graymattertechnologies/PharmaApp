@@ -3,19 +3,96 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_client.dart';
+import '../core/theme/brand_buttons.dart';
+import '../core/theme/brand_colors.dart';
 import '../data/reconciliation_repository.dart';
 import '../models/reconciliation.dart';
 import '../widgets/message_state.dart';
 import 'count_session_screen.dart';
 import '../l10n/catalog.dart';
 
-extension ReconStatusStyle on ReconStatus {
-  Color get color => switch (this) {
-        ReconStatus.inProgress => const Color(0xFF1565C0),
-        ReconStatus.pendingApproval => const Color(0xFFEF6C00),
-        ReconStatus.approved => const Color(0xFF2E7D32),
-        ReconStatus.cancelled => const Color(0xFF757575),
-      };
+/// In progress / Waiting / Approved / Cancelled badge, in the app's status
+/// colours. Used on the list and on the count itself.
+class ReconStatusBadge extends StatelessWidget {
+  const ReconStatusBadge(this.status, {super.key});
+  final ReconStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (status) {
+      ReconStatus.inProgress => (BrandColors.infoBg, BrandColors.info),
+      ReconStatus.pendingApproval => (BrandColors.warningBg, BrandColors.warningFg),
+      ReconStatus.approved => (BrandColors.successBg, BrandColors.successFg),
+      ReconStatus.cancelled => (BrandColors.outline, BrandColors.neutralFg),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      child: Text(
+        tx(status.label),
+        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg),
+      ),
+    );
+  }
+}
+
+/// White popup with two equal buttons, used by the stock count screens.
+class ReconDialog extends StatelessWidget {
+  const ReconDialog({
+    super.key,
+    required this.title,
+    required this.content,
+    required this.backLabel,
+    required this.onBack,
+    required this.actionLabel,
+    required this.onAction,
+  });
+  final String title;
+  final Widget content;
+  final String backLabel;
+  final VoidCallback onBack;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        backgroundColor: BrandColors.surface,
+        surfaceTintColor: Colors.transparent,
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          tx(title),
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: BrandColors.ink,
+          ),
+        ),
+        contentTextStyle: const TextStyle(fontSize: 14, height: 1.4, color: BrandColors.body),
+        content: content,
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: BrandButtons.second(),
+                  onPressed: onBack,
+                  child: Text(tx(backLabel), textAlign: TextAlign.center),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  style: BrandButtons.main(),
+                  onPressed: onAction,
+                  child: Text(tx(actionLabel), textAlign: TextAlign.center),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
 }
 
 /// Reconciliation tab: history of stock counts + start a new one.
@@ -128,7 +205,10 @@ class _ReconciliationScreenState extends State<ReconciliationScreen> {
   Widget build(BuildContext context) {
     final open = _open;
     return Scaffold(
-      appBar: AppBar(title: Text(tx('Reconciliation'))),
+      backgroundColor: BrandColors.canvas,
+      appBar: AppBar(
+        title: Text(tx('Reconciliation'), style: BrandColors.appBar.titleTextStyle),
+      ),
       body: RefreshIndicator(
         onRefresh: _load,
         child: CustomScrollView(
@@ -137,10 +217,11 @@ class _ReconciliationScreenState extends State<ReconciliationScreen> {
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
                 child: open != null
                     ? _OpenBanner(recon: open, onOpen: () => _openSession(open))
                     : FilledButton.icon(
+                        style: BrandButtons.main(height: 50),
                         onPressed: _starting || _loading ? null : _start,
                         icon: _starting
                             ? const SizedBox(
@@ -223,17 +304,35 @@ class _OpenBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Card(
-      color: theme.colorScheme.primaryContainer,
+      color: BrandColors.surface,
       elevation: 0,
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: BrandColors.primary),
+      ),
       child: ListTile(
-        leading: const Icon(Icons.play_circle_outline),
-        title: Text(tx(recon.status == ReconStatus.inProgress
-            ? 'A stock count is in progress'
-            : 'A stock count is waiting for approval')),
-        subtitle: Text(tx('Finish or cancel it before starting another.')),
-        trailing: const Icon(Icons.chevron_right),
+        leading: const CircleAvatar(
+          backgroundColor: BrandColors.primarySurface,
+          child: Icon(Icons.fact_check_outlined, color: BrandColors.primary),
+        ),
+        title: Text(
+          tx(recon.status == ReconStatus.inProgress
+              ? 'A stock count is in progress'
+              : 'A stock count is waiting for approval'),
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: BrandColors.ink,
+          ),
+        ),
+        subtitle: Text(
+          tx('Finish or cancel it before starting another.'),
+          style: const TextStyle(fontSize: 12.5, color: BrandColors.muted),
+        ),
+        trailing: const Icon(Icons.chevron_right, color: BrandColors.muted),
         onTap: onOpen,
       ),
     );
@@ -247,18 +346,18 @@ class _CountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = recon.status.color;
+    const small = TextStyle(fontSize: 12.5, color: BrandColors.muted);
     final when = DateFormat('dd MMM yyyy, hh:mm a').format(recon.createdAt);
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      color: BrandColors.surface,
+      margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: c.withValues(alpha: 0.45)),
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: BrandColors.outline),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -268,32 +367,43 @@ class _CountCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(tx(when),
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: c.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: c.withValues(alpha: 0.5)),
+                    child: Text(
+                      tx(when),
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: BrandColors.ink,
+                      ),
                     ),
-                    child: Text(tx(recon.status.label),
-                        style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 12)),
                   ),
+                  const SizedBox(width: 8),
+                  ReconStatusBadge(recon.status),
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 '${recon.linesCounted} of ${recon.linesTotal} batches counted'
                 '${recon.linesWithVariance > 0 ? ' · ${recon.linesWithVariance} with differences' : ''}',
-                style: theme.textTheme.bodyMedium,
+                style: const TextStyle(fontSize: 13.5, color: BrandColors.body),
               ),
-              Text(tx('Started by ${recon.createdBy}'), style: theme.textTheme.bodySmall),
+              const SizedBox(height: 2),
+              Text(tx('Started by ${recon.createdBy}'), style: small),
               if (recon.note != null && recon.note!.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(tx(recon.note!), style: theme.textTheme.bodySmall),
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.notes_rounded, size: 16, color: BrandColors.muted),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          tx(recon.note!),
+                          style: small.copyWith(color: BrandColors.body),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -321,8 +431,12 @@ class _StartDialogState extends State<_StartDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(tx('Start stock count')),
+    return ReconDialog(
+      title: 'Start stock count',
+      backLabel: 'Cancel',
+      onBack: () => Navigator.pop(context),
+      actionLabel: 'Start',
+      onAction: () => Navigator.pop(context, _note.text),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -331,7 +445,7 @@ class _StartDialogState extends State<_StartDialog> {
             'This takes a snapshot of the system stock for every batch in the store. '
             'Differences you find will be adjusted once a manager approves.',
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           TextField(
             controller: _note,
             maxLength: 500,
@@ -339,15 +453,11 @@ class _StartDialogState extends State<_StartDialog> {
             decoration: InputDecoration(
               labelText: tx('Note (optional)'),
               hintText: tx('e.g. Monthly count, shelf A–C'),
-              border: OutlineInputBorder(),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             ),
           ),
         ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(tx('Cancel'))),
-        FilledButton(onPressed: () => Navigator.pop(context, _note.text), child: Text(tx('Start'))),
-      ],
     );
   }
 }

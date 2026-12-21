@@ -35,7 +35,7 @@ class RecordActionSheet extends StatelessWidget {
 
     return SafeArea(
       top: false,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -51,43 +51,35 @@ class RecordActionSheet extends StatelessWidget {
               style: TextStyle(color: Colors.black54),
             ),
             const SizedBox(height: 16),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.15,
-              children: [
-                _ActionTile(
-                  key: const Key('record_new_bill'),
-                  icon: Icons.receipt_rounded,
-                  title: tx('New bill'),
-                  subtitle: tx('Sell to a customer'),
-                  color: const Color(0xFF0B4F3A),
-                  onTap: () => goNamed('/new-bill'),
+            _ActionTile(
+              key: const Key('record_new_bill'),
+              icon: Icons.receipt_rounded,
+              title: tx('New bill'),
+              subtitle: tx('Sell to a customer'),
+              color: const Color(0xFF0B4F3A),
+              onTap: () => goNamed('/new-bill'),
+            ),
+            const SizedBox(height: 10),
+            _ActionTile(
+              key: const Key('record_scan_supplier_bill'),
+              icon: Icons.document_scanner_outlined,
+              title: tx('Scan supplier bill'),
+              subtitle: tx('Stock in'),
+              color: const Color(0xFF1D4ED8),
+              onTap: () => go(() => const PurchaseInvoiceScanningScreen()),
+            ),
+            const SizedBox(height: 10),
+            _ActionTile(
+              key: const Key('record_scan_sales_register'),
+              icon: Icons.point_of_sale_rounded,
+              title: tx('Scan sales register'),
+              subtitle: tx('Stock out'),
+              color: const Color(0xFFB45309),
+              onTap: () => go(
+                () => const CameraCaptureScreen(
+                  scanType: DocumentScanType.salesReport,
                 ),
-                _ActionTile(
-                  key: const Key('record_scan_supplier_bill'),
-                  icon: Icons.document_scanner_outlined,
-                  title: tx('Scan supplier bill'),
-                  subtitle: tx('Stock in'),
-                  color: const Color(0xFF1D4ED8),
-                  onTap: () => go(() => const PurchaseInvoiceScanningScreen()),
-                ),
-                _ActionTile(
-                  key: const Key('record_scan_sales_register'),
-                  icon: Icons.point_of_sale_rounded,
-                  title: tx('Scan sales register'),
-                  subtitle: tx('Stock out'),
-                  color: const Color(0xFFB45309),
-                  onTap: () => go(
-                    () => const CameraCaptureScreen(
-                      scanType: DocumentScanType.salesReport,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ),
@@ -125,33 +117,41 @@ class _ActionTile extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(icon, color: color, size: 24),
               ),
-              const Spacer(),
-              Text(
-                tx(title),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tx(title),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      tx(subtitle),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Colors.black54,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Text(
-                tx(subtitle),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: Colors.black54),
-              ),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right_rounded, color: color),
             ],
           ),
         ),

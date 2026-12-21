@@ -30,6 +30,7 @@ from app.modules.udhaar_credit_payments.reminder_schemas import (
     UdhaarReminderOut,
     UdhaarReminderStatusListOut,
 )
+from app.modules.udhaar_credit_payments import bill_sync
 from app.modules.udhaar_credit_payments.reminder_storage import get_udhaar_reminder_storage
 from app.modules.udhaar_credit_payments.service import (
     OVERDUE_AFTER_DAYS,
@@ -338,6 +339,20 @@ async def record_payment(
         actor_id=context.user_id,
         idempotency_key=key,
     )
+    session = getattr(udhaar, "_session", None)
+    if session is not None:
+        # Money paid in the Udhaar book also pays the customer's udhaar bills,
+        # oldest first, in this same transaction, so Bills stops showing it as
+        # money to collect.
+        await bill_sync.apply_book_payment_to_bills(
+            session,
+            context.store_id,
+            customer_id,
+            transaction.entry_id,
+            int(round(float(payload.amount) * 100)),
+            payload.payment_mode,
+            context.user_id,
+        )
     account = await udhaar.get_account(context.store_id, customer_id)
     record = next(row for row in account["transactions"] if row["id"] == transaction.entry_id)
     return {

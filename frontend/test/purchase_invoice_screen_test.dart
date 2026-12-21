@@ -89,7 +89,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Purchase Inward (కొనుగోలు ఇన్వాయిస్)'), findsOneWidget);
+    expect(find.text('Purchase Inward'), findsOneWidget);
     expect(find.text('Supplier bills'), findsOneWidget);
     expect(find.byKey(const Key('option_upload_invoice')), findsOneWidget);
     expect(find.byKey(const Key('option_manual_entry')), findsOneWidget);
@@ -276,7 +276,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify Camera dialog is displayed with shutter
-      expect(find.text('Scan Bill (ఇన్వాయిస్ స్కాన్)'), findsOneWidget);
+      expect(find.text('Scan Bill'), findsOneWidget);
       expect(find.byKey(const Key('camera_shutter_button')), findsOneWidget);
 
       // 2. Tap Shutter button to capture photo
@@ -287,7 +287,7 @@ void main() {
       // Verify Retake and Use Photo buttons appear
       expect(find.byKey(const Key('retake_photo_button')), findsOneWidget);
       expect(find.byKey(const Key('use_photo_button')), findsOneWidget);
-      expect(find.text('Review Photo (ఫోటో సమీక్షించండి)'), findsOneWidget);
+      expect(find.text('Review Photo'), findsOneWidget);
 
       // 3. Test Retake: clears preview and returns to viewfinder
       await tester.tap(find.byKey(const Key('retake_photo_button')));
@@ -304,7 +304,7 @@ void main() {
       await tester.tap(find.byKey(const Key('use_photo_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Document Preview (పత్రం ప్రివ్యూ)'), findsOneWidget);
+      expect(find.text('Document Preview'), findsOneWidget);
       expect(find.byKey(const Key('confirm_upload_button')), findsOneWidget);
 
       // 6. Tap Confirm Upload
@@ -360,7 +360,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify preview dialog opens with filename
-    expect(find.text('Document Preview (పత్రం ప్రివ్యూ)'), findsOneWidget);
+    expect(find.text('Document Preview'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(Dialog),
@@ -425,7 +425,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify preview dialog opens with PDF icon
-    expect(find.text('Document Preview (పత్రం ప్రివ్యూ)'), findsOneWidget);
+    expect(find.text('Document Preview'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(Dialog),

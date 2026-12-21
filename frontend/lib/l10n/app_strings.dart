@@ -138,6 +138,7 @@ class AppStrings {
   String get openBook => t('ఖాతా తెరవండి', 'Open book');
   String get call => t('కాల్', 'Call');
   String get sendNow => t('ఇప్పుడు పంపు', 'Send now');
+  String get sentToday => t('ఈ రోజు పంపారు', 'Sent today');
   String get sendReminder => t('రిమైండర్ పంపు', 'Send reminder');
   String get delivered => t('డెలివరీ', 'Delivered');
   String get due => t('డ్యూ', 'Due');
@@ -159,8 +160,8 @@ class AppStrings {
   String get skippedCustomersLabel => t('\u0C26\u0C3E\u0C1F\u0C35\u0C47\u0C38\u0C3F\u0C28\u0C35\u0C3E\u0C30\u0C41:', 'Skipped:');
   String get couldNotSaveRefill => t('\u0C30\u0C40\u0C2B\u0C3F\u0C32\u0C4D\u0C28\u0C41 \u0C38\u0C47\u0C35\u0C4D \u0C1A\u0C47\u0C2F\u0C32\u0C47\u0C15\u0C2A\u0C4B\u0C2F\u0C3E\u0C2E\u0C41', 'Could not save refill');
   String get remindersNote => t(
-    'షాప్ వాట్సాప్ నుండి రిమైండర్లు వెళ్తాయి మరియు మీరు డెలివరీ నొక్కే వరకు పునరావృతమవుతాయి.',
-    "Reminders go from the shop's WhatsApp and repeat until you tap Delivered.",
+    'ప్రతి రిమైండర్‌ను మీరే వాట్సాప్‌లో పంపాలి. కస్టమర్‌కు మందు అందాక డెలివరీ నొక్కండి.',
+    'You send each reminder yourself on WhatsApp. Tap Delivered once the customer has the medicine.',
   );
   String get reminderSent => t('రిమైండర్ పంపబడింది', 'Reminder sent');
   String reminderSentNoReply(int count) => t(
@@ -300,12 +301,10 @@ class AppStrings {
   String get markAllRead => t('అన్నీ చదివినట్లు గుర్తించండి', 'Mark all read');
   String get notRemindedYet => t('ఇంకా రిమైండర్ లేదు', 'Not reminded yet');
   String get navToday => 'Today';
-  String get _reminderSentNextTemplate => t(
-    '\u0C30\u0C3F\u0C2E\u0C48\u0C02\u0C21\u0C30\u0C4D {count} \u0C38\u0C3E\u0C30\u0C4D\u0C32\u0C41 \u0C2A\u0C02\u0C2A\u0C3E\u0C30\u0C41 \u00B7 \u0C24\u0C26\u0C41\u0C2A\u0C30\u0C3F\u0C26\u0C3F \u0C30\u0C47\u0C2A\u0C41 \u0C09\u0C26\u0C2F\u0C02 10 \u0C17\u0C02\u0C1F\u0C32\u0C15\u0C41',
-    'Reminder {count} sent \u00B7 next one tomorrow 10 am',
+  String reminderSentCount(int count) => t(
+    'రిమైండర్ $count పంపారు · తీసుకోకపోతే మళ్లీ పంపండి',
+    'Reminder $count sent · send again if not collected',
   );
-  String reminderSentNext(int count) => _reminderSentNextTemplate
-      .replaceAll('{count}', count.toString());
   String lateDays(int count) => t(
     count == 1 ? '1 \u0C30\u0C4B\u0C1C\u0C41 \u0C06\u0C32\u0C38\u0C4D\u0C2F\u0C02' : '$count \u0C30\u0C4B\u0C1C\u0C41\u0C32\u0C41 \u0C06\u0C32\u0C38\u0C4D\u0C2F\u0C02',
     count == 1 ? '1 day late' : '$count days late',

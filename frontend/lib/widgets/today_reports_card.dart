@@ -29,6 +29,7 @@ class _TodayReportsCardState extends State<TodayReportsCard> {
   );
 
   Map<String, dynamic>? _today;
+  Map<String, dynamic>? _summary;
   bool _loading = true;
   bool _failed = false;
 
@@ -44,16 +45,20 @@ class _TodayReportsCardState extends State<TodayReportsCard> {
       _failed = false;
     });
     try {
-      final res = await http.get(
-        Uri.parse('$_apiBaseUrl/api/v1/stores/${StockStore.id}/dashboard/today'),
-        headers: ApiSession.headers,
-      );
+      final base = '$_apiBaseUrl/api/v1/stores/${StockStore.id}/dashboard';
+      final responses = await Future.wait([
+        http.get(Uri.parse('$base/today'), headers: ApiSession.headers),
+        http.get(Uri.parse('$base/reports/daily-summary'), headers: ApiSession.headers),
+      ]);
       if (!mounted) return;
-      if (res.statusCode == 200) {
-        setState(() => _today = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
-      } else {
-        setState(() => _failed = true);
-      }
+      Map<String, dynamic>? body(http.Response r) => r.statusCode == 200
+          ? jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>
+          : null;
+      setState(() {
+        _today = body(responses[0]);
+        _summary = body(responses[1]);
+        _failed = _today == null;
+      });
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     } finally {
@@ -61,9 +66,15 @@ class _TodayReportsCardState extends State<TodayReportsCard> {
     }
   }
 
-  Future<void> _open(DashboardTab tab) async {
+  /// Opens one page: Today's tasks, the Daily summary or Purchases.
+  Future<void> _open(DashboardTab tab) => _push('/today-dashboard', tab);
+
+  /// Opens today at a glance (the card's heading).
+  Future<void> _openOverview() => _push('/today-overview', null);
+
+  Future<void> _push(String route, Object? arguments) async {
     DashboardShop.name = widget.shopName;
-    await Navigator.of(context).pushNamed('/today-dashboard', arguments: tab);
+    await Navigator.of(context).pushNamed(route, arguments: arguments);
     if (mounted) _load(); // tasks marked done or snoozed change the counts
   }
 
@@ -81,29 +92,17 @@ class _TodayReportsCardState extends State<TodayReportsCard> {
     return '₹${parts.join(',')},$last3';
   }
 
-  String get _headline {
-    if (_loading && _today == null) return 'Loading today\'s tasks…';
-    if (_failed || _today == null) return 'Could not load today\'s tasks. Tap to retry.';
-    final counts = (_today!['counts'] as Map?) ?? const {};
-    final urgent = (counts['urgent'] as num?)?.toInt() ?? 0;
-    final soon = (counts['soon'] as num?)?.toInt() ?? 0;
-    final routine = (counts['routine'] as num?)?.toInt() ?? 0;
-    final done = (counts['done_today'] as num?)?.toInt() ?? 0;
-    if (urgent + soon + routine == 0) {
-      return done > 0 ? tx('All caught up — $done done today') : 'All caught up for today';
-    }
-    return [
-      if (urgent > 0) tx('$urgent urgent'),
-      if (soon > 0) tx('$soon soon'),
-      if (routine > 0) tx('$routine routine'),
-    ].join(' · ');
-  }
+  int _int(Map? m, String key) => (m?[key] as num?)?.toInt() ?? 0;
 
   @override
   Widget build(BuildContext context) {
-    final glance = (_today?['glance'] as Map?) ?? const {};
-    final counts = (_today?['counts'] as Map?) ?? const {};
-    final urgent = (counts['urgent'] as num?)?.toInt() ?? 0;
+    final counts = _today?['counts'] as Map?;
+    final urgent = _int(counts, 'urgent');
+    final open = urgent + _int(counts, 'soon') + _int(counts, 'routine');
+    final sales = _summary?['total_sales_paise'] as num?;
+    final bought = _summary?['total_purchases_paise'] as num?;
+    final ready = _today != null;
+
     return Container(
       key: const Key('home_today_reports'),
       decoration: BoxDecoration(
@@ -113,11 +112,13 @@ class _TodayReportsCardState extends State<TodayReportsCard> {
       ),
       padding: const EdgeInsets.all(14),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Heading: today at a glance (money, tasks, stock to watch).
           InkWell(
+            key: const Key('home_open_overview'),
             borderRadius: BorderRadius.circular(10),
-            onTap: _failed ? _load : () => _open(DashboardTab.today),
+            onTap: _failed ? _load : _openOverview,
             child: Row(
               children: [
                 Container(
@@ -140,12 +141,12 @@ class _TodayReportsCardState extends State<TodayReportsCard> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        tx(_headline),
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: urgent > 0 ? const Color(0xFFB42318) : Colors.black54,
-                          fontWeight: urgent > 0 ? FontWeight.w600 : FontWeight.normal,
-                        ),
+                        tx(_loading && !ready
+                            ? 'Loading today…'
+                            : _failed
+                                ? 'Could not load today. Tap to retry.'
+                                : 'Money, tasks and stock for today'),
+                        style: const TextStyle(fontSize: 13, color: Colors.black54),
                       ),
                     ],
                   ),
@@ -154,77 +155,102 @@ class _TodayReportsCardState extends State<TodayReportsCard> {
               ],
             ),
           ),
-          if (_today != null) ...[
-            const SizedBox(height: 12),
-            Row(
+          const SizedBox(height: 12),
+          // One tile per page, each with its own figure.
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _glance('Expiring ≤30 days',
-                    _rupees((glance['expiring_30_days_value_paise'] as num?) ?? 0)),
+                _tile(
+                  key: const Key('home_open_today'),
+                  icon: Icons.checklist_rounded,
+                  label: "Today's tasks",
+                  value: ready ? '$open' : '—',
+                  caption: !ready
+                      ? 'open'
+                      : open == 0
+                          ? 'All caught up'
+                          : urgent > 0
+                              ? '$urgent urgent'
+                              : 'open',
+                  captionColor: urgent > 0 ? const Color(0xFFB42318) : null,
+                  tab: DashboardTab.today,
+                ),
                 const SizedBox(width: 8),
-                _glance('Below minimum', '${glance['items_below_minimum'] ?? 0}'),
+                _tile(
+                  key: const Key('home_open_summary'),
+                  icon: Icons.summarize_outlined,
+                  label: 'Daily summary',
+                  value: sales == null ? '—' : _rupees(sales),
+                  caption: 'sales today',
+                  tab: DashboardTab.summary,
+                ),
                 const SizedBox(width: 8),
-                _glance('Udhaar to collect',
-                    _rupees((glance['credit_to_collect_paise'] as num?) ?? 0)),
+                _tile(
+                  key: const Key('home_open_purchases'),
+                  icon: Icons.receipt_long_outlined,
+                  label: 'Purchases',
+                  value: bought == null ? '—' : _rupees(bought),
+                  caption: 'bought today',
+                  tab: DashboardTab.purchases,
+                ),
               ],
             ),
-          ],
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              _button(Icons.checklist_rounded, 'Today\'s tasks', DashboardTab.today,
-                  const Key('home_open_today')),
-              const SizedBox(width: 8),
-              _button(Icons.summarize_outlined, 'Daily summary', DashboardTab.summary,
-                  const Key('home_open_summary')),
-              const SizedBox(width: 8),
-              _button(Icons.receipt_long_outlined, 'Purchases', DashboardTab.purchases,
-                  const Key('home_open_purchases')),
-            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _glance(String label, String value) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF4F7F5),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(tx(value), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(tx(label),
-                  maxLines: 2,
-                  style: const TextStyle(fontSize: 11, color: Colors.black54)),
-            ],
-          ),
-        ),
-      );
-
-  Widget _button(IconData icon, String label, DashboardTab tab, Key key) => Expanded(
-        child: OutlinedButton(
-          key: key,
-          onPressed: () => _open(tab),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: _green,
-            side: const BorderSide(color: Color(0xFFB9CEC4)),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 20),
-              const SizedBox(height: 4),
-              Text(tx(label),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-            ],
+  Widget _tile({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required String value,
+    required String caption,
+    required DashboardTab tab,
+    Color? captionColor,
+  }) =>
+      Expanded(
+        child: Material(
+          color: const Color(0xFFF4F7F5),
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            key: key,
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _open(tab),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(icon, size: 20, color: _green),
+                  const SizedBox(height: 8),
+                  Text(
+                    tx(value),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    tx(caption),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: captionColor ?? Colors.black54,
+                      fontWeight: captionColor != null ? FontWeight.w600 : FontWeight.normal,
+                    ),
+                  ),
+                  const Spacer(),
+                  const SizedBox(height: 8),
+                  Text(
+                    tx(label),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _green),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       );

@@ -2130,20 +2130,26 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          tx(label),
-          style: const TextStyle(color: AppColors.inkSoft, fontSize: 12.5),
+        Flexible(
+          child: Text(
+            tx(label),
+            style: const TextStyle(color: AppColors.inkSoft, fontSize: 12.5),
+          ),
         ),
-        Text(
-          tx(value),
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 12.5,
-            color: isDanger
-                ? const Color(0xFFB91C1C)
-                : isGreen
-                    ? AppColors.matchaDeep
-                    : AppColors.ink,
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            tx(value),
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
+              color: isDanger
+                  ? const Color(0xFFB91C1C)
+                  : isGreen
+                      ? AppColors.matchaDeep
+                      : AppColors.ink,
+            ),
           ),
         ),
       ],

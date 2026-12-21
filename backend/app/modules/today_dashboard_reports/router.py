@@ -103,12 +103,13 @@ async def get_daily_summary(
         day = date_param or now.astimezone(IST).date()
         return DailySummary(summary_date=day, confirmed=False, note="Database not configured.")
     try:
-        return await reports.daily_summary(pool, store_id, date_param or now.astimezone(IST).date())
+        today = now.astimezone(IST).date()
+        return await reports.daily_summary(pool, store_id, date_param or today, today)
     except PostgresError:
         return DailySummary(
             summary_date=date_param or now.astimezone(IST).date(),
             confirmed=False,
-            note="The summaries table could not be read right now.",
+            note="The shop's figures could not be read right now.",
         )
 
 

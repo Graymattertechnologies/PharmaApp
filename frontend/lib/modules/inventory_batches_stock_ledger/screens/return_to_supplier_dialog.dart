@@ -1,6 +1,9 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../../../core/api/api_client.dart';
+import '../../../core/models/supplier.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../features/suppliers/widgets/supplier_picker_sheet.dart';
 import '../models/batch_model.dart';
 import '../services/inventory_service.dart';
 import '../../../l10n/catalog.dart';
@@ -9,10 +12,14 @@ class ReturnToSupplierDialog extends StatefulWidget {
   final InventoryService service;
   final BatchItem batch;
 
+  /// Set to return stock waiting in quarantine: how much of it there is.
+  final double? quarantinedQuantity;
+
   const ReturnToSupplierDialog({
     super.key,
     required this.service,
     required this.batch,
+    this.quarantinedQuantity,
   });
 
   @override
@@ -28,11 +35,17 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
   late TextEditingController _creditNoteController;
   late TextEditingController _actorIdController;
   late TextEditingController _notesController;
-  late TextEditingController _idempotencyKeyController;
+
+  // Sent with the return so a retry never records it twice.
+  late final String _idempotencyKey = _generateIdempotencyKey();
 
   String _selectedReason = 'Near Expiry (Vendor Return Window)';
   bool _isSubmitting = false;
   String? _errorMessage;
+
+  // Set when a saved supplier was picked; typing over the name clears it.
+  Supplier? _pickedSupplier;
+  bool _isLoadingSuppliers = false;
 
   final List<String> _returnReasons = [
     'Near Expiry (Vendor Return Window)',
@@ -43,20 +56,24 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
     'Contractual Return Agreement',
   ];
 
+  bool get _fromQuarantine => widget.quarantinedQuantity != null;
+  double get _available => widget.quarantinedQuantity ?? widget.batch.currentQuantity;
+
   @override
   void initState() {
     super.initState();
-    final defaultQty = widget.batch.currentQuantity > 0
-        ? (widget.batch.currentQuantity > 10 ? 10.0 : widget.batch.currentQuantity)
+    final defaultQty = _available > 0
+        ? (_available > 10 && !_fromQuarantine ? 10.0 : _available)
         : 1.0;
+    if (_fromQuarantine) _selectedReason = 'Expired Stock Return';
 
-    _supplierIdController = TextEditingController(text: 'SUP-DISTRIBUTOR-01');
+    // Supplier and document numbers start empty: they are saved as typed.
+    _supplierIdController = TextEditingController();
     _quantityController = TextEditingController(text: defaultQty.toStringAsFixed(0));
-    _invoiceRefController = TextEditingController(text: 'INV-ORIG-${widget.batch.batchNumber}');
-    _creditNoteController = TextEditingController(text: 'CN-${DateTime.now().millisecondsSinceEpoch.toString().substring(6)}');
+    _invoiceRefController = TextEditingController();
+    _creditNoteController = TextEditingController();
     _actorIdController = TextEditingController(text: 'PHARMACIST-RETURN');
-    _notesController = TextEditingController(text: 'Returned as per vendor return agreement');
-    _idempotencyKeyController = TextEditingController(text: _generateIdempotencyKey());
+    _notesController = TextEditingController();
   }
 
   @override
@@ -67,7 +84,6 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
     _creditNoteController.dispose();
     _actorIdController.dispose();
     _notesController.dispose();
-    _idempotencyKeyController.dispose();
     super.dispose();
   }
 
@@ -75,14 +91,32 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
     return 'IDEM-RET-${DateTime.now().millisecondsSinceEpoch}-${Random().nextInt(9999)}';
   }
 
-  void _regenerateIdemKey() {
-    setState(() {
-      _idempotencyKeyController.text = _generateIdempotencyKey();
-    });
-  }
-
   double get _returnQuantity => double.tryParse(_quantityController.text.trim()) ?? 0.0;
   double get _returnValue => _returnQuantity * widget.batch.purchaseRate;
+
+  Future<void> _pickSupplier() async {
+    setState(() {
+      _isLoadingSuppliers = true;
+      _errorMessage = null;
+    });
+    // Asked from the server each time: only this shop's own suppliers.
+    final rows = await ApiClient().getSuppliers(storeId: widget.service.currentStoreId);
+    if (!mounted) return;
+    final suppliers =
+        rows.map(Supplier.fromJson).where((s) => s.isActive && s.name.trim().isNotEmpty).toList();
+    setState(() {
+      _isLoadingSuppliers = false;
+      if (suppliers.isEmpty) _errorMessage = 'No saved suppliers found. Type the supplier name instead.';
+    });
+    if (suppliers.isEmpty) return;
+
+    final chosen = await SupplierPickerSheet.show(context, suppliers: suppliers);
+    if (chosen == null || !mounted) return;
+    setState(() {
+      _pickedSupplier = chosen;
+      _supplierIdController.text = chosen.name;
+    });
+  }
 
   Future<void> _submitReturn() async {
     if (!_formKey.currentState!.validate()) return;
@@ -92,8 +126,8 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
       setState(() => _errorMessage = 'Return quantity must be strictly greater than 0');
       return;
     }
-    if (qty > widget.batch.currentQuantity) {
-      setState(() => _errorMessage = tx('Cannot return more than active stock (${widget.batch.currentQuantity.toStringAsFixed(0)})'));
+    if (qty > _available) {
+      setState(() => _errorMessage = tx('Cannot return more than active stock (${_available.toStringAsFixed(0)})'));
       return;
     }
 
@@ -105,14 +139,16 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
     try {
       final err = await widget.service.returnToSupplierAsync(
         batchId: widget.batch.id,
-        supplierId: _supplierIdController.text.trim(),
+        supplierId: _pickedSupplier?.id ?? _supplierIdController.text.trim(),
+        supplierName: _pickedSupplier?.name,
         quantity: qty,
         returnReason: _selectedReason,
-        idempotencyKey: _idempotencyKeyController.text.trim(),
+        idempotencyKey: _idempotencyKey,
         supplierInvoiceRef: _invoiceRefController.text.trim(),
         creditNoteNumber: _creditNoteController.text.trim(),
         actorId: _actorIdController.text.trim(),
         notes: _notesController.text.trim(),
+        fromQuarantine: _fromQuarantine,
       );
 
       if (!mounted) return;
@@ -168,28 +204,30 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
       ),
       child: Form(
         key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
               // Header Row
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Icon(Icons.reply_outlined, color: AppTheme.primaryTealDark, size: 20),
-                      SizedBox(width: 8),
-                      Text(
-                        tx('Return Stock to Supplier'),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.slateDark,
-                        ),
+                  Icon(Icons.reply_outlined, color: AppTheme.primaryTealDark, size: 20),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      tx('Return Stock to Supplier'),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.slateDark,
                       ),
-                    ],
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, size: 18, color: AppTheme.slateMuted),
@@ -242,11 +280,15 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 12,
+                      runSpacing: 4,
                       children: [
                         Text(
-                          tx('Available Stock: ${widget.batch.currentQuantity.toStringAsFixed(0)} ${widget.batch.baseUnit}'),
+                          tx(_fromQuarantine
+                              ? 'In quarantine: ${_available.toStringAsFixed(0)} ${widget.batch.baseUnit}'
+                              : 'Available Stock: ${_available.toStringAsFixed(0)} ${widget.batch.baseUnit}'),
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -292,68 +334,93 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                   ),
                 ),
 
-              // Supplier ID field
-              Text(tx('Supplier / Distributor ID'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
-              const SizedBox(height: 4),
+              // Supplier: picked from the saved ones, or typed
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(tx('Supplier'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
+                  ),
+                  TextButton.icon(
+                    key: const Key('choose_supplier'),
+                    onPressed: _isLoadingSuppliers || _isSubmitting ? null : _pickSupplier,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.primaryTeal,
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    icon: _isLoadingSuppliers
+                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.storefront_outlined, size: 16),
+                    label: Text(tx('Choose saved supplier'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                ],
+              ),
               TextFormField(
+                key: const Key('return_supplier'),
                 controller: _supplierIdController,
-                decoration: _inputDecoration('e.g. SUP-MICRO-01 or GSK Distributor'),
-                validator: (val) => val == null || val.trim().isEmpty ? 'Supplier ID is required' : null,
+                style: _fieldStyle,
+                decoration: _inputDecoration(tx('Choose a saved supplier or type a name')),
+                onChanged: (_) => _pickedSupplier = null,
+                validator: (val) =>
+                    val == null || val.trim().isEmpty ? tx('Choose a saved supplier or type a name') : null,
               ),
 
               const SizedBox(height: 12),
 
-              // Return Quantity & Value Card
+              // Return quantity and value. The labels have their own row, so
+              // the boxes stay level even when a label wraps to two lines.
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
                     flex: 3,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tx('Return Quantity (${widget.batch.baseUnit})'),
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark),
-                        ),
-                        const SizedBox(height: 4),
-                        TextFormField(
-                          controller: _quantityController,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: _inputDecoration(tx('Max: ${widget.batch.currentQuantity.toStringAsFixed(0)}')),
-                          onChanged: (_) => setState(() {}),
-                          validator: (val) {
-                            if (val == null || val.trim().isEmpty) return 'Required';
-                            final parsed = double.tryParse(val.trim());
-                            if (parsed == null || parsed <= 0) return 'Must be > 0';
-                            if (parsed > widget.batch.currentQuantity) return 'Exceeds stock';
-                            return null;
-                          },
-                        ),
-                      ],
+                    child: Text(
+                      tx('Return Quantity (${widget.batch.baseUnit})'),
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     flex: 2,
-                    child: Container(
-                      margin: const EdgeInsets.only(top: 18),
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppTheme.amberLight,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppTheme.amberWarning.withOpacity(0.3)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(tx('Return Value'), style: TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
-                          const SizedBox(height: 2),
-                          Text(
-                            '₹${_returnValue.toStringAsFixed(2)}',
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppTheme.slateDark),
-                          ),
-                        ],
+                    child: Text(
+                      tx('Return Value'),
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: TextFormField(
+                      controller: _quantityController,
+                      style: _fieldStyle,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: _inputDecoration(tx('Max: ${_available.toStringAsFixed(0)}')),
+                      onChanged: (_) => setState(() {}),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) return 'Required';
+                        final parsed = double.tryParse(val.trim());
+                        if (parsed == null || parsed <= 0) return 'Must be > 0';
+                        if (parsed > _available) return 'Exceeds stock';
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: InputDecorator(
+                      key: const Key('return_value'),
+                      decoration: _inputDecoration('').copyWith(fillColor: AppTheme.amberLight),
+                      child: Text(
+                        '₹${_returnValue.toStringAsFixed(2)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _fieldStyle.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ),
@@ -365,18 +432,15 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
               // Return Reason Dropdown
               Text(tx('Return Reason'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
               const SizedBox(height: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceCard,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.slateBorder),
-                ),
+              InputDecorator(
+                decoration: _inputDecoration(''),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
                     value: _selectedReason,
                     isExpanded: true,
-                    style: const TextStyle(fontSize: 12, color: AppTheme.slateDark),
+                    isDense: true,
+                    iconSize: 20,
+                    style: _fieldStyle,
                     items: _returnReasons.map((r) {
                       return DropdownMenuItem<String>(
                         value: r,
@@ -403,6 +467,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                         const SizedBox(height: 4),
                         TextFormField(
                           controller: _invoiceRefController,
+                          style: _fieldStyle,
                           decoration: _inputDecoration('e.g. INV-9921'),
                         ),
                       ],
@@ -417,6 +482,7 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
                         const SizedBox(height: 4),
                         TextFormField(
                           controller: _creditNoteController,
+                          style: _fieldStyle,
                           decoration: _inputDecoration('e.g. CN-4401'),
                         ),
                       ],
@@ -427,81 +493,66 @@ class _ReturnToSupplierDialogState extends State<ReturnToSupplierDialog> {
 
               const SizedBox(height: 12),
 
-              // Idempotency Key with Regenerate
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(tx('Idempotency Key (Audit Safe)'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
-                  InkWell(
-                    onTap: _regenerateIdemKey,
-                    child: Text(tx('Regenerate'), style: TextStyle(fontSize: 10, color: AppTheme.primaryTeal, fontWeight: FontWeight.w600)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              TextFormField(
-                controller: _idempotencyKeyController,
-                readOnly: true,
-                style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: AppTheme.slateMuted),
-                decoration: _inputDecoration('IDEM-...'),
-              ),
-
-              const SizedBox(height: 12),
-
               // Notes
               Text(tx('Audit Notes (Optional)'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateDark)),
               const SizedBox(height: 4),
               TextFormField(
                 controller: _notesController,
+                style: _fieldStyle,
                 maxLines: 2,
                 decoration: _inputDecoration('Additional context for supplier return...'),
               ),
-
-              const SizedBox(height: 18),
-
-              // Submit & Cancel buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: const BorderSide(color: AppTheme.slateBorder),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      child: Text(tx('Cancel'), style: TextStyle(fontSize: 12, color: AppTheme.slateDark, fontWeight: FontWeight.w600)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: _isSubmitting ? null : _submitReturn,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primaryTealDark,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        elevation: 0,
-                      ),
-                      child: _isSubmitting
-                          ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : Text(tx('Confirm Return'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 14),
+            // Submit & Cancel buttons
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      side: const BorderSide(color: AppTheme.slateBorder),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: Text(tx('Cancel'), style: TextStyle(fontSize: 12, color: AppTheme.slateDark, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    key: const Key('confirm_return'),
+                    onPressed: _isSubmitting ? null : _submitReturn,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primaryTealDark,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      elevation: 0,
+                    ),
+                    child: _isSubmitting
+                        ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : Text(tx('Confirm Return'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 
+  // One text size in every box, so boxes side by side are the same height.
+  static const _fieldStyle = TextStyle(fontSize: 14, color: AppTheme.slateDark);
+
   InputDecoration _inputDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
+      hintStyle: const TextStyle(fontSize: 13, color: AppTheme.slateMuted),
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       filled: true,

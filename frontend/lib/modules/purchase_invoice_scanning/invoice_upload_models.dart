@@ -90,14 +90,15 @@ class InvoiceFileItem {
     return '${(fileSizeBytes / (1024 * 1024)).toStringAsFixed(2)} MB';
   }
 
-  String get sourceLabelTelugu {
+  /// English label; show it through tx() so it follows the app language.
+  String get sourceLabel {
     switch (sourceType) {
       case InvoiceSourceType.camera:
-        return 'కెమెరా ఫోటో (Camera)';
+        return 'Camera photo';
       case InvoiceSourceType.gallery:
-        return 'గ్యాలరీ చిత్రం (Gallery)';
+        return 'Gallery image';
       case InvoiceSourceType.pdfDocument:
-        return 'PDF పత్రం (Document)';
+        return 'PDF document';
     }
   }
 }

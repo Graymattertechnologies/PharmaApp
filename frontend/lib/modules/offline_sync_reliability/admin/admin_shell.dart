@@ -430,7 +430,14 @@ class _QueueRowTile extends StatelessWidget {
                         const SizedBox(width: 8),
                         Icon(Icons.person_outline_rounded, size: 14, color: scheme.onSurfaceVariant),
                         const SizedBox(width: 2),
-                        Text(tx(row.assignee?.name ?? 'Unassigned'), style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                        Flexible(
+                          child: Text(
+                            tx(row.assignee?.name ?? 'Unassigned'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ),
                       ],
                     ),
                   ],

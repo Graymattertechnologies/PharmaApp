@@ -248,12 +248,13 @@ class _PaymentEntrySheetState extends State<PaymentEntrySheet> {
             // Payment method selector chips
             Text(tx('Payment Method:'), style: AppTypography.label),
             const SizedBox(height: 6),
-            Row(
+            // Wraps onto a second line on small phones instead of overflowing.
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
               children: [
                 _buildMethodChip('CASH', Icons.money_rounded),
-                const SizedBox(width: 8),
                 _buildMethodChip('UPI', Icons.qr_code_2_rounded),
-                const SizedBox(width: 8),
                 _buildMethodChip('CARD', Icons.credit_card_rounded),
               ],
             ),

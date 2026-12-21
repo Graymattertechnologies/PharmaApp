@@ -46,6 +46,7 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
     final products = invService.catalogueProducts;
 
     return Dialog(
+      insetPadding: const EdgeInsets.all(16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 540, maxHeight: 720),
@@ -96,6 +97,8 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
 
                 Expanded(
                   child: ListView(
+                    // Room for the first field's floating label.
+                    padding: const EdgeInsets.only(top: 8),
                     children: [
                       // Audit Title
                       TextFormField(
@@ -117,6 +120,7 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                       // Audit Type Selector
                       DropdownButtonFormField<AuditTypeEnum>(
                         value: _selectedType,
+                        isExpanded: true,
                         decoration: InputDecoration(
                           labelText: tx('Audit Procedure Type *'),
                           prefixIcon: Icon(Icons.tune),
@@ -129,7 +133,7 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                               children: [
                                 Icon(t.icon, size: 18, color: BrandColors.primary),
                                 const SizedBox(width: 8),
-                                Text(tx(t.label)),
+                                Expanded(child: Text(tx(t.label), overflow: TextOverflow.ellipsis)),
                               ],
                             ),
                           );
@@ -210,14 +214,15 @@ class _AuditSessionDialogState extends State<AuditSessionDialog> {
                 ),
 
                 const Divider(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 12,
+                  runSpacing: 4,
                   children: [
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
                       child: Text(tx('Cancel')),
                     ),
-                    const SizedBox(width: 12),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: BrandColors.primary,

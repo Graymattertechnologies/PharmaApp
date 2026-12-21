@@ -134,16 +134,23 @@ class PostgresCreditSource(_PostgresSource):
 
     async def fetch(self, store_id: str, now: datetime) -> list[Fact]:
         today = _today(now)
+        # Unpaid bills that are not in the Udhaar book (udhaar on a bill is
+        # written there, and counted with the book below).
         rows = await self._pool.fetch(
             """
-            SELECT c.id, c.name, c.balance, c.created_at,
+            SELECT COALESCE(b.customer_id::text, b.customer_name) AS id,
+                   MAX(b.customer_name) AS name,
+                   SUM(b.due_amount) AS balance,
+                   MIN(b.created_at) AS created_at,
                    MAX(cp.created_at) AS last_payment
-            FROM customers c
+            FROM bills b
             LEFT JOIN customer_payments cp
-              ON cp.customer_id = c.id AND cp.store_id = c.store_id
-            WHERE c.store_id::text = $1 AND c.balance > 0
-            GROUP BY c.id, c.name, c.balance, c.created_at
-            ORDER BY c.balance DESC
+              ON cp.bill_id::text = b.id::text AND COALESCE(cp.status, 'SUCCESS') = 'SUCCESS'
+            WHERE b.store_id::text = $1 AND b.due_amount > 0
+              AND NOT EXISTS (SELECT 1 FROM udhaar_transactions t
+                               WHERE t.idempotency_key = 'bill:' || b.id::text)
+            GROUP BY 1
+            ORDER BY 3 DESC
             """,
             store_id,
         )
@@ -163,6 +170,41 @@ class PostgresCreditSource(_PostgresSource):
                     days_since_payment=max((today - last_payment_date).days, 0),
                 )
             )
+        # Money owed in the Udhaar book. A credit bill never writes there, so
+        # these are separate from the bill balances above.
+        has_book = await self._pool.fetchval(
+            "SELECT to_regclass('udhaar_accounts') IS NOT NULL "
+            "AND to_regclass('udhaar_transactions') IS NOT NULL "
+            "AND to_regclass('crm_customers') IS NOT NULL"
+        )
+        if has_book:
+            book = await self._pool.fetch(
+                """
+                SELECT a.customer_id, c.name, a.balance_paise,
+                       COALESCE(
+                           MAX(t.transaction_date) FILTER (WHERE t.transaction_type = 'PAYMENT'),
+                           MIN(t.transaction_date) FILTER (WHERE t.transaction_type = 'CREDIT'),
+                           a.created_at::date
+                       ) AS last_payment
+                FROM udhaar_accounts a
+                JOIN crm_customers c ON c.store_id = a.store_id AND c.id = a.customer_id
+                LEFT JOIN udhaar_transactions t
+                  ON t.store_id = a.store_id AND t.customer_id = a.customer_id
+                WHERE a.store_id = $1 AND a.balance_paise > 0
+                GROUP BY a.customer_id, c.name, a.balance_paise, a.created_at
+                ORDER BY a.balance_paise DESC
+                """,
+                store_id,
+            )
+            for r in book:
+                facts.append(
+                    CreditFact(
+                        key=f"credit:book:{r['customer_id']}",
+                        customer=r["name"],
+                        balance_paise=int(r["balance_paise"]),
+                        days_since_payment=max((today - r["last_payment"]).days, 0),
+                    )
+                )
         return facts
 
 

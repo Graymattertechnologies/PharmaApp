@@ -385,6 +385,56 @@ void main() {
       expect(latestTx.documentNumber, contains(expiredBatch.batchNumber));
     });
 
+    test('Quarantined batches have their own list, apart from sold-out ones', () async {
+      service.toggleBackendStatus(); // in-memory
+      final batch = service.currentStoreBatches.firstWhere((b) => b.isExpired && b.currentQuantity > 0);
+      final qty = batch.currentQuantity;
+      final soldOutBefore = service.soldOutBatchesCount;
+      expect(service.quarantinedBatchesCount, 0);
+
+      expect(await service.segregateExpiredBatchAsync(batchId: batch.id, idempotencyKey: 'IDEM-QUAR-LIST'), isNull);
+
+      expect(service.quarantinedBatchesCount, 1);
+      expect(service.soldOutBatchesCount, soldOutBefore);
+      expect(service.quarantinedBatches[batch.id]!.quantity, qty);
+
+      service.setShowQuarantinedBatches(true);
+      expect(service.batchesTabList.map((b) => b.id), [batch.id]);
+      service.setShowSoldOutBatches(true);
+      expect(service.showQuarantinedBatches, isFalse);
+      expect(service.batchesTabList.any((b) => b.id == batch.id), isFalse);
+      service.setExpiryTierFilter(null);
+
+      // Undoing the quarantine takes the batch off the list.
+      expect(
+        await service.postReversalAsync(
+          originalTransactionId: 'IDEM-QUAR-LIST',
+          reason: 'Wrong batch',
+          idempotencyKey: 'IDEM-QUAR-LIST-REV',
+        ),
+        isNull,
+      );
+      expect(service.quarantinedBatchesCount, 0);
+    });
+
+    test('Marking quarantined stock as disposed clears it from the list once', () async {
+      service.toggleBackendStatus(); // in-memory
+      final batch = service.currentStoreBatches.firstWhere((b) => b.isExpired && b.currentQuantity > 0);
+      final qty = batch.currentQuantity;
+
+      expect(await service.disposeQuarantinedBatchAsync(batchId: batch.id, idempotencyKey: 'D-0'), isNotNull);
+      await service.segregateExpiredBatchAsync(batchId: batch.id, idempotencyKey: 'IDEM-QUAR-DSP');
+      final soldOut = service.soldOutBatchesCount;
+
+      expect(await service.disposeQuarantinedBatchAsync(batchId: batch.id, idempotencyKey: 'D-1'), isNull);
+      expect(service.quarantinedBatchesCount, 0);
+      expect(service.disposedBatches[batch.id]!.quantity, qty);
+      expect(service.soldOutBatchesCount, soldOut + 1);
+      expect(service.currentStoreTransactions.first.quantity, 0);
+
+      expect(await service.disposeQuarantinedBatchAsync(batchId: batch.id, idempotencyKey: 'D-2'), isNotNull);
+    });
+
     test('Phase 6: segregateExpiredBatchAsync rejects unexpired batches', () async {
       service.toggleBackendStatus(); // in-memory
       final unexpiredBatch = service.currentStoreBatches.firstWhere((b) => !b.isExpired && b.currentQuantity > 0);

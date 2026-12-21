@@ -315,6 +315,98 @@ def test_sql_expiry_buckets_and_segregation(sql_test_client: TestClient):
     assert b_exp["current_quantity"] == 0.0
 
 
+def test_sql_dispose_quarantined_stock(sql_test_client: TestClient):
+    """Quarantined stock can be marked disposed once, without moving stock again."""
+    store_id = "sql-store-1"
+    today = datetime.now(timezone.utc).date()
+    base = f"/api/v1/stores/{store_id}/batches"
+    sql_test_client.post(
+        base,
+        json={
+            "product_id": "PROD-DISPOSE-TEST",
+            "batch_number": "DSP-LOT-1",
+            "expiry_date": (today - timedelta(days=5)).isoformat(),
+            "initial_quantity": 12.0,
+            "mrp": 50.0,
+            "purchase_rate": 30.0,
+            "base_unit": "TABLET",
+        },
+    )
+    url = f"{base}/DSP-LOT-1/dispose-quarantined"
+
+    early = sql_test_client.post(url, json={"idempotency_key": "IDEM-DSP-0"})
+    assert early.status_code == 400
+    assert early.json()["detail"]["code"] == "NOTHING_QUARANTINED"
+
+    seg = sql_test_client.post(
+        f"{base}/DSP-LOT-1/segregate-expired",
+        json={"reason": "Expired", "idempotency_key": "IDEM-DSP-SEG"},
+    )
+    assert seg.status_code == 201, seg.text
+
+    done = sql_test_client.post(url, json={"idempotency_key": "IDEM-DSP-1"})
+    assert done.status_code == 201, done.text
+    assert done.json()["quantity"] == 0
+    assert done.json()["entered_quantity"] == 12.0
+    assert done.json()["source_document"]["document_id"] == "DISPOSED-DSP-LOT-1"
+    assert sql_test_client.get(f"{base}/DSP-LOT-1").json()["current_quantity"] == 0.0
+
+    again = sql_test_client.post(url, json={"idempotency_key": "IDEM-DSP-2"})
+    assert again.status_code == 400
+    assert again.json()["detail"]["code"] == "NOTHING_QUARANTINED"
+
+
+def test_sql_return_quarantined_stock(sql_test_client: TestClient):
+    """Quarantined stock can be returned in part; the rest can still be disposed of."""
+    base = "/api/v1/stores/sql-store-1/batches"
+    today = datetime.now(timezone.utc).date()
+    sql_test_client.post(
+        base,
+        json={
+            "product_id": "PROD-QRETURN-TEST",
+            "batch_number": "QRT-LOT-1",
+            "expiry_date": (today - timedelta(days=5)).isoformat(),
+            "initial_quantity": 12.0,
+            "mrp": 50.0,
+            "purchase_rate": 30.0,
+            "base_unit": "TABLET",
+        },
+    )
+
+    def give_back(quantity: float, key: str):
+        return sql_test_client.post(
+            f"{base}/QRT-LOT-1/return-to-supplier",
+            json={
+                "quantity": quantity,
+                "supplier_id": "Asha Distributors",
+                "reason": "Expired Stock Return",
+                "from_quarantine": True,
+                "idempotency_key": key,
+            },
+        )
+
+    # Nothing is quarantined yet, although the batch has stock.
+    assert give_back(5, "IDEM-QRT-0").json()["detail"]["code"] == "INSUFFICIENT_STOCK"
+
+    sql_test_client.post(
+        f"{base}/QRT-LOT-1/segregate-expired",
+        json={"reason": "Expired", "idempotency_key": "IDEM-QRT-SEG"},
+    )
+    part = give_back(5, "IDEM-QRT-1")
+    assert part.status_code == 201, part.text
+    assert part.json()["movement_type"] == "RETURN_OUT"
+    assert part.json()["quantity"] == 0
+    assert part.json()["entered_quantity"] == 5
+    assert sql_test_client.get(f"{base}/QRT-LOT-1").json()["current_quantity"] == 0.0
+
+    # 7 are left in quarantine.
+    assert give_back(8, "IDEM-QRT-2").json()["detail"]["code"] == "INSUFFICIENT_STOCK"
+    rest = sql_test_client.post(f"{base}/QRT-LOT-1/dispose-quarantined", json={"idempotency_key": "IDEM-QRT-3"})
+    assert rest.status_code == 201, rest.text
+    assert rest.json()["entered_quantity"] == 7
+    assert give_back(1, "IDEM-QRT-4").json()["detail"]["code"] == "INSUFFICIENT_STOCK"
+
+
 def test_sql_low_stock_alerts_and_thresholds(sql_test_client: TestClient):
     """Test reorder thresholds configuration and low stock alert generation."""
     store_id = "sql-store-1"
