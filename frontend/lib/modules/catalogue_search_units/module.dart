@@ -371,36 +371,47 @@ class _CatalogueModuleScreenState extends State<CatalogueModuleScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Top row: Product ID, Category, Status badge
+                // The ID and type tags shorten with "…" on small phones so the
+                // stock status tag always fits.
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppTheme.tealTint,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppTheme.primaryTeal.withValues(alpha: 0.3)),
-                      ),
-                      child: Text(
-                        tx(med.productId),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.primaryTealDark,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppTheme.tealTint,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: AppTheme.primaryTeal.withValues(alpha: 0.3)),
+                        ),
+                        child: Text(
+                          tx(med.productId),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.primaryTealDark,
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppTheme.backgroundLight,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        tx(med.category),
-                        style: const TextStyle(fontSize: 10, color: AppTheme.slateMuted),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppTheme.backgroundLight,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          tx(med.category),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 10, color: AppTheme.slateMuted),
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     const Spacer(),
                     if (!med.isActive)
                       Container(

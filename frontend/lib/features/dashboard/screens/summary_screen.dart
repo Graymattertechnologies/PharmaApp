@@ -1,9 +1,10 @@
 /// Summary screen (Member 11) — styled to match docs/design/08-summary-confirmed-day.svg
 /// and 09-summary-report-pending.svg.
 ///
-/// Rule from the design notes: a day without a confirmed report shows 'waiting'
-/// (a dash), never zero. Figures come only from confirmed reports and invoices,
-/// which is exactly what the API returns from daily_store_summaries.
+/// A day the owner confirmed shows its confirmed figures. Any other day shows
+/// live figures the API computes from the shop's bills, payments, confirmed
+/// supplier invoices and stock ledger. A figure the API cannot know is a dash,
+/// never zero.
 library;
 
 import 'package:flutter/material.dart';
@@ -125,7 +126,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
                         style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
                       ),
                       Text(
-                        tx('Figures come from confirmed reports and invoices only.'),
+                        tx('Figures come from your bills, payments and confirmed supplier invoices.'),
                         style: TextStyle(fontSize: 13, color: muted),
                       ),
                       const SizedBox(height: 12),
@@ -301,7 +302,8 @@ class _Figures extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool pending = !summary.confirmed;
+    final bool live = summary.live && !summary.confirmed;
+    final bool pending = !summary.confirmed && !live;
     final String? note = summary.note;
     final int? netCredit =
         summary.udhaarIssuedPaise != null && summary.udhaarCollectedPaise != null
@@ -324,6 +326,15 @@ class _Figures extends StatelessWidget {
             child: Text(tx(note), style: const TextStyle(fontSize: 12)),
           ),
         ],
+        if (live && note != null) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              tx(note),
+              style: const TextStyle(fontSize: 11, color: muted),
+            ),
+          ),
+        ],
         if (summary.confirmed && summary.confirmedAt != null) ...<Widget>[
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -341,7 +352,9 @@ class _Figures extends StatelessWidget {
               child: _cell(
                 'Sales',
                 _money(summary.totalSalesPaise),
-                pending ? 'Waiting for report' : 'Confirmed day',
+                pending
+                    ? 'Waiting for report'
+                    : (live ? 'From bills' : 'Confirmed day'),
               ),
             ),
             Expanded(
@@ -397,7 +410,10 @@ class _Figures extends StatelessWidget {
         _cell(
           'Low-stock SKUs',
           summary.lowStockSkuCount == null ? '—' : tx('${summary.lowStockSkuCount} items'),
-          'Below their reorder point',
+          // Stock levels are only known for right now, not for past days.
+          live && summary.lowStockSkuCount == null
+              ? 'Shown for today only'
+              : 'Below their reorder point',
         ),
       ],
     );

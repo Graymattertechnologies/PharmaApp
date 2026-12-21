@@ -98,6 +98,11 @@ class StockHealthItem {
     return sellable.keys.where((k) => sellable[k]! <= reorder[k]!).length;
   }
 
+  /// An expired batch with nothing left (disposed of, or sold out before it
+  /// expired) is finished: there is no stock to act on, so it is not shown.
+  bool isFinishedAt(DateTime now) =>
+      quantity <= 0 && expiry != null && expiry!.isBefore(now);
+
   StockHealth healthAt(DateTime now) {
     if (expiry != null && expiry!.isBefore(now)) return StockHealth.expired;
     if (quantity <= 0) return StockHealth.outOfStock;
@@ -127,9 +132,13 @@ class StockHealthCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final today = now ?? DateTime.now();
+    final items = [
+      for (final i in this.items)
+        if (!i.isFinishedAt(today)) i,
+    ];
     if (items.isEmpty) return _EmptyStock(onAddStock: onAddStock);
 
-    final today = now ?? DateTime.now();
     final groups = {for (final h in StockHealth.values) h: <StockHealthItem>[]};
     for (final item in items) {
       groups[item.healthAt(today)]!.add(item);

@@ -972,9 +972,11 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              tx(strings.regularMedicines),
-              style: const TextStyle(fontWeight: FontWeight.w700),
+            Expanded(
+              child: Text(
+                tx(strings.regularMedicines),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
             TextButton.icon(
               onPressed: customer.archived ? null : _addRefill,

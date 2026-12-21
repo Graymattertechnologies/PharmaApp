@@ -461,8 +461,10 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
           ),
           const SizedBox(height: 10),
 
-          // Qty, Rate, MRP details
-          Row(
+          // Qty, Rate, MRP details (wrap on small phones)
+          Wrap(
+            spacing: 14,
+            runSpacing: 4,
             children: [
               Text(
                 tx('Qty: $qty $unit'),
@@ -472,7 +474,6 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                   color: Color(0xFF334155),
                 ),
               ),
-              const SizedBox(width: 14),
               Text(
                 tx('Rate: ₹${rate.toStringAsFixed(2)}'),
                 style: const TextStyle(
@@ -480,7 +481,6 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                   color: Color(0xFF64748B),
                 ),
               ),
-              const SizedBox(width: 14),
               Text(
                 'MRP: ₹${mrp.toStringAsFixed(2)}',
                 style: const TextStyle(

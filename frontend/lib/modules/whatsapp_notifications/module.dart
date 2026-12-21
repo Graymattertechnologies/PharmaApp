@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
+import '../../reminders/notification_actions.dart';
 import '../../screens/notifications_screen.dart';
 import '../../screens/refills_due_screen.dart';
 import '../../screens/reminder_settings_screen.dart';
@@ -36,9 +37,24 @@ class _WhatsappNotificationsScreenState
   @override
   Widget build(BuildContext context) {
     final strings = AppScope.of(context).strings;
+    final api = AppScope.of(context).api;
+    void showRefills() => setState(() => _tab = 0);
     final pages = <Widget>[
       const RefillsDueScreen(),
-      NotificationsScreen(strings: strings),
+      NotificationsScreen(
+        strings: strings,
+        onOpen: (_) => showRefills(),
+        onOpenDue: (_) => showRefills(),
+        onOpenCustomer: (id) =>
+            ReminderNotificationActions.openCustomerProfile(context, api, id),
+        onFixNumber: (id) => ReminderNotificationActions.openCustomerProfile(
+          context,
+          api,
+          id,
+          editPhone: true,
+        ),
+        onCall: (id) => ReminderNotificationActions.call(context, api, id),
+      ),
       const ReminderSettingsScreen(),
     ];
     return Scaffold(

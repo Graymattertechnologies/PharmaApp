@@ -138,3 +138,24 @@ async def test_expired_batch_cannot_be_sold_but_shows_in_summary(conn):
     assert error.value.code == "BATCH_EXPIRED"
     summary = await stock.summary(conn, STORE)
     assert summary["totalItems"] == 1 and summary["expiring30"] == 1
+
+
+@pytest.mark.anyio
+async def test_disposed_batch_leaves_the_expiry_and_low_stock_counts(conn):
+    pid = await stock.ensure_product(conn, STORE, name="Old syrup", reorder_level=2)
+    expired = await stock.receive(
+        conn, STORE, product_id=pid, batch_number="X1", expiry_date=date.today() - timedelta(days=3), quantity=4
+    )
+    await stock.receive(
+        conn, STORE, product_id=pid, batch_number="X2", expiry_date=date.today() + timedelta(days=300), quantity=20
+    )
+    before = await stock.summary(conn, STORE)
+    assert before["expiring30"] == 1 and before["lowStock"] == 0
+    # Disposed: the expired batch is emptied, as the Dispose batch screen does.
+    await stock.issue_from_batch(
+        conn, STORE, expired["id"], 4, movement_type=stock.ADJUST_SUBTRACT, allow_expired=True
+    )
+    after = await stock.summary(conn, STORE)
+    assert after["expiring30"] == 0 and after["expiring90"] == 0
+    # The medicine still has 20 fresh units above its reorder level of 2.
+    assert after["lowStock"] == 0

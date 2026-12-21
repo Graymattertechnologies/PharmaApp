@@ -11,14 +11,25 @@ import '../../../l10n/catalog.dart';
 class SupplierPickerSheet extends StatefulWidget {
   final ValueChanged<Supplier> onSelect;
 
-  const SupplierPickerSheet({super.key, required this.onSelect});
+  /// The suppliers to list. When left out, the app's shared list is used.
+  final List<Supplier>? suppliers;
 
-  static Future<Supplier?> show(BuildContext context) {
+  const SupplierPickerSheet({
+    super.key,
+    required this.onSelect,
+    this.suppliers,
+  });
+
+  static Future<Supplier?> show(
+    BuildContext context, {
+    List<Supplier>? suppliers,
+  }) {
     return showModalBottomSheet<Supplier>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => SupplierPickerSheet(
+        suppliers: suppliers,
         onSelect: (supplier) => Navigator.of(ctx).pop(supplier),
       ),
     );
@@ -33,7 +44,7 @@ class _SupplierPickerSheetState extends State<SupplierPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final allSuppliers = MockDataService().suppliers
+    final allSuppliers = (widget.suppliers ?? MockDataService().suppliers)
         .where((s) => s.isActive)
         .toList();
     final filtered = allSuppliers.where((s) {
@@ -88,38 +99,45 @@ class _SupplierPickerSheetState extends State<SupplierPickerSheet> {
                     separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (context, index) {
                       final s = filtered[index];
-                      return ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 4,
-                        ),
-                        leading: Container(
-                          width: 36,
-                          height: 36,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: AppColors.almond,
-                            borderRadius: BorderRadius.circular(8),
+                      // Own Material, so the tap effect shows over the sheet.
+                      return Material(
+                        type: MaterialType.transparency,
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
                           ),
-                          child: Text(
-                            tx(s.name.substring(0, 1).toUpperCase()),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.matchaDeep,
+                          leading: Container(
+                            width: 36,
+                            height: 36,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppColors.almond,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              tx(s.name.substring(0, 1).toUpperCase()),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.matchaDeep,
+                              ),
                             ),
                           ),
+                          title: Text(
+                            tx(s.name),
+                            style: AppTypography.bodyStrong,
+                          ),
+                          subtitle: Text(
+                            '${s.supplierCode} • ${s.contactPerson ?? s.phone}',
+                            style: AppTypography.caption,
+                          ),
+                          trailing: const Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 14,
+                            color: AppColors.inkSoft,
+                          ),
+                          onTap: () => widget.onSelect(s),
                         ),
-                        title: Text(tx(s.name), style: AppTypography.bodyStrong),
-                        subtitle: Text(
-                          '${s.supplierCode} • ${s.contactPerson ?? s.phone}',
-                          style: AppTypography.caption,
-                        ),
-                        trailing: const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 14,
-                          color: AppColors.inkSoft,
-                        ),
-                        onTap: () => widget.onSelect(s),
                       );
                     },
                   ),

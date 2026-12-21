@@ -374,10 +374,14 @@ class _POReviewScreenState extends State<POReviewScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        tx(widget.supplier.name),
-                        style: AppTypography.title.copyWith(fontSize: 16),
+                      // Long supplier names wrap instead of pushing the code off screen.
+                      Expanded(
+                        child: Text(
+                          tx(widget.supplier.name),
+                          style: AppTypography.title.copyWith(fontSize: 16),
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       StatusChip(
                         status: StatusType.active,
                         customLabel: widget.supplier.supplierCode,

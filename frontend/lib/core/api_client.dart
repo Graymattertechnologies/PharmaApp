@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../api_session.dart';
 import 'app_config.dart';
 
 class ApiException implements Exception {
@@ -23,6 +24,10 @@ class ApiClient {
     'X-User-Id': AppConfig.userId,
     'X-User-Role': AppConfig.role,
     'X-Store-Ids': AppConfig.storeId,
+    // Routes that check who is signed in (such as posting a disposal) need
+    // the same sign-in token the rest of the app sends.
+    if (ApiSession.accessToken != null)
+      'Authorization': 'Bearer ${ApiSession.accessToken}',
   };
 
   Uri _uri(String path, [Map<String, dynamic>? query]) {
@@ -69,6 +74,10 @@ class ApiClient {
   String _errorMessage(dynamic data) {
     if (data is Map && data['detail'] is String) {
       return data['detail'] as String;
+    }
+    // The backend's shared error shape: {"code": ..., "message": ...}.
+    if (data is Map && data['message'] is String) {
+      return data['message'] as String;
     }
     if (data is Map && data['detail'] is List) {
       final msgs = (data['detail'] as List)

@@ -4,6 +4,8 @@ Rules and thresholds mirror section 5 of the module guide. Keep them here, in on
 so they are easy to test and to change.
 """
 
+from urllib.parse import quote
+
 from .facts import (
     CloseFact,
     CreditFact,
@@ -119,7 +121,12 @@ def _expiry(f: ExpiryFact) -> Task | None:
     if window_closing and urgency is Urgency.URGENT:
         action = TaskAction(type="plan_return", label="Plan return", target=f"app://returns/new?task={f.key}")
     else:
-        action = TaskAction(type="view_batch", label="View batch", target=f"app://inventory/batches?task={f.key}")
+        # The batch number lets the app open Stock & batches on this batch.
+        action = TaskAction(
+            type="view_batch",
+            label="View batch",
+            target=f"app://inventory/batches?task={quote(f.key, safe='')}&batch={quote(f.batch_no, safe='')}",
+        )
     return _task(f, Category.EXPIRY, urgency, title, detail, reason, action, f.value_paise)
 
 

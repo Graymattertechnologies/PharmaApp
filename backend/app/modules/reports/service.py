@@ -88,12 +88,19 @@ async def overview(
             "stock_value": stock_summary["stockValue"],
         }
         customers_row = await conn.fetchrow(
-            """SELECT
-                 COUNT(*) AS total,
-                 COALESCE(SUM(balance) FILTER (WHERE balance > 0), 0) AS outstanding,
-                 COUNT(*) FILTER (WHERE balance > 0) AS with_dues
-               FROM customers WHERE store_id = $1""",
+            "SELECT COUNT(*) AS total FROM customers WHERE store_id = $1",
             store_id,
+        )
+        # Udhaar on bills is written to the Udhaar book (key 'bill:<id>'), so
+        # only bills that are not in the book are added on top of it.
+        unlinked_bills_row = await conn.fetchrow(
+            """SELECT COALESCE(SUM(b.due_amount), 0) AS outstanding,
+                      COUNT(DISTINCT COALESCE(b.customer_id::text, b.customer_name)) AS with_dues
+                 FROM bills b
+                WHERE b.store_id::text = $1 AND b.due_amount > 0
+                  AND NOT EXISTS (SELECT 1 FROM udhaar_transactions t
+                                   WHERE t.idempotency_key = 'bill:' || b.id::text)""",
+            str(store_id),
         )
         udhaar_outstanding_row = await conn.fetchrow(
             """SELECT
@@ -107,7 +114,10 @@ async def overview(
             """SELECT
                  COALESCE(payment_mode, 'other') AS payment_mode,
                  COUNT(*) AS payment_count,
-                 COALESCE(SUM(amount_paise), 0) AS paid_paise
+                 COALESCE(SUM(amount_paise), 0) AS paid_paise,
+                 -- Payments made on a bill are in the bill's paid amount already.
+                 COALESCE(SUM(amount_paise) FILTER (
+                     WHERE idempotency_key NOT LIKE 'billpay:%'), 0) AS book_only_paise
                FROM udhaar_transactions
                WHERE store_id = $1
                  AND transaction_type = 'PAYMENT'
@@ -117,6 +127,19 @@ async def overview(
             store_id,
             start_date,
             end_date,
+        )
+        # Book payments that paid a bill made in this period are already in
+        # that bill's paid amount.
+        book_on_period_bills = await conn.fetchval(
+            """SELECT COALESCE(SUM(cp.amount), 0)
+                 FROM customer_payments cp
+                 JOIN bills b ON b.id = cp.bill_id
+                WHERE b.store_id = $1 AND b.created_at >= $2 AND b.created_at < $3
+                  AND cp.status = 'SUCCESS' AND cp.idempotency_key LIKE 'book:%'
+                  AND cp.created_at >= $2 AND cp.created_at < $3""",
+            store_id,
+            start,
+            end,
         )
         trend_rows = await conn.fetch(
             """SELECT date_trunc('day', created_at AT TIME ZONE 'UTC') AS day,
@@ -163,28 +186,35 @@ async def overview(
     bill_paid = float(sales_row["paid"]) if sales_row else 0.0
 
     udhaar_collected = 0.0
+    book_only_collected = 0.0
     udhaar_payments_count = 0
     udhaar_by_mode: dict[str, float] = {"cash": 0.0, "upi": 0.0, "other": 0.0}
     for row in udhaar_paid_rows:
         mode = str(row["payment_mode"] or "other").lower()
         amt = round(float(row["paid_paise"] or 0) / 100.0, 2)
         udhaar_collected += amt
+        book_only_collected += float(row["book_only_paise"] or 0) / 100.0
         udhaar_payments_count += int(row["payment_count"] or 0)
         udhaar_by_mode[mode] = round(udhaar_by_mode.get(mode, 0.0) + amt, 2)
     udhaar_collected = round(udhaar_collected, 2)
-    total_paid = round(bill_paid + udhaar_collected, 2)
+    # A payment made on a bill is already in the bill's paid amount, and so is
+    # a book payment that paid a bill made in this period.
+    total_paid = round(
+        bill_paid + book_only_collected - float(book_on_period_bills or 0), 2
+    )
 
-    # Prefer live udhaar_accounts balance when present; fall back to customers.balance
+    # Money owed is the Udhaar book plus any unpaid bill that is not in it.
+    # Udhaar on a bill is written to the book, so it is counted once.
     acct_outstanding = (
         round(float(udhaar_outstanding_row["outstanding_paise"]) / 100.0, 2)
         if udhaar_outstanding_row
         else 0.0
     )
     acct_with_dues = int(udhaar_outstanding_row["with_dues"]) if udhaar_outstanding_row else 0
-    cust_outstanding = round(float(customers_row["outstanding"]), 2) if customers_row else 0.0
-    cust_with_dues = int(customers_row["with_dues"]) if customers_row else 0
-    effective_outstanding = acct_outstanding if acct_outstanding > 0 or acct_with_dues > 0 else cust_outstanding
-    effective_with_dues = acct_with_dues if acct_outstanding > 0 or acct_with_dues > 0 else cust_with_dues
+    cust_outstanding = round(float(unlinked_bills_row["outstanding"]), 2) if unlinked_bills_row else 0.0
+    cust_with_dues = int(unlinked_bills_row["with_dues"]) if unlinked_bills_row else 0
+    effective_outstanding = round(acct_outstanding + cust_outstanding, 2)
+    effective_with_dues = acct_with_dues + cust_with_dues
 
     return {
         "date": day_label,

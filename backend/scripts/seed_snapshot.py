@@ -28,6 +28,8 @@ from app.core.config import get_settings
 from app.db.migrate_m4_complete import MIGRATION_SQL as PURCHASE_INVOICE_SQL
 from app.modules.stock_import.tables import ensure_import_tables
 from app.modules.supplier_ledger.tables import ensure_ledger_tables
+from app.modules.udhaar_credit_payments.bill_sync import sync_existing_bills
+from scripts.move_demo_shop_data import move_demo_shop_data
 
 SNAPSHOT_DIR = Path(__file__).resolve().parent.parent / "seed_data" / "snapshot"
 
@@ -131,6 +133,18 @@ async def seed_snapshot() -> dict[str, int]:
                             f'WHERE EXISTS (SELECT 1 FROM "{table}")',
                             seq,
                         )
+
+        # The snapshot's customers, refills and special orders were saved under
+        # the old demo shop 's1'; put them in the owner's real shop, where the
+        # app now reads them.
+        moved = await move_demo_shop_data(conn, apply=True)
+        if moved:
+            print(f"  moved {sum(moved.values())} demo-shop rows to the owner's shop")
+        # Udhaar bills in the snapshot belong in the Udhaar book too.
+        async with conn.transaction():
+            added = await sync_existing_bills(conn)
+        if added:
+            print(f"  added {added} udhaar bill(s) to the Udhaar book")
     finally:
         await conn.close()
     return inserted

@@ -200,8 +200,11 @@ class _ReorderThresholdDialogState extends State<ReorderThresholdDialog> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          // Wraps in the narrow dialog instead of overflowing.
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 12,
+                            runSpacing: 2,
                             children: [
                               Text(
                                 tx('Available Unexpired Stock: ${widget.item.unexpiredQuantity.toStringAsFixed(0)} ${widget.item.baseUnit}'),

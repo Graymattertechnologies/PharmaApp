@@ -44,6 +44,10 @@ class InventoryService extends ChangeNotifier {
 
   List<AuditSessionModel> get auditSessions => List.unmodifiable(_auditSessions);
 
+  /// True when the saved audits could not be read from the server.
+  bool _auditsLoadFailed = false;
+  bool get auditsLoadFailed => _auditsLoadFailed;
+
   // In-memory persistent data store
   final List<BatchItem> _batches = [];
   final List<StockTransactionItem> _transactions = [];
@@ -166,6 +170,7 @@ class InventoryService extends ChangeNotifier {
   void setExpiryTierFilter(ExpiryTierEnum? tier) {
     _selectedExpiryTierFilter = tier;
     _showSoldOutBatches = false;
+    _showQuarantinedBatches = false;
     notifyListeners();
   }
 
@@ -175,7 +180,23 @@ class InventoryService extends ChangeNotifier {
 
   void setShowSoldOutBatches(bool show) {
     _showSoldOutBatches = show;
-    if (show) _selectedExpiryTierFilter = null;
+    if (show) {
+      _selectedExpiryTierFilter = null;
+      _showQuarantinedBatches = false;
+    }
+    notifyListeners();
+  }
+
+  // Quarantined batches also have no stock to sell, but are still in the shop.
+  bool _showQuarantinedBatches = false;
+  bool get showQuarantinedBatches => _showQuarantinedBatches;
+
+  void setShowQuarantinedBatches(bool show) {
+    _showQuarantinedBatches = show;
+    if (show) {
+      _selectedExpiryTierFilter = null;
+      _showSoldOutBatches = false;
+    }
     notifyListeners();
   }
 
@@ -393,11 +414,72 @@ class InventoryService extends ChangeNotifier {
     return list;
   }
 
-  /// What the Batches tab lists: batches with stock (or only the sold-out
-  /// ones when that chip is picked), after the expiry filter and search.
-  List<BatchItem> get batchesTabList => currentStoreBatches
-      .where((b) => _showSoldOutBatches ? b.currentQuantity <= 0 : b.currentQuantity > 0)
-      .toList();
+  /// What the Batches tab lists: batches with stock (or only the sold-out or
+  /// quarantined ones when that chip is picked), after the expiry filter and
+  /// search.
+  List<BatchItem> get batchesTabList {
+    final quarantined = quarantinedBatches;
+    return currentStoreBatches.where((b) {
+      if (_showQuarantinedBatches) return quarantined.containsKey(b.id);
+      if (_showSoldOutBatches) return b.currentQuantity <= 0 && !quarantined.containsKey(b.id);
+      return b.currentQuantity > 0;
+    }).toList();
+  }
+
+  /// Stock still waiting in quarantine, by batch id: how much, and when it was
+  /// last quarantined. Read from the ledger, because quarantining sets the
+  /// batch's own stock to 0. Stock disposed of or returned is taken off.
+  Map<String, ({double quantity, DateTime date})> get quarantinedBatches {
+    // 'QUARANTINE-' is written by the server, 'QUAR-' when offline.
+    final quarantined = _ledgerTotals(const ['QUARANTINE-', 'QUAR-'], (t) => t.quantity.abs());
+    final disposed = disposedBatches;
+    final returned = returnedQuarantineBatches;
+    final waiting = <String, ({double quantity, DateTime date})>{};
+    for (final e in quarantined.entries) {
+      final left = e.value.quantity - (disposed[e.key]?.quantity ?? 0) - (returned[e.key]?.quantity ?? 0);
+      if (left > 0) waiting[e.key] = (quantity: left, date: e.value.date);
+    }
+    return waiting;
+  }
+
+  /// Quarantined stock that was marked as disposed, by batch id. These ledger
+  /// entries move no stock, so the amount is in the entered quantity.
+  Map<String, ({double quantity, DateTime date})> get disposedBatches =>
+      _ledgerTotals(const ['DISPOSED-'], (t) => t.enteredQuantity ?? 0);
+
+  /// Quarantined stock that was sent back to the supplier, by batch id.
+  Map<String, ({double quantity, DateTime date})> get returnedQuarantineBatches =>
+      _ledgerTotals(const ['QRETURN-'], (t) => t.enteredQuantity ?? 0);
+
+  /// Total and latest date per batch of the ledger entries whose document id
+  /// starts with one of [prefixes]. Reversed entries are left out.
+  Map<String, ({double quantity, DateTime date})> _ledgerTotals(
+    List<String> prefixes,
+    double Function(StockTransactionItem) amountOf,
+  ) {
+    final storeTxs = _transactions.where((t) => t.storeId == _currentStoreId);
+    final reversedIds = {
+      for (final t in storeTxs)
+        if (t.movementType == MovementType.reversal) t.sourceDocumentId,
+    };
+    final result = <String, ({double quantity, DateTime date})>{};
+    for (final t in storeTxs) {
+      final batchId = t.batchId;
+      final matches = t.movementType != MovementType.reversal && prefixes.any(t.sourceDocumentId.startsWith);
+      if (batchId == null || !matches || reversedIds.contains(t.id)) continue;
+      final earlier = result[batchId];
+      result[batchId] = (
+        quantity: (earlier?.quantity ?? 0) + amountOf(t),
+        date: earlier != null && earlier.date.isAfter(t.createdAt) ? earlier.date : t.createdAt,
+      );
+    }
+    return result;
+  }
+
+  int get quarantinedBatchesCount {
+    final quarantined = quarantinedBatches;
+    return allStoreBatches.where((b) => quarantined.containsKey(b.id)).length;
+  }
 
   /// Batches with stock in each expiry group, for the filter chip labels.
   Map<ExpiryTierEnum, int> get expiryTierCounts {
@@ -409,7 +491,10 @@ class InventoryService extends ChangeNotifier {
     return counts;
   }
 
-  int get soldOutBatchesCount => allStoreBatches.where((b) => b.currentQuantity <= 0).length;
+  int get soldOutBatchesCount {
+    final quarantined = quarantinedBatches;
+    return allStoreBatches.where((b) => b.currentQuantity <= 0 && !quarantined.containsKey(b.id)).length;
+  }
 
   // Authoritative Batches sorted by FEFO (First-Expired, First-Out)
   List<BatchItem> get currentStoreBatches {
@@ -1494,10 +1579,60 @@ class InventoryService extends ChangeNotifier {
     return null;
   }
 
+  /// Records that a batch's quarantined stock was thrown away, which takes it
+  /// off the Quarantined list. Stock does not change: it is already 0.
+  Future<String?> disposeQuarantinedBatchAsync({
+    required String batchId,
+    required String idempotencyKey,
+  }) async {
+    final waiting = quarantinedBatches[batchId];
+    if (waiting == null) return 'This batch has no quarantined stock to dispose of';
+
+    if (_isBackendConnected) {
+      final res = await _httpPost(
+        '/stores/$_currentStoreId/batches/$batchId/dispose-quarantined',
+        {'idempotency_key': idempotencyKey},
+      );
+      if (res is! Map<String, dynamic>) return 'Could not save. Check your connection and try again.';
+      if (res['error'] != null) return res['error'].toString();
+      await syncAllFromBackend();
+      return null;
+    }
+
+    final batch = _batches.firstWhere((b) => b.id == batchId && b.storeId == _currentStoreId);
+    _transactions.insert(
+      0,
+      StockTransactionItem(
+        id: 'TX-DSP-${DateTime.now().microsecondsSinceEpoch}',
+        storeId: _currentStoreId,
+        productId: batch.productId,
+        productName: batch.productName,
+        batchId: batch.id,
+        batchNumber: batch.batchNumber,
+        movementType: MovementType.adjustmentSubtract,
+        quantity: 0,
+        baseUnit: batch.baseUnit,
+        enteredQuantity: waiting.quantity,
+        enteredUnit: batch.baseUnit,
+        sourceDocumentType: SourceDocumentType.stockAudit,
+        sourceDocumentId: 'DISPOSED-${batch.batchNumber}',
+        documentNumber: 'DISPOSED-${batch.batchNumber}',
+        idempotencyKey: idempotencyKey,
+        notes: 'Quarantined stock disposed of: ${waiting.quantity.toStringAsFixed(0)} ${batch.baseUnit}',
+      ),
+    );
+    notifyListeners();
+    return null;
+  }
+
   /// Returns inventory stock (e.g., near-expiry or recalled) back to the supplier
+  ///
+  /// With [fromQuarantine] the stock comes out of quarantine instead of the
+  /// batch's active stock, which is already 0 and does not change.
   Future<String?> returnToSupplierAsync({
     required String batchId,
     required String supplierId,
+    String? supplierName,
     required double quantity,
     required String returnReason,
     required String idempotencyKey,
@@ -1505,6 +1640,7 @@ class InventoryService extends ChangeNotifier {
     String? creditNoteNumber,
     String? actorId,
     String? notes,
+    bool fromQuarantine = false,
   }) async {
     final cleanIdem = idempotencyKey.trim();
     if (cleanIdem.isEmpty) {
@@ -1522,15 +1658,16 @@ class InventoryService extends ChangeNotifier {
     if (_isBackendConnected) {
       final payload = {
         'supplier_id': cleanSupplierId,
+        if (supplierName != null && supplierName.isNotEmpty) 'supplier_name': supplierName,
         'quantity': quantity,
-        'return_reason': returnReason,
+        'reason': notes != null && notes.isNotEmpty ? '$returnReason. $notes' : returnReason,
         'idempotency_key': cleanIdem,
         if (supplierInvoiceRef != null && supplierInvoiceRef.isNotEmpty)
-          'supplier_invoice_ref': supplierInvoiceRef,
+          'supplier_invoice_reference': supplierInvoiceRef,
         if (creditNoteNumber != null && creditNoteNumber.isNotEmpty)
-          'credit_note_number': creditNoteNumber,
+          'credit_note_reference': creditNoteNumber,
         if (actorId != null && actorId.isNotEmpty) 'actor_id': actorId,
-        if (notes != null && notes.isNotEmpty) 'notes': notes,
+        if (fromQuarantine) 'from_quarantine': true,
       };
       final res = await _httpPost('/stores/$_currentStoreId/batches/$batchId/return-to-supplier', payload);
       if (res is Map<String, dynamic>) {
@@ -1541,6 +1678,7 @@ class InventoryService extends ChangeNotifier {
         await syncAllFromBackend();
         return null;
       }
+      if (fromQuarantine) return 'Could not save. Check your connection and try again.';
     }
 
     // 2. Offline / Local In-Memory Fallback
@@ -1550,9 +1688,11 @@ class InventoryService extends ChangeNotifier {
     }
 
     final targetBatch = _batches[batchIndex];
+    final available =
+        fromQuarantine ? (quarantinedBatches[batchId]?.quantity ?? 0) : targetBatch.currentQuantity;
 
-    if (quantity > targetBatch.currentQuantity) {
-      return 'Return quantity ($quantity) exceeds active batch quantity (${targetBatch.currentQuantity})';
+    if (quantity > available) {
+      return 'Return quantity ($quantity) exceeds active batch quantity ($available)';
     }
 
     // Check duplicate idempotency key
@@ -1561,7 +1701,7 @@ class InventoryService extends ChangeNotifier {
     }
 
     // Deduct batch quantity
-    final remainingQty = targetBatch.currentQuantity - quantity;
+    final remainingQty = fromQuarantine ? targetBatch.currentQuantity : targetBatch.currentQuantity - quantity;
     _batches[batchIndex] = BatchItem(
       id: targetBatch.id,
       storeId: targetBatch.storeId,
@@ -1584,14 +1724,18 @@ class InventoryService extends ChangeNotifier {
       batchId: targetBatch.id,
       batchNumber: targetBatch.batchNumber,
       movementType: MovementType.returnOut,
-      quantity: -quantity,
+      quantity: fromQuarantine ? 0 : -quantity,
+      enteredQuantity: quantity,
+      enteredUnit: targetBatch.baseUnit,
       baseUnit: targetBatch.baseUnit,
       sourceDocumentType: SourceDocumentType.supplierReturn,
-      sourceDocumentId: supplierInvoiceRef ?? 'RET-${DateTime.now().millisecondsSinceEpoch}',
+      sourceDocumentId: fromQuarantine
+          ? 'QRETURN-${targetBatch.batchNumber}'
+          : supplierInvoiceRef ?? 'RET-${DateTime.now().millisecondsSinceEpoch}',
       documentNumber: creditNoteNumber ?? 'CN-${DateTime.now().millisecondsSinceEpoch}',
       idempotencyKey: cleanIdem,
       actorId: actorId ?? 'PHARMACIST-RETURN',
-      notes: 'Returned $quantity ${targetBatch.baseUnit} to supplier $cleanSupplierId ($returnReason). ${notes ?? ''}'.trim(),
+      notes: 'Returned $quantity ${targetBatch.baseUnit} to supplier ${supplierName ?? cleanSupplierId} ($returnReason). ${notes ?? ''}'.trim(),
       createdAt: DateTime.now(),
     );
 
@@ -1826,7 +1970,10 @@ class InventoryService extends ChangeNotifier {
     AuditStatusEnum? status,
     AuditTypeEnum? type,
   }) async {
-    if (_isBackendConnected) {
+    // A real shop always asks the server, even after an earlier call failed.
+    // The sample shops live in memory only.
+    final askServer = _isBackendConnected || !_sampleStoreIds.contains(_currentStoreId);
+    if (askServer) {
       final params = <String>[];
       if (status != null) params.add('status=${status.code}');
       if (type != null) params.add('audit_type=${type.code}');
@@ -1834,12 +1981,21 @@ class InventoryService extends ChangeNotifier {
       final res = await _httpGet('/stores/$_currentStoreId/inventory/audits$queryStr');
       if (res is List) {
         final list = res.map((e) => AuditSessionModel.fromJson(e as Map<String, dynamic>)).toList();
-        _auditSessions.clear();
-        _auditSessions.addAll(list);
+        // Audits started while offline exist only here, so they are kept.
+        final savedIds = list.map((s) => s.id).toSet();
+        final localOnly = _auditSessions
+            .where((s) => _auditSessionCounts.containsKey(s.id) && !savedIds.contains(s.id))
+            .toList();
+        _auditSessions
+          ..clear()
+          ..addAll(localOnly)
+          ..addAll(list);
+        _auditsLoadFailed = false;
         notifyListeners();
         return list;
       }
     }
+    _auditsLoadFailed = askServer;
 
     var filtered = _auditSessions.where((s) => s.storeId == _currentStoreId);
     if (status != null) filtered = filtered.where((s) => s.status == status);

@@ -60,6 +60,27 @@ void main() {
     expect(find.text('Send reminders to all (1)'), findsNothing);
   });
 
+  testWidgets('a reminder sent today shows Sent today, a light Send again and a main Delivered', (tester) async {
+    final sent = _refill('r1', 'Telma 40')
+      ..['reminder_send_count'] = 1
+      ..['reminder_last_sent_at'] = DateTime.now().toUtc().toIso8601String();
+    await tester.pumpWidget(_host([sent]));
+    await _pumpLoaded(tester);
+    expect(find.byKey(const Key('refill_sent_today')), findsOneWidget);
+    expect(find.text('Sent today'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Send again'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Delivered'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Send now'), findsNothing);
+  });
+
+  testWidgets('a refill not reminded yet keeps Send reminder as the main button', (tester) async {
+    await tester.pumpWidget(_host([_refill('r1', 'Telma 40')]));
+    await _pumpLoaded(tester);
+    expect(find.text('Sent today'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Send reminder'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Delivered'), findsOneWidget);
+  });
+
   testWidgets('empty due list shows disabled No reminders to send button', (tester) async {
     await tester.pumpWidget(_host([]));
     await _pumpLoaded(tester);
@@ -67,6 +88,22 @@ void main() {
     final button = tester.widget<FilledButton>(find.ancestor(
       of: find.text('No reminders to send'), matching: find.byType(FilledButton)));
     expect(button.onPressed, isNull);
+  });
+
+  testWidgets('cards, buttons and tabs fit a 320 wide phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final sent = _refill('r1', 'Thyronorm 50 microgram tablets')
+      ..['customer_name'] = 'Venkata Subrahmanyam Chandrasekhar'
+      ..['reminder_send_count'] = 1
+      ..['reminder_last_sent_at'] = DateTime.now().toUtc().toIso8601String();
+    await tester.pumpWidget(_host([sent]));
+    await _pumpLoaded(tester);
+    expect(tester.takeException(), isNull);
+    final again = tester.getSize(find.widgetWithText(OutlinedButton, 'Send again'));
+    final done = tester.getSize(find.widgetWithText(FilledButton, 'Delivered'));
+    expect(again, done);
   });
 }
 

@@ -983,14 +983,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
-            ListTile(
-              key: const Key('settings_sync'),
-              leading: const Icon(Icons.cloud_sync_outlined),
-              title: Text(tx('Sync status')),
-              subtitle: Text(tx('Offline changes waiting to upload')),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).pushNamed('/offline-sync'),
-            ),
+            // Sync status is reached from the top bar's offline-sync button.
           ],
           // Steps the account still has to complete (password, contact
           // verification, profile). The same list drives the banner, the
@@ -1132,23 +1125,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
-          // Owners report issues to the super admin; the super admin has no
-          // one above them, so help stays an owner-side feature.
+          // The super admin monitors owner reports here. Owners reach help
+          // and issue reports from the Help & support button on Home.
           if (_isAdmin)
             ListTile(
               leading: const Icon(Icons.fact_check_outlined),
               title: Text(tx('Issue reports')),
               subtitle: Text(tx('Monitor and resolve owner reports')),
               onTap: () => Navigator.of(context).pushNamed('/admin-issues'),
-            )
-          else
-            // Help and issue reports open the same support tickets screen.
-            ListTile(
-              key: const Key('settings_help'),
-              leading: const Icon(Icons.help_outline),
-              title: Text(tx('Help / Report an issue')),
-              subtitle: Text(tx('Ask for help or tell us about a problem')),
-              onTap: () => Navigator.of(context).pushNamed('/support'),
             ),
           ListTile(
             leading: const Icon(Icons.description_outlined),

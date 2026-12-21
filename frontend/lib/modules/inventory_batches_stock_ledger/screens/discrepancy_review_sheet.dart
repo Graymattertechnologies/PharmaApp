@@ -55,11 +55,12 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
+          scrollable: true,
           title: Row(
             children: [
               Icon(Icons.gavel, color: Colors.green),
               SizedBox(width: 8),
-              Text(tx('Authorize Stock Reconciliation')),
+              Expanded(child: Text(tx('Authorize Stock Reconciliation'))),
             ],
           ),
           content: Column(
@@ -67,7 +68,9 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                tx('This will post permanent, immutable adjustment transactions to the stock ledger to align book inventory with physical count.'),
+                tx(
+                  'This will post permanent, immutable adjustment transactions to the stock ledger to align book inventory with physical count.',
+                ),
                 style: TextStyle(fontSize: 13, color: Colors.grey[700]),
               ),
               const SizedBox(height: 16),
@@ -91,10 +94,7 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(tx('Cancel')),
-            ),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tx('Cancel'))),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
               onPressed: () {
@@ -125,18 +125,17 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                tx('Audit successfully reconciled! Posted ${res.ledgerTransactionsPosted} adjustment transactions to ledger.'),
+                tx(
+                  'Audit successfully reconciled! Posted ${res.ledgerTransactionsPosted} adjustment transactions to ledger.',
+                ),
               ),
               backgroundColor: Colors.green,
             ),
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(tx('Failed to reconcile audit session')),
-              backgroundColor: Colors.red,
-            ),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(tx('Failed to reconcile audit session')), backgroundColor: Colors.red));
         }
       }
     }
@@ -147,6 +146,7 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
     final theme = Theme.of(context);
 
     return Dialog(
+      insetPadding: const EdgeInsets.all(16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 800, maxHeight: 820),
@@ -175,10 +175,7 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
                             children: [
                               Text(
                                 tx('Variance & Discrepancy Review'),
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18,
-                                ),
+                                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
                               ),
                               Text(
                                 tx('${widget.auditSession.title} | Status: ${widget.auditSession.status.label}'),
@@ -187,153 +184,175 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
                             ],
                           ),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
+                        IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).pop()),
                       ],
                     ),
                     const SizedBox(height: 16),
 
-                    // KPI Summary Cards
-                    Row(
-                      children: [
-                        _buildKpiCard('Total Lots', '${_report?.totalCounted ?? 0}', Colors.blueGrey),
-                        const SizedBox(width: 8),
-                        _buildKpiCard('Discrepant', '${_report?.totalDiscrepant ?? 0}', Colors.orange),
-                        const SizedBox(width: 8),
-                        _buildKpiCard('Clean Lots', '${_report?.cleanItemsCount ?? 0}', Colors.teal),
-                        const SizedBox(width: 8),
-                        _buildKpiCard(
-                          'Net Financial Impact',
-                          '₹${(_report?.netVarianceValue ?? 0.0).toStringAsFixed(2)}',
-                          (_report?.netVarianceValue ?? 0.0) >= 0 ? Colors.green : Colors.red,
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 24),
-
-                    // Table Header
-                    Text(
-                      tx('Discrepancy Breakdown (${_report?.discrepantItems.length ?? 0} variances):'),
-                      style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Items Table
+                    // Everything between the title and the buttons scrolls, so
+                    // it fits small phones.
                     Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.grey.shade300),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: (_report?.discrepantItems.isEmpty ?? true)
-                            ? Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.check_circle_outline, size: 48, color: Colors.green),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      tx('Zero Discrepancies Found!'),
-                                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, color: Colors.green.shade800),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      tx('Physical stock exactly matches the system ledger for all counted lots.'),
-                                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : ListView.separated(
-                                itemCount: _report!.discrepantItems.length,
-                                separatorBuilder: (_, __) => const Divider(height: 1),
-                                itemBuilder: (ctx, idx) {
-                                  final it = _report!.discrepantItems[idx];
-                                  final isSurplus = (it.discrepancyQuantity ?? 0) > 0;
-                                  final deltaColor = isSurplus ? Colors.green : Colors.red;
+                      child: ListView(
+                        children: [
+                          // KPI Summary Cards
+                          Row(
+                            children: [
+                              _buildKpiCard('Total Lots', '${_report?.totalCounted ?? 0}', Colors.blueGrey),
+                              const SizedBox(width: 8),
+                              _buildKpiCard('Discrepant', '${_report?.totalDiscrepant ?? 0}', Colors.orange),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              _buildKpiCard('Clean Lots', '${_report?.cleanItemsCount ?? 0}', Colors.teal),
+                              const SizedBox(width: 8),
+                              _buildKpiCard(
+                                'Net Financial Impact',
+                                '₹${(_report?.netVarianceValue ?? 0.0).toStringAsFixed(2)}',
+                                (_report?.netVarianceValue ?? 0.0) >= 0 ? Colors.green : Colors.red,
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 24),
 
-                                  return ListTile(
-                                    dense: true,
-                                    leading: CircleAvatar(
-                                      radius: 14,
-                                      backgroundColor: deltaColor.withOpacity(0.12),
-                                      child: Icon(
-                                        isSurplus ? Icons.arrow_upward : Icons.arrow_downward,
-                                        size: 14,
-                                        color: deltaColor,
-                                      ),
-                                    ),
-                                    title: Row(
+                          // Table Header
+                          Text(
+                            tx('Discrepancy Breakdown (${_report?.discrepantItems.length ?? 0} variances):'),
+                            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 8),
+
+                          // Items Table
+                          Container(
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.grey.shade300),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: (_report?.discrepantItems.isEmpty ?? true)
+                                ? Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Expanded(
-                                          child: Text(
-                                            tx(it.productName ?? it.productId),
-                                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                                          ),
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: Colors.grey.shade100,
-                                            borderRadius: BorderRadius.circular(4),
-                                          ),
-                                          child: Text(
-                                            tx('Lot: ${it.batchNumber}'),
-                                            style: TextStyle(fontSize: 11, color: Colors.grey[800], fontFamily: 'monospace'),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    subtitle: Row(
-                                      children: [
-                                        Text(tx('System: ${it.systemQuantity ?? 0}  |  Counted: ${it.countedQuantity}')),
-                                        const SizedBox(width: 8),
-                                        Text('(${it.discrepancyReason ?? 'NORMAL_DISCREPANCY'})', style: TextStyle(color: Colors.grey[600])),
-                                      ],
-                                    ),
-                                    trailing: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      crossAxisAlignment: CrossAxisAlignment.end,
-                                      children: [
+                                        const Icon(Icons.check_circle_outline, size: 48, color: Colors.green),
+                                        const SizedBox(height: 8),
                                         Text(
-                                          '${isSurplus ? '+' : ''}${it.discrepancyQuantity} units',
-                                          style: TextStyle(
+                                          tx('Zero Discrepancies Found!'),
+                                          style: theme.textTheme.titleSmall?.copyWith(
                                             fontWeight: FontWeight.bold,
-                                            fontSize: 13,
+                                            color: Colors.green.shade800,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          tx('Physical stock exactly matches the system ledger for all counted lots.'),
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : ListView.separated(
+                                    shrinkWrap: true,
+                                    physics: const NeverScrollableScrollPhysics(),
+                                    itemCount: _report!.discrepantItems.length,
+                                    separatorBuilder: (_, __) => const Divider(height: 1),
+                                    itemBuilder: (ctx, idx) {
+                                      final it = _report!.discrepantItems[idx];
+                                      final isSurplus = (it.discrepancyQuantity ?? 0) > 0;
+                                      final deltaColor = isSurplus ? Colors.green : Colors.red;
+
+                                      return ListTile(
+                                        dense: true,
+                                        leading: CircleAvatar(
+                                          radius: 14,
+                                          backgroundColor: deltaColor.withOpacity(0.12),
+                                          child: Icon(
+                                            isSurplus ? Icons.arrow_upward : Icons.arrow_downward,
+                                            size: 14,
                                             color: deltaColor,
                                           ),
                                         ),
-                                        Text(
-                                          '${isSurplus ? '+' : ''}₹${(it.discrepancyValue ?? 0.0).toStringAsFixed(2)}',
-                                          style: TextStyle(fontSize: 11, color: deltaColor.shade700),
+                                        title: Text(
+                                          tx(it.productName ?? it.productId),
+                                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                                         ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
+                                        subtitle: Wrap(
+                                          spacing: 8,
+                                          runSpacing: 2,
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Colors.grey.shade100,
+                                                borderRadius: BorderRadius.circular(4),
+                                              ),
+                                              child: Text(
+                                                tx('Lot: ${it.batchNumber}'),
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: Colors.grey[800],
+                                                  fontFamily: 'monospace',
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              tx(
+                                                'System: ${it.systemQuantity ?? 0}  |  Counted: ${it.countedQuantity}',
+                                              ),
+                                            ),
+                                            Text(
+                                              '(${it.discrepancyReason ?? 'NORMAL_DISCREPANCY'})',
+                                              style: TextStyle(color: Colors.grey[600]),
+                                            ),
+                                          ],
+                                        ),
+                                        trailing: Column(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          crossAxisAlignment: CrossAxisAlignment.end,
+                                          children: [
+                                            Text(
+                                              '${isSurplus ? '+' : ''}${it.discrepancyQuantity} units',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13,
+                                                color: deltaColor,
+                                              ),
+                                            ),
+                                            Text(
+                                              '${isSurplus ? '+' : ''}₹${(it.discrepancyValue ?? 0.0).toStringAsFixed(2)}',
+                                              style: TextStyle(fontSize: 11, color: deltaColor.shade700),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                          ),
+                        ],
                       ),
                     ),
 
                     const Divider(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 4,
                       children: [
                         Text(
-                          tx(widget.auditSession.status == AuditStatusEnum.reconciled
-                              ? 'Status: RECONCILED (Ledger updated)'
-                              : 'Ready for Manager Authorization'),
+                          tx(
+                            widget.auditSession.status == AuditStatusEnum.reconciled
+                                ? 'Status: RECONCILED (Ledger updated)'
+                                : 'Ready for Manager Authorization',
+                          ),
                           style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                         ),
-                        Row(
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: 12,
                           children: [
-                            TextButton(
-                              onPressed: () => Navigator.of(context).pop(),
-                              child: Text(tx('Close')),
-                            ),
-                            const SizedBox(width: 12),
+                            TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tx('Close'))),
                             if (widget.auditSession.status != AuditStatusEnum.reconciled &&
                                 widget.auditSession.status != AuditStatusEnum.cancelled)
                               ElevatedButton.icon(
@@ -343,7 +362,11 @@ class _DiscrepancyReviewSheetState extends State<DiscrepancyReviewSheet> {
                                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                                 ),
                                 icon: _isReconciling
-                                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                      )
                                     : const Icon(Icons.check_circle, size: 18),
                                 label: Text(tx(_isReconciling ? 'Posting...' : 'Reconcile & Update Ledger')),
                                 onPressed: _isReconciling ? null : _showReconcileDialog,

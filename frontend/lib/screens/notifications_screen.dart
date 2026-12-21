@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../core/theme/brand_buttons.dart';
 import '../core/theme/brand_colors.dart';
 import 'package:http/http.dart' as http;
 
@@ -10,6 +11,7 @@ import '../l10n/app_strings.dart';
 import '../reminders/reminder_engine.dart';
 import '../utils/app_sounds.dart';
 import '../widgets/pharmacy_bottom_navigation.dart';
+import '../widgets/state_views.dart';
 import 'customers_list_screen.dart';
 import 'udhaar_screen.dart';
 import '../l10n/catalog.dart';
@@ -205,8 +207,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Widget _buildReminderNotifications(BuildContext context, AppStrings strings) {
     final alerts = ReminderNotificationCenter.instance.alerts;
-    final colors = Theme.of(context).colorScheme;
     return Scaffold(
+      backgroundColor: BrandColors.canvas,
       appBar: AppBar(
         backgroundColor: BrandColors.header,
         foregroundColor: Colors.white,
@@ -218,10 +220,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             Expanded(
               child: Text(
                 tx(strings.notifications),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: BrandColors.appBar.titleTextStyle,
               ),
             ),
             TextButton(
@@ -229,7 +228,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 padding: EdgeInsets.zero,
                 minimumSize: const Size(0, 32),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                textStyle: const TextStyle(fontSize: 11),
+                foregroundColor: BrandColors.onHeader,
+                textStyle: const TextStyle(fontSize: 12.5),
               ),
               onPressed: () {
                 ReminderNotificationCenter.instance.markAllRead(DateTime.now());
@@ -242,104 +242,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         automaticallyImplyLeading: false,
       ),
       body: alerts.isEmpty
-          ? Center(child: Text(tx(strings.noNotifications)))
+          ? EmptyView(
+              message: strings.noNotifications,
+              icon: Icons.notifications_none,
+            )
           : ListView.builder(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(16),
               itemCount: alerts.length,
-              itemBuilder: (context, index) {
-                final alert = alerts[index];
-                final unread = alert.readAt == null;
-                final failed = alert.kind == 'send_failed';
-                final due = alert.kind == 'reminder_due';
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Material(
-                    color: failed
-                        ? colors.errorContainer
-                        : unread
-                        ? colors.primaryContainer
-                        : colors.surface,
-                    shape: RoundedRectangleBorder(
-                      side: BorderSide(color: colors.outlineVariant),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                      visualDensity: VisualDensity.compact,
-                      title: Text(
-                        tx(alert.title),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: unread
-                              ? FontWeight.w700
-                              : FontWeight.normal,
-                        ),
-                      ),
-                      subtitle: Text(
-                        tx(alert.body),
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                      trailing: failed
-                          ? Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size(0, 32),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                    ),
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  onPressed: () {
-                                    _markReminderRead(alert.id);
-                                    widget.onFixNumber?.call(alert.refId);
-                                  },
-                                  child: Text(tx(strings.fixNumber)),
-                                ),
-                                const SizedBox(width: 4),
-                                OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size(0, 32),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                    ),
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  onPressed: () {
-                                    _markReminderRead(alert.id);
-                                    widget.onCall?.call(alert.refId);
-                                  },
-                                  child: Text(tx(strings.call)),
-                                ),
-                              ],
-                            )
-                          : due
-                          ? TextButton(
-                              onPressed: () {
-                                _markReminderRead(alert.id);
-                                widget.onOpenDue?.call(alert.refId);
-                              },
-                              child: Text(tx(strings.openRefillsDue)),
-                            )
-                          : const Icon(Icons.chevron_right),
-                      onTap: () {
-                        _markReminderRead(alert.id);
-                        if (alert.kind == 'reminder_due') {
-                          widget.onOpenDue?.call(alert.refId);
-                        } else if (alert.kind == 'reply_received' || failed) {
-                          widget.onOpenCustomer?.call(alert.refId);
-                        } else {
-                          widget.onOpen?.call(alert.refId);
-                        }
-                      },
-                    ),
-                  ),
-                );
-              },
+              itemBuilder: (context, index) =>
+                  _reminderAlertCard(alerts[index], strings),
             ),
       bottomNavigationBar: PharmacyBottomNavigation(
         strings: strings,
@@ -367,6 +278,143 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             );
           }
         },
+      ),
+    );
+  }
+
+  Widget _reminderAlertCard(ReminderAlert alert, AppStrings strings) {
+    final unread = alert.readAt == null;
+    final failed = alert.kind == 'send_failed';
+    final due = alert.kind == 'reminder_due';
+    final reply = alert.kind == 'reply_received';
+    final (icon, iconBg, iconFg) = failed
+        ? (Icons.error_outline, BrandColors.dangerBg, BrandColors.dangerFg)
+        : due
+        ? (
+            Icons.medication_outlined,
+            BrandColors.warningBg,
+            BrandColors.warningFg,
+          )
+        : reply
+        ? (
+            Icons.chat_bubble_outline,
+            BrandColors.successBg,
+            BrandColors.successFg,
+          )
+        : (
+            Icons.notifications_outlined,
+            BrandColors.primarySurface,
+            BrandColors.primary,
+          );
+    void open() {
+      _markReminderRead(alert.id);
+      if (due) {
+        widget.onOpenDue?.call(alert.refId);
+      } else if (reply || failed) {
+        widget.onOpenCustomer?.call(alert.refId);
+      } else {
+        widget.onOpen?.call(alert.refId);
+      }
+    }
+
+    return Card(
+      color: BrandColors.surface,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: unread ? BrandColors.primary : BrandColors.outline,
+        ),
+      ),
+      child: InkWell(
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: iconBg,
+                    child: Icon(icon, size: 20, color: iconFg),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tx(alert.title),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: unread
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: BrandColors.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tx(alert.body),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: BrandColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (unread)
+                    const CircleAvatar(
+                      radius: 4,
+                      backgroundColor: BrandColors.danger,
+                    )
+                  else if (!due && !failed)
+                    const Icon(Icons.chevron_right, color: BrandColors.muted),
+                ],
+              ),
+              if (failed) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton(
+                        style: BrandButtons.main(height: 42),
+                        onPressed: () {
+                          _markReminderRead(alert.id);
+                          widget.onFixNumber?.call(alert.refId);
+                        },
+                        child: Text(tx(strings.fixNumber)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        style: BrandButtons.second(height: 42),
+                        onPressed: () {
+                          _markReminderRead(alert.id);
+                          widget.onCall?.call(alert.refId);
+                        },
+                        child: Text(tx(strings.call)),
+                      ),
+                    ),
+                  ],
+                ),
+              ] else if (due) ...[
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  style: BrandButtons.second(height: 42),
+                  onPressed: open,
+                  child: Text(tx(strings.openRefillsDue)),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

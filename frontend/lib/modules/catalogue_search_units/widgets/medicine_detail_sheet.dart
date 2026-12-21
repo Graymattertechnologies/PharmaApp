@@ -285,10 +285,15 @@ class MedicineDetailSheet extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(tx(label), style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
-        Text(
-          tx(value),
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark),
+        // Long values (composition, manufacturer) wrap instead of overflowing.
+        Flexible(child: Text(tx(label), style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted))),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            tx(value),
+            textAlign: TextAlign.end,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.slateDark),
+          ),
         ),
       ],
     );

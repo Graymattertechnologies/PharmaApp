@@ -114,7 +114,9 @@ void main() {
   ) async {
     await tester.pumpWidget(_host(const CustomersListScreen()));
     await tester.pumpAndSettle();
-    expect(find.text('Customers \u00B7 Telugu'), findsOneWidget);
+    // The title no longer has a fixed "\u00B7 Telugu" after it.
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('Customers')), findsOneWidget);
+    expect(find.textContaining('Telugu'), findsNothing);
     expect(find.byKey(const Key('customer-search')), findsOneWidget);
     expect(find.text('No customers yet'), findsOneWidget);
     expect(find.text('+ Add customer'), findsOneWidget);
@@ -156,8 +158,9 @@ void main() {
         findsNothing,
       );
       expect(find.textContaining('Credit could not load'), findsOneWidget);
-      expect(find.text('₹8,420'), findsOneWidget);
-      expect(find.text('₹23,760'), findsOneWidget);
+      // Money and stock figures are on the Today & reports overview, not here.
+      expect(find.text('₹8,420'), findsNothing);
+      expect(find.text('₹23,760'), findsNothing);
       expect(find.text('All 13'), findsOneWidget);
       expect(find.text('Low stock 1'), findsOneWidget);
     },
@@ -399,24 +402,37 @@ void main() {
     expect(find.text('Telma 40 out of stock'), findsOneWidget);
     expect(find.text('Refill due for Lakshmi'), findsOneWidget);
 
+    expect(find.text('2 things need you, most urgent first.'), findsOneWidget);
+    expect(find.text('All 2'), findsOneWidget);
+
     await tester.tap(find.text('1 Urgent'));
     await tester.pumpAndSettle();
     expect(find.text('Telma 40 out of stock'), findsOneWidget);
     expect(find.text('Refill due for Lakshmi'), findsNothing);
+    // The heading and chips follow the chosen box.
+    expect(find.text('1 urgent tasks. Tap Urgent again to see all.'), findsOneWidget);
+    expect(find.text('All 1'), findsOneWidget);
+    expect(find.text('Refills 1'), findsNothing);
 
     await tester.tap(find.text('1 Soon'));
     await tester.pumpAndSettle();
     expect(find.text('Telma 40 out of stock'), findsNothing);
     expect(find.text('Refill due for Lakshmi'), findsOneWidget);
+    expect(find.text('1 tasks due soon. Tap Soon again to see all.'), findsOneWidget);
+    expect(find.text('Refills 1'), findsOneWidget);
 
     await tester.tap(find.text('0 Routine'));
     await tester.pumpAndSettle();
     expect(find.text('Telma 40 out of stock'), findsNothing);
     expect(find.text('Refill due for Lakshmi'), findsNothing);
     expect(find.text('No tasks in this filter.'), findsOneWidget);
+    expect(find.text('All 0'), findsOneWidget);
 
+    // Tapping the same box again shows everything.
     await tester.tap(find.text('0 Routine'));
     await tester.pumpAndSettle();
+    expect(find.text('2 things need you, most urgent first.'), findsOneWidget);
+    expect(find.text('All 2'), findsOneWidget);
     expect(find.text('Telma 40 out of stock'), findsOneWidget);
     expect(find.text('Refill due for Lakshmi'), findsOneWidget);
   });

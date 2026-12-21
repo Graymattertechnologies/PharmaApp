@@ -13,6 +13,7 @@ import 'data/low_stock_repository.dart';
 import 'data/reconciliation_repository.dart';
 import 'features/dashboard/screens/dashboard_frame.dart';
 import 'features/dashboard/screens/purchases_screen.dart';
+import 'features/dashboard/screens/today_overview_screen.dart';
 import 'features/dashboard/screens/summary_screen.dart';
 import 'features/dashboard/screens/today_screen.dart';
 import 'l10n/app_strings.dart';
@@ -243,15 +244,29 @@ class _PharmacyAppState extends State<PharmacyApp> {
               userRole: ApiSession.user['role']?.toString() ?? '',
               shopId: ApiSession.user['ownerStoreId']?.toString(),
             ),
-            '/inventory': (_) => const Module5InventoryScreen(),
+            // Optional argument: a batch number to open the Batches tab on
+            // (Today's "View batch").
+            '/inventory': (ctx) {
+              final arg = ModalRoute.of(ctx)?.settings.arguments;
+              return Module5InventoryScreen(
+                initialBatchSearch: arg is String && arg.isNotEmpty ? arg : null,
+              );
+            },
             '/m6': (_) => const PharmacyHome(),
             '/expiry': (_) => const ExpiryDashboardScreen(),
             '/low-stock': (_) => const LowStockScreen(),
             '/reconcile': (_) => const ReconciliationScreen(),
-            '/today-dashboard': (ctx) => DashboardHome(
-                  initialTab: ModalRoute.of(ctx)?.settings.arguments as DashboardTab? ??
-                      DashboardTab.today,
-                ),
+            // Home card's heading: today at a glance, with links to the pages below.
+            '/today-overview': (_) => TodayOverviewScreen(storeId: StockStore.idOr('demo-store')),
+            // Home's buttons pass the page to open and show only that page;
+            // with no page given, all three pages are offered as tabs.
+            '/today-dashboard': (ctx) {
+              final page = ModalRoute.of(ctx)?.settings.arguments as DashboardTab?;
+              return DashboardHome(
+                initialTab: page ?? DashboardTab.today,
+                singlePage: page != null,
+              );
+            },
             // Sync status for the whole app (replaces the old M12 home page).
             '/offline-sync': (_) => const SyncStatusScreen(),
             '/support': (_) => const OfflineSyncReliabilityScreen(initialRoute: '/support'),
@@ -306,10 +321,18 @@ class _PharmacyAppState extends State<PharmacyApp> {
 
 /// Hosts the three dashboard tabs, keeping each screen's state alive.
 class DashboardHome extends StatefulWidget {
-  const DashboardHome({super.key, this.initialTab = DashboardTab.today, this.storeId});
+  const DashboardHome({
+    super.key,
+    this.initialTab = DashboardTab.today,
+    this.singlePage = false,
+    this.storeId,
+  });
 
   /// Tab to open on (Home's buttons open Summary or Purchases directly).
   final DashboardTab initialTab;
+
+  /// Show only [initialTab], titled with its name, without the tab row.
+  final bool singlePage;
 
   /// Shop to show; the signed-in shop when not given.
   final String? storeId;
@@ -325,6 +348,31 @@ class _DashboardHomeState extends State<DashboardHome> {
   @override
   Widget build(BuildContext context) {
     final String shop = (DashboardShop.name ?? '').trim();
+    if (widget.singlePage) {
+      final String page = switch (widget.initialTab) {
+        DashboardTab.today => "Today's tasks",
+        DashboardTab.summary => 'Daily summary',
+        DashboardTab.purchases => 'Purchases',
+      };
+      return Scaffold(
+        appBar: AppBar(
+          titleSpacing: 0,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(tx(page), overflow: TextOverflow.ellipsis),
+              if (shop.isNotEmpty)
+                Text(
+                  tx(shop),
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: Colors.white70),
+                ),
+            ],
+          ),
+        ),
+        body: DashboardHost(child: _page(widget.initialTab)),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -383,29 +431,25 @@ class _DashboardHomeState extends State<DashboardHome> {
   Widget _tabs() {
     return IndexedStack(
       index: _tab.index,
-      children: <Widget>[
-        TodayScreen(
-          storeId: _storeId,
-          activeTab: _tab,
-          onTabSelected: (DashboardTab t) => setState(() => _tab = t),
-        ),
-        SummaryScreen(
-          storeId: _storeId,
-          activeTab: _tab,
-          onTabSelected: (DashboardTab t) => setState(() => _tab = t),
-        ),
-        PurchasesScreen(
-          storeId: _storeId,
-          activeTab: _tab,
-          onTabSelected: (DashboardTab t) => setState(() => _tab = t),
-        ),
-      ],
+      children: <Widget>[for (final DashboardTab t in DashboardTab.values) _page(t)],
     );
+  }
+
+  Widget _page(DashboardTab t) {
+    void select(DashboardTab next) => setState(() => _tab = next);
+    return switch (t) {
+      DashboardTab.today => TodayScreen(storeId: _storeId, activeTab: _tab, onTabSelected: select),
+      DashboardTab.summary => SummaryScreen(storeId: _storeId, activeTab: _tab, onTabSelected: select),
+      DashboardTab.purchases => PurchasesScreen(storeId: _storeId, activeTab: _tab, onTabSelected: select),
+    };
   }
 }
 
 class Module5InventoryScreen extends StatefulWidget {
-  const Module5InventoryScreen({super.key});
+  const Module5InventoryScreen({super.key, this.initialBatchSearch});
+
+  /// When set, opens on the Batches tab searched to this batch number.
+  final String? initialBatchSearch;
 
   @override
   State<Module5InventoryScreen> createState() => _Module5InventoryScreenState();
@@ -419,6 +463,8 @@ class _Module5InventoryScreenState extends State<Module5InventoryScreen> {
   void initState() {
     super.initState();
     _inventoryService = InventoryService(initialStoreId: StockStore.id);
+    final batch = widget.initialBatchSearch;
+    if (batch != null) _inventoryService.setSearchQuery(batch);
     _inventoryService.syncAllFromBackend();
   }
 
@@ -436,6 +482,7 @@ class _Module5InventoryScreenState extends State<Module5InventoryScreen> {
       body: InventoryDashboardScreen(
         service: _inventoryService,
         onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+        initialSearch: widget.initialBatchSearch,
       ),
     );
   }

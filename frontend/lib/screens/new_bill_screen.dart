@@ -18,6 +18,7 @@ import '../l10n/strings.dart';
 import '../utils/payments.dart';
 import '../utils/toast.dart';
 import '../widgets/app_shell.dart';
+import '../widgets/bill_saved_dialog.dart';
 import 'bills/bill_detail_screen.dart';
 import '../l10n/catalog.dart';
 
@@ -27,6 +28,23 @@ DateTime? _expiryOf(dynamic raw) {
   final parsed = DateTime.tryParse(raw?.toString() ?? '');
   return parsed == null ? null : DateTime(parsed.year, parsed.month, parsed.day);
 }
+
+/// Rupees taken off a bill of [subtotal] for a discount typed as a percentage.
+/// Rounded to paise, so the screen and the saved bill show the same amount.
+double billDiscountAmount(double subtotal, String percentText) {
+  final percent = (double.tryParse(percentText.trim()) ?? 0).clamp(0, 100);
+  return (subtotal * percent).round() / 100;
+}
+
+/// Lets a percentage be typed: 0 to 100, with up to two decimals.
+final billPercentFormatter = TextInputFormatter.withFunction((before, after) {
+  final text = after.text;
+  if (text.isEmpty) return after;
+  final valid =
+      RegExp(r'^\d*\.?\d{0,2}$').hasMatch(text) &&
+      (double.tryParse(text) ?? 0) <= 100;
+  return valid ? after : before;
+});
 
 /// Turns the stock search result (one row per batch) into what a bill can
 /// use: only batches with stock that have not expired, earliest expiry
@@ -206,7 +224,9 @@ class _NewBillScreenState extends State<NewBillScreen> {
             (line['unitPrice'] as num).toDouble()),
   );
 
-  double get _discountValue => double.tryParse(_discount.text.trim()) ?? 0;
+  /// The discount in rupees, worked out from the percentage typed in. Bills
+  /// are still saved with the rupee amount.
+  double get _discountValue => billDiscountAmount(_subtotal, _discount.text);
   double get _taxPercent => double.tryParse(_tax.text.trim()) ?? 0;
   double get _taxValue => _subtotal * _taxPercent / 100;
   double get _total =>
@@ -480,9 +500,12 @@ class _NewBillScreenState extends State<NewBillScreen> {
           }
           return;
         case 'discount':
-          final value = double.tryParse(argument);
-          if (value != null && value >= 0) {
-            _discount.text = value.toStringAsFixed(0);
+          // Speech may give "20", "20%" or "20 percent".
+          final spoken = argument
+              .replaceFirst(RegExp(r'\s*(%|per\s?cent)$'), '');
+          final value = double.tryParse(spoken);
+          if (value != null && value >= 0 && value <= 100) {
+            _discount.text = spoken;
           }
           return;
         case 'tax':
@@ -513,7 +536,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
           children: [
             const Icon(Icons.mic_none_rounded, color: _darkGreen),
             const SizedBox(width: 8),
-            Text(tx(tr('voiceHelpTitle'))),
+            Expanded(child: Text(tx(tr('voiceHelpTitle')))),
           ],
         ),
         content: SingleChildScrollView(
@@ -553,7 +576,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                 ('/customer Ravi', 'Find a saved customer'),
                 ('/medicine Dolo 650', 'Search stock medicines'),
                 ('/qty 2', 'Set quantity on the last line'),
-                ('/discount 20', 'Set the discount amount'),
+                ('/discount 20', 'Set the discount percentage'),
                 ('/tax 5', 'Set the tax percentage'),
                 ('/help', 'Show these instructions'),
               ])
@@ -721,82 +744,20 @@ class _NewBillScreenState extends State<NewBillScreen> {
         : null;
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(
-          Icons.check_circle_rounded,
-          color: _darkGreen,
-          size: 42,
-        ),
-        title: Text(tx(bill['invoiceNumber']?.toString() ?? 'Bill saved')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Total ₹${total.toStringAsFixed(2)}'
-                ' · Due ₹${due.toStringAsFixed(2)}'
-                '\n${bill['paymentStatus']} · $method',
-                textAlign: TextAlign.center,
-              ),
-              if (billUpi != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  tx(tr('scanToPay')),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  '₹${collectNow.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 20,
-                    color: _darkGreen,
-                  ),
-                ),
-                QrImageView(
-                  data: billUpi,
-                  size: 160,
-                  backgroundColor: Colors.white,
-                  eyeStyle: const QrEyeStyle(
-                    eyeShape: QrEyeShape.square,
-                    color: _darkGreen,
-                  ),
-                ),
-                Text(
-                  tx(_upiId),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(tx('Done')),
-          ),
-          // The saved bill: payments, collect what is due, print the invoice.
-          OutlinedButton.icon(
-            key: const Key('new_bill_view'),
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => BillDetailScreen(billId: bill['id'].toString()),
-                ),
-              );
-            },
-            icon: const Icon(Icons.receipt_long_outlined),
-            label: Text(tx('View bill')),
-          ),
-          FilledButton.icon(
-            onPressed: () => _downloadInvoice(bill, messenger),
-            icon: const Icon(Icons.picture_as_pdf_rounded),
-            label: Text(tx('Invoice PDF')),
-          ),
-        ],
+      builder: (dialogContext) => BillSavedDialog(
+        bill: bill,
+        upiUri: billUpi,
+        upiId: _upiId,
+        // The saved bill: payments, collect what is due, print the invoice.
+        onViewBill: () {
+          Navigator.of(dialogContext).pop();
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => BillDetailScreen(billId: bill['id'].toString()),
+            ),
+          );
+        },
+        onInvoicePdf: () => _downloadInvoice(bill, messenger),
       ),
     );
   }
@@ -1026,7 +987,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
       children: [
         pw.Text(label, style: const pw.TextStyle(fontSize: 9)),
         pw.Text(
-          '₹${amount.toStringAsFixed(2)}',
+          '${amount < 0 ? '-' : ''}₹${amount.abs().toStringAsFixed(2)}',
           style: const pw.TextStyle(fontSize: 9),
         ),
       ],
@@ -1575,6 +1536,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
                 ButtonSegment(value: 'PARTIAL', label: Text(tx('Part'))),
                 ButtonSegment(value: 'CREDIT', label: Text(tx('Udhaar'))),
               ],
+              // No tick: it left too little room and split "Udhaar" in two.
+              showSelectedIcon: false,
               selected: {_paymentStatus},
               onSelectionChanged: (selection) =>
                   setState(() => _paymentStatus = selection.first),
@@ -1592,11 +1555,15 @@ class _NewBillScreenState extends State<NewBillScreen> {
               children: [
                 Expanded(
                   child: TextField(
+                    key: const ValueKey('bill_discount_percent'),
                     controller: _discount,
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [billPercentFormatter],
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      labelText: tx('Discount ₹'),
+                      labelText: tx('Discount %'),
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -1836,15 +1803,19 @@ class _NewBillScreenState extends State<NewBillScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            tx(label),
-            style: TextStyle(
-              fontWeight: strong ? FontWeight.w800 : FontWeight.w500,
-              fontSize: strong ? 16 : 13,
+          // The label gives way (translated labels can be long); the amount stays whole.
+          Flexible(
+            child: Text(
+              tx(label),
+              style: TextStyle(
+                fontWeight: strong ? FontWeight.w800 : FontWeight.w500,
+                fontSize: strong ? 16 : 13,
+              ),
             ),
           ),
+          const SizedBox(width: 12),
           Text(
-            '₹${value.toStringAsFixed(2)}',
+            '${value < 0 ? '−' : ''}₹${value.abs().toStringAsFixed(2)}',
             style: TextStyle(
               fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
               fontSize: strong ? 16 : 13,

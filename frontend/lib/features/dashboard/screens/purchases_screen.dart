@@ -385,6 +385,15 @@ class _LoadingListView extends StatelessWidget {
   }
 }
 
+const List<String> _months = <String>[
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// '2' for whole numbers, '2.5' otherwise.
+String _qty(double q) =>
+    q == q.roundToDouble() ? q.toStringAsFixed(0) : q.toString();
+
 class _TableHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -401,6 +410,7 @@ class _TableHead extends StatelessWidget {
           SizedBox(width: 64, child: Text(tx('Date ↓'), style: style)),
           SizedBox(width: 84, child: Text(tx('Invoice'), style: style)),
           Expanded(child: Text(tx('Supplier'), style: style)),
+          const SizedBox(width: 8),
           Text(tx('Total'), style: style),
         ],
       ),
@@ -421,7 +431,14 @@ class _RegisterRow extends StatelessWidget {
   final bool expanded;
   final VoidCallback onToggle;
 
-  String _date(DateTime? d) => d == null ? '—' : '${d.day} ${d.month}';
+  /// '6 Nov', with the year added when it is not this year ('6 Nov 25').
+  String _date(DateTime? d) {
+    if (d == null) return '—';
+    final String day = '${d.day} ${_months[d.month - 1]}';
+    return d.year == DateTime.now().year
+        ? day
+        : "$day ${(d.year % 100).toString().padLeft(2, '0')}";
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -448,13 +465,16 @@ class _RegisterRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                // Supplier names wrap onto a second line instead of being cut.
                 Expanded(
                   child: Text(
                     tx(row.supplier ?? '—'),
                     style: const TextStyle(fontSize: 12),
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   tx(formatRupees(row.totalPaise)),
                   style: const TextStyle(
@@ -504,65 +524,35 @@ class _ExpandedDetail extends StatelessWidget {
           style: const TextStyle(fontSize: 11, color: secondary),
         ),
         const SizedBox(height: 8),
+        // Each line is two rows so the medicine name always shows in full on
+        // a phone: name and amount, then batch, expiry and quantity.
         if (lines.isNotEmpty) ...<Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(child: Text(tx('Medicine'), style: _head)),
-              SizedBox(width: 64, child: Text(tx('Batch'), style: _head)),
-              SizedBox(width: 72, child: Text(tx('Expiry'), style: _head)),
-              SizedBox(
-                width: 56,
-                child: Text(tx('Qty'), textAlign: TextAlign.end, style: _head),
-              ),
-              SizedBox(
-                width: 72,
-                child: Text(tx('Amount'), textAlign: TextAlign.end, style: _head),
-              ),
-            ],
-          ),
           const Divider(height: 8, color: hairline),
           for (final PurchaseLine l in lines) ...<Widget>[
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Expanded(
                   child: Text(
                     tx(l.medicine),
-                    style: _cell,
-                    overflow: TextOverflow.ellipsis,
+                    style: _cell.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
-                SizedBox(
-                  width: 64,
-                  child: Text(tx(l.batchNo ?? '—'), style: _cell),
-                ),
-                SizedBox(
-                  width: 72,
-                  child: Text(
-                    tx(l.expiryDate == null
-                        ? '—'
-                        : '${l.expiryDate!.month}/${l.expiryDate!.year}'),
-                    style: _cell,
-                  ),
-                ),
-                SizedBox(
-                  width: 56,
-                  child: Text(
-                    tx(l.quantity == null ? '—' : '${l.quantity!}'),
-                    textAlign: TextAlign.end,
-                    style: _cell,
-                  ),
-                ),
-                SizedBox(
-                  width: 72,
-                  child: Text(
-                    tx(l.amountPaise == null ? '—' : formatRupees(l.amountPaise!)),
-                    textAlign: TextAlign.end,
-                    style: _cell,
-                  ),
+                const SizedBox(width: 8),
+                Text(
+                  tx(l.amountPaise == null ? '—' : formatRupees(l.amountPaise!)),
+                  style: _cell.copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
+            Text(
+              tx('Batch ${l.batchNo ?? '—'}  ·  '
+                  'Exp ${l.expiryDate == null ? '—' : '${_months[l.expiryDate!.month - 1]} ${l.expiryDate!.year}'}  ·  '
+                  'Qty ${l.quantity == null ? '—' : _qty(l.quantity!)}'),
+              style: _head.copyWith(fontWeight: FontWeight.w400, fontSize: 11),
+            ),
+            const SizedBox(height: 8),
           ],
         ],
       ],

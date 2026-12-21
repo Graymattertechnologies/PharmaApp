@@ -144,7 +144,7 @@ class InvoiceApiService {
         return const InvoiceUploadResult(
           success: false,
           errorMessage:
-              'No file data available to upload (ఫైల్ డేటా ఖాళీగా ఉంది)',
+              'No file data available to upload',
           statusCode: 400,
         );
       }

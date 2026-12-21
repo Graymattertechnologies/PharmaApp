@@ -414,8 +414,11 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(tx(label), style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
-          Text(tx(value), style: const TextStyle(fontWeight: FontWeight.w600)),
+          Flexible(child: Text(tx(label), style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)))),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(tx(value), textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
         ],
       ),
     );

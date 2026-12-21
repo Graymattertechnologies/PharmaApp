@@ -185,11 +185,13 @@ class TaskStateResponse {
   final String status;
 }
 
-/// One day's confirmed figures. A null figure means 'not known yet', never zero.
+/// One day's figures: confirmed by the owner, or live from the shop's
+/// records ([live]). A null figure means 'not known yet', never zero.
 class DailySummary {
   DailySummary({
     required this.summaryDate,
     required this.confirmed,
+    this.live = false,
     this.note,
     this.confirmedAt,
     this.totalSalesPaise,
@@ -205,6 +207,7 @@ class DailySummary {
         DateTime.tryParse(json['summary_date'] as String? ?? '') ??
         DateTime.now(),
     confirmed: json['confirmed'] as bool? ?? false,
+    live: json['live'] as bool? ?? false,
     note: json['note'] as String?,
     confirmedAt: DateTime.tryParse(json['confirmed_at'] as String? ?? ''),
     totalSalesPaise: (json['total_sales_paise'] as num?)?.toInt(),
@@ -218,6 +221,7 @@ class DailySummary {
 
   final DateTime summaryDate;
   final bool confirmed;
+  final bool live;
   final String? note;
   final DateTime? confirmedAt;
   final int? totalSalesPaise;

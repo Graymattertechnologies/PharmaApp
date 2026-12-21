@@ -86,7 +86,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        tx('Document Preview (పత్రం ప్రివ్యూ)'),
+                        tx('Document Preview'),
                         style: TextStyle(
                           color: CareStockColors.ink,
                           fontSize: 15,
@@ -206,7 +206,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                               size: 16,
                             ),
                             label: Text(
-                              tx('Change (మార్చండి)'),
+                              tx('Change'),
                               style: TextStyle(fontSize: 11),
                             ),
                             style: TextButton.styleFrom(
@@ -226,7 +226,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                       key: const Key('preview_supplier_input'),
                       controller: _supplierController,
                       decoration: InputDecoration(
-                        labelText: tx('Supplier / Distributor (డిస్ట్రిబ్యూటర్ పేరు - ఐచ్ఛికం)'),
+                        labelText: tx('Supplier / Distributor (optional)'),
                         labelStyle: const TextStyle(fontSize: 12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -239,7 +239,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                       key: const Key('preview_invoice_num_input'),
                       controller: _invoiceNumController,
                       decoration: InputDecoration(
-                        labelText: tx('Invoice Number (బిల్లు నంబర్ - ఐచ్ఛికం)'),
+                        labelText: tx('Invoice Number (optional)'),
                         labelStyle: const TextStyle(fontSize: 12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -258,18 +258,18 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: CareStockColors.line),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.shield_outlined,
                             color: CareStockColors.matcha,
                             size: 18,
                           ),
-                          SizedBox(width: 8),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'అప్‌లోడ్ చేసిన తర్వాత డ్రాఫ్ట్ మాత్రమే సృష్టించబడుతుంది; స్టాక్ మారదు.',
-                              style: TextStyle(
+                              tx('Uploading only creates a draft. Stock does not change.'),
+                              style: const TextStyle(
                                 fontSize: 11,
                                 color: CareStockColors.ink,
                               ),
@@ -296,7 +296,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        child: Text(tx('Cancel (రద్దు)')),
+                        child: Text(tx('Cancel')),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -323,7 +323,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                           size: 18,
                         ),
                         label: Text(
-                          tx('Upload (అప్‌లోడ్)'),
+                          tx('Upload'),
                           style: TextStyle(
                             color: CareStockColors.ink,
                             fontWeight: FontWeight.bold,
@@ -376,7 +376,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
           ),
           const SizedBox(height: 4),
           Text(
-            '${item.sourceLabelTelugu} • ${item.formattedSize}',
+            '${tx(item.sourceLabel)} • ${item.formattedSize}',
             style: const TextStyle(fontSize: 11, color: CareStockColors.muted),
           ),
           if (item.sourceType == InvoiceSourceType.pdfDocument) ...[

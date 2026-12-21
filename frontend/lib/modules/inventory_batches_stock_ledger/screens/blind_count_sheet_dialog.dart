@@ -49,9 +49,8 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
     final qty = double.tryParse(qtyText);
 
     if (batchNum.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tx('Please enter batch number')), backgroundColor: Colors.red),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tx('Please enter batch number')), backgroundColor: Colors.red));
       return;
     }
     if (qty == null || qty < 0) {
@@ -91,6 +90,7 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
     final products = invService.catalogueProducts;
 
     return Dialog(
+      insetPadding: const EdgeInsets.all(16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640, maxHeight: 780),
@@ -117,10 +117,7 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                       children: [
                         Text(
                           tx('Blind Physical Count Sheet'),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
                         ),
                         Text(
                           tx(widget.auditSession.title),
@@ -129,44 +126,43 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                       ],
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
+                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).pop()),
                 ],
               ),
               const SizedBox(height: 12),
 
-              // Blind Count Information Alert
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.blue.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue.shade200),
-                ),
-                child: Row(
+              // Everything between the title and the buttons scrolls, so it fits
+              // small phones and stays usable with the keyboard open.
+              Expanded(
+                child: ListView(
                   children: [
-                    const Icon(Icons.visibility_off, color: Colors.blue, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        tx('Blind Audit Active: Expected book quantities are hidden to eliminate counter bias and ensure compliance.'),
-                        style: TextStyle(fontSize: 12, color: Colors.blue.shade900),
+                    // Blind Count Information Alert
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.blue.shade200),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.visibility_off, color: Colors.blue, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              tx(
+                                'Blind Audit Active: Expected book quantities are hidden to eliminate counter bias and ensure compliance.',
+                              ),
+                              style: TextStyle(fontSize: 12, color: Colors.blue.shade900),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const Divider(height: 24),
-
-              // Entry Form
-              Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: DropdownButtonFormField<String>(
+                    const SizedBox(height: 20),
+                    DropdownButtonFormField<String>(
                       value: _selectedProductId,
+                      isExpanded: true,
                       decoration: InputDecoration(
                         labelText: tx('Product *'),
                         border: OutlineInputBorder(),
@@ -186,45 +182,40 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                         if (val != null) setState(() => _selectedProductId = val);
                       },
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: _batchController,
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: InputDecoration(
-                        labelText: tx('Batch / Lot *'),
-                        hintText: tx('e.g. DL-24A01'),
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                      ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _batchController,
+                            textCapitalization: TextCapitalization.characters,
+                            decoration: InputDecoration(
+                              labelText: tx('Batch / Lot *'),
+                              hintText: tx('e.g. DL-24A01'),
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _qtyController,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: InputDecoration(
+                              labelText: tx('Count Qty *'),
+                              hintText: tx('Units'),
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: _qtyController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(
-                        labelText: tx('Count Qty *'),
-                        hintText: tx('Units'),
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: DropdownButtonFormField<DiscrepancyReasonEnum>(
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<DiscrepancyReasonEnum>(
                       value: _selectedReason,
+                      isExpanded: true,
                       decoration: InputDecoration(
                         labelText: tx('Reason (if variance)'),
                         border: OutlineInputBorder(),
@@ -233,106 +224,114 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                       items: DiscrepancyReasonEnum.values.map((r) {
                         return DropdownMenuItem(
                           value: r,
-                          child: Text(tx(r.label), style: const TextStyle(fontSize: 12)),
+                          child: Text(
+                            tx(r.label),
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12),
+                          ),
                         );
                       }).toList(),
                       onChanged: (val) {
                         if (val != null) setState(() => _selectedReason = val);
                       },
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 3,
-                    child: TextField(
-                      controller: _notesController,
-                      decoration: InputDecoration(
-                        labelText: tx('Notes'),
-                        hintText: tx('Damaged packaging, etc.'),
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: BrandColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    ),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: Text(tx('Add')),
-                    onPressed: _addStagedItem,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Staged items list
-              Text(
-                tx('Staged Physical Counts (${_stagedItems.length}):'),
-                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 6),
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.shade300),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: _stagedItems.isEmpty
-                      ? Center(
-                          child: Text(
-                            tx('No items counted in this batch yet.\nEnter product, lot number, and quantity above.'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _notesController,
+                            decoration: InputDecoration(
+                              labelText: tx('Notes'),
+                              hintText: tx('Damaged packaging, etc.'),
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                            ),
                           ),
-                        )
-                      : ListView.separated(
-                          itemCount: _stagedItems.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (ctx, idx) {
-                            final it = _stagedItems[idx];
-                            return ListTile(
-                              dense: true,
-                              leading: CircleAvatar(
-                                radius: 14,
-                                backgroundColor: BrandColors.primary,
-                                child: Text(
-                                  '${idx + 1}',
-                                  style: TextStyle(fontSize: 11, color: BrandColors.primary),
-                                ),
-                              ),
-                              title: Text(
-                                '${it['product_name']} (${it['batch_number']})',
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                              ),
-                              subtitle: Text(
-                                'Counted: ${it['counted_quantity']} units | Reason: ${it['discrepancy_reason']}',
-                                style: TextStyle(fontSize: 11, color: Colors.grey[600]),
-                              ),
-                              trailing: IconButton(
-                                icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                                onPressed: () {
-                                  setState(() => _stagedItems.removeAt(idx));
-                                },
-                              ),
-                            );
-                          },
                         ),
+                        const SizedBox(width: 8),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: BrandColors.primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                          ),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: Text(tx('Add')),
+                          onPressed: _addStagedItem,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Staged items list
+                    Text(
+                      tx('Staged Physical Counts (${_stagedItems.length}):'),
+                      style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade300),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: _stagedItems.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+                              child: Text(
+                                tx(
+                                  'No items counted in this batch yet.\nEnter product, lot number, and quantity above.',
+                                ),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: _stagedItems.length,
+                              separatorBuilder: (_, __) => const Divider(height: 1),
+                              itemBuilder: (ctx, idx) {
+                                final it = _stagedItems[idx];
+                                return ListTile(
+                                  dense: true,
+                                  leading: CircleAvatar(
+                                    radius: 14,
+                                    backgroundColor: BrandColors.primary,
+                                    child: Text(
+                                      '${idx + 1}',
+                                      style: TextStyle(fontSize: 11, color: BrandColors.primary),
+                                    ),
+                                  ),
+                                  title: Text(
+                                    '${it['product_name']} (${it['batch_number']})',
+                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                  ),
+                                  subtitle: Text(
+                                    'Counted: ${it['counted_quantity']} units | Reason: ${it['discrepancy_reason']}',
+                                    style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                                  ),
+                                  trailing: IconButton(
+                                    icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                                    onPressed: () {
+                                      setState(() => _stagedItems.removeAt(idx));
+                                    },
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
                 ),
               ),
 
               const Divider(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 12,
+                runSpacing: 4,
                 children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(tx('Cancel')),
-                  ),
-                  const SizedBox(width: 12),
+                  TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tx('Cancel'))),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.green,
@@ -340,18 +339,21 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     ),
                     icon: _isSubmitting
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          )
                         : const Icon(Icons.cloud_upload, size: 18),
-                    label: Text(tx(_isSubmitting ? 'Submitting...' : tx('Submit Physical Counts (${_stagedItems.length})'))),
+                    label: Text(
+                      tx(_isSubmitting ? 'Submitting...' : tx('Submit Physical Counts (${_stagedItems.length})')),
+                    ),
                     onPressed: (_isSubmitting || _stagedItems.isEmpty)
                         ? null
                         : () async {
                             setState(() => _isSubmitting = true);
 
-                            final res = await invService.recordAuditCountsAsync(
-                              widget.auditSession.id,
-                              _stagedItems,
-                            );
+                            final res = await invService.recordAuditCountsAsync(widget.auditSession.id, _stagedItems);
 
                             if (mounted) {
                               setState(() => _isSubmitting = false);
@@ -359,16 +361,17 @@ class _BlindCountSheetDialogState extends State<BlindCountSheetDialog> {
                                 Navigator.of(context).pop(res);
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(tx('Recorded ${_stagedItems.length} counts. Discrepancies: ${res.discrepancyCount}')),
+                                    content: Text(
+                                      tx(
+                                        'Recorded ${_stagedItems.length} counts. Discrepancies: ${res.discrepancyCount}',
+                                      ),
+                                    ),
                                     backgroundColor: Colors.green,
                                   ),
                                 );
                               } else {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(tx('Failed to submit counts')),
-                                    backgroundColor: Colors.red,
-                                  ),
+                                  SnackBar(content: Text(tx('Failed to submit counts')), backgroundColor: Colors.red),
                                 );
                               }
                             }

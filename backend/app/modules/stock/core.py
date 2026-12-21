@@ -628,12 +628,24 @@ async def summary(conn: Any, store_id: str) -> dict:
     today = _today()
     soon = today + timedelta(days=EXPIRY_WARNING_DAYS)
     later = today + timedelta(days=90)
+    # Expiry counts batches that still hold stock, like the Expiry page: a batch
+    # that was sold out or disposed of has nothing left to expire.
+    stocked = [i for i in items if i["quantity"] > 0]
+    # Low stock counts medicines, like the Low stock page: unexpired stock across
+    # all of a medicine's batches at or below its reorder level.
+    sellable: dict[str, int] = {}
+    reorder: dict[str, int] = {}
+    for i in items:
+        pid = i["product_id"]
+        fresh = i["expiry_date"].date() >= today
+        sellable[pid] = sellable.get(pid, 0) + (i["quantity"] if fresh and i["quantity"] > 0 else 0)
+        reorder[pid] = max(reorder.get(pid, 0), i["reorder_level"])
     return {
         "totalItems": len(items),
         "totalUnits": sum(i["quantity"] for i in items),
-        "lowStock": sum(1 for i in items if i["quantity"] <= i["reorder_level"]),
-        "expiring30": sum(1 for i in items if i["expiry_date"].date() < soon),
-        "expiring90": sum(1 for i in items if i["expiry_date"].date() < later),
+        "lowStock": sum(1 for pid, qty in sellable.items() if qty <= reorder[pid]),
+        "expiring30": sum(1 for i in stocked if i["expiry_date"].date() < soon),
+        "expiring90": sum(1 for i in stocked if i["expiry_date"].date() < later),
         "stockValue": round(sum(i["quantity"] * i["selling_price"] for i in items), 2),
     }
 

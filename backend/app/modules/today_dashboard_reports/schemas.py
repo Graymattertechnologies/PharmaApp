@@ -85,10 +85,16 @@ class SnoozeRequest(BaseModel):
 
 
 class DailySummary(BaseModel):
-    """One day's confirmed figures. None always means 'not known', never zero."""
+    """One day's figures: confirmed, or live from the shop's records.
+
+    None always means 'not known', never zero.
+    """
 
     summary_date: date
     confirmed: bool
+    # True when the figures were computed from the shop's records just now
+    # (the day is not confirmed); they can still change as the shop works.
+    live: bool = False
     note: str | None = None
     confirmed_at: datetime | None = None
     total_sales_paise: int | None = None

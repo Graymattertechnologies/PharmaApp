@@ -160,7 +160,19 @@ class _TodayScreenState extends State<TodayScreen> {
     }
   }
 
-  void _onPrimaryAction(Task task) {
+  Future<void> _onPrimaryAction(Task task) async {
+    if (task.action.type == 'view_batch') {
+      // Open Stock & batches on the Batches tab, searched to this batch.
+      final String? batchNo =
+          Uri.tryParse(task.action.target)?.queryParameters['batch'];
+      await Navigator.of(context).pushNamed(
+        '/inventory',
+        arguments: (batchNo != null && batchNo.isNotEmpty) ? batchNo : null,
+      );
+      // Stock may have changed there (disposed, returned, adjusted).
+      _reload();
+      return;
+    }
     // Deep links to owning modules arrive with Member 3/4/7/10 screens.
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -409,16 +421,28 @@ class _DataView extends StatelessWidget {
     final int total =
         data.counts.urgent + data.counts.soon + data.counts.routine;
     final bool fullyEmpty = failed.isEmpty && total == 0;
-    final String subtitle = fullyEmpty
-        ? 'Nothing needs you right now.'
-        : tx('$total things need you, most urgent first.');
-
     List<Task> tasks = data.tasks;
     // Buttons carry the display label ('Urgent'); tasks carry the API value
     // ('urgent'), so compare case-insensitively or the filter never matches.
     final String? urgencyKey = urgencyFilter?.toLowerCase();
     if (urgencyKey != null) {
       tasks = tasks.where((Task t) => t.urgency == urgencyKey).toList();
+    }
+    // The heading and the category chips follow the chosen Urgent / Soon /
+    // Routine box, so picking one visibly changes the page.
+    final List<Task> urgencyTasks = tasks;
+    final int shown = urgencyTasks.length;
+    final String subtitle;
+    if (fullyEmpty) {
+      subtitle = 'Nothing needs you right now.';
+    } else if (urgencyKey == 'urgent') {
+      subtitle = tx('$shown urgent tasks. Tap Urgent again to see all.');
+    } else if (urgencyKey == 'soon') {
+      subtitle = tx('$shown tasks due soon. Tap Soon again to see all.');
+    } else if (urgencyKey == 'routine') {
+      subtitle = tx('$shown routine tasks. Tap Routine again to see all.');
+    } else {
+      subtitle = tx('$total things need you, most urgent first.');
     }
     if (categoryFilter != null) {
       tasks = tasks.where((Task t) => t.category == categoryFilter).toList();
@@ -436,7 +460,7 @@ class _DataView extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         Text(
-          tx('Today'),
+          tx("Today's tasks"),
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 4),
@@ -454,13 +478,12 @@ class _DataView extends StatelessWidget {
           onSelect: onUrgencyFilter,
         ),
 
-        const SizedBox(height: 12),
-        _GlanceRow(glance: data.glance),
-
+        // Money and stock figures live on the Today & reports overview; this
+        // page is only the task list.
         const SizedBox(height: 12),
         _CategoryChips(
-          tasks: data.tasks,
-          total: total,
+          tasks: urgencyTasks,
+          total: urgencyKey == null ? total : shown,
           selected: categoryFilter,
           onSelect: onCategoryFilter,
         ),
@@ -515,7 +538,7 @@ class _PartialBanner extends StatelessWidget {
         children: <Widget>[
           Expanded(
             child: Text(
-              tx('$names could not load, so those tasks and some totals are missing.'),
+              tx('$names could not load, so those tasks are missing.'),
               style: const TextStyle(fontSize: 12, color: _ink),
             ),
           ),
@@ -602,62 +625,6 @@ class _UrgencyBar extends StatelessWidget {
   }
 }
 
-class _GlanceRow extends StatelessWidget {
-  const _GlanceRow({required this.glance});
-
-  final Glance glance;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget cell(String value, String label) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            tx(value),
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-          ),
-          Text(tx(label), style: const TextStyle(fontSize: 10, color: _muted)),
-        ],
-      ),
-    );
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: _hairline),
-          bottom: BorderSide(color: _hairline),
-        ),
-      ),
-      child: Row(
-        children: <Widget>[
-          cell(
-            glance.expiring30DaysValuePaise == null
-                ? '—'
-                : formatRupees(glance.expiring30DaysValuePaise!),
-            'expiring in 30 days',
-          ),
-          Container(width: 1, height: 40, color: _hairline),
-          cell(
-            glance.itemsBelowMinimum == null
-                ? '—'
-                : tx('${glance.itemsBelowMinimum} items'),
-            'below minimum',
-          ),
-          Container(width: 1, height: 40, color: _hairline),
-          cell(
-            glance.creditToCollectPaise == null
-                ? '—'
-                : formatRupees(glance.creditToCollectPaise!),
-            'credit to collect',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 String _categoryLabel(String key) => switch (key) {
   'close' => 'Daily close',
   'expiry' => 'Expiry',
@@ -687,6 +654,11 @@ class _CategoryChips extends StatelessWidget {
     final Map<String, int> counts = <String, int>{};
     for (final Task t in tasks) {
       counts[t.category] = (counts[t.category] ?? 0) + 1;
+    }
+    // Keep the chosen category chip visible (at 0) when the urgency box
+    // leaves none of it, so it can still be tapped off.
+    if (selected != null) {
+      counts.putIfAbsent(selected!, () => 0);
     }
     Iterable<Widget> chipFor(String? key, String label, int count) sync* {
       final bool active = selected == key;

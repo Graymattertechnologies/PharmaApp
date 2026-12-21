@@ -625,6 +625,14 @@ class SegregateExpiredRequest(BaseModel):
     actor_id: Optional[str] = Field(None, max_length=128)
 
 
+class DisposeQuarantinedRequest(BaseModel):
+    """Request payload to record that a batch's quarantined stock was thrown away."""
+    model_config = ConfigDict(extra="ignore")
+
+    idempotency_key: str = Field(..., min_length=1, max_length=128, description="Unique transaction key")
+    actor_id: Optional[str] = Field(None, max_length=128)
+
+
 class ReturnToSupplierRequest(BaseModel):
     """Request payload to initiate a supplier return for near-expiry or expired medicine lots."""
     model_config = ConfigDict(extra="ignore")
@@ -635,6 +643,7 @@ class ReturnToSupplierRequest(BaseModel):
     reason: str = Field(..., min_length=1, max_length=512, description="Reason for returning stock")
     supplier_invoice_reference: Optional[str] = Field(None, max_length=128, description="Original inward purchase invoice #")
     credit_note_reference: Optional[str] = Field(None, max_length=128, description="Supplier credit note #")
+    from_quarantine: bool = Field(False, description="Return stock waiting in quarantine instead of the batch's active stock")
     idempotency_key: str = Field(..., min_length=1, max_length=128, description="Unique transaction key")
     actor_id: Optional[str] = Field(None, max_length=128)
 
