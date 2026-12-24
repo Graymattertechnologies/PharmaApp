@@ -37,6 +37,15 @@ if _has_sqlalchemy:
 warnings.filterwarnings("ignore", message=".*Using `httpx` with `starlette.testclient` is deprecated.*")
 
 
+@pytest.fixture(autouse=True)
+def _never_send_bills_to_gemini(monkeypatch):
+    """backend/.env may hold a real key; tests must not send anything with it."""
+    from app.modules.purchase_invoice_scanning import gemini_reader, ocr_providers
+
+    monkeypatch.setattr(gemini_reader, "gemini_key", lambda: "")
+    monkeypatch.setattr(ocr_providers, "gemini_key", lambda: "")
+
+
 class FakeUdhaar:
     def __init__(self) -> None:
         self.balances: dict[tuple[str, str], float] = {}

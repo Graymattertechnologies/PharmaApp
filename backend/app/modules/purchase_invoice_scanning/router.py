@@ -187,7 +187,7 @@ async def upload_purchase_invoice(
                         "invoice_id": t_inv.get("id"),
                     },
                 )
-        existing_inv = await find_duplicate_invoice(pool, store_id, supplier_id, invoice_number)
+        existing_inv = await find_duplicate_invoice(pool, store_id, supplier_id, invoice_number, invoice_date=parsed_date)
         if existing_inv:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -279,7 +279,7 @@ async def create_manual_purchase_invoice(
     supplier_id = getattr(invoice_data, "supplier_id", None) or invoice_data.supplier_name
 
     existing = await find_duplicate_invoice(
-        pool, store_id, supplier_id, invoice_data.invoice_number
+        pool, store_id, supplier_id, invoice_data.invoice_number, invoice_date=invoice_data.invoice_date
     )
     if existing:
         raise HTTPException(
@@ -453,6 +453,7 @@ def _build_invoice_response(invoice: dict[str, Any]) -> PurchaseInvoiceResponse:
         items=items,
         file_path=invoice.get("ocr_image_url"),
         ocr_provider_used=invoice.get("ocr_provider_used"),
+        review_notes=invoice.get("review_notes") or [],
         created_at=created_at or datetime.now().astimezone(),
         updated_at=invoice.get("updated_at") or created_at or datetime.now().astimezone(),
     )
@@ -632,6 +633,7 @@ async def process_purchase_invoice_ocr(
         t["payment_status"] = "REVIEW_REQUIRED"
         t["items"] = raw_items
         t["ocr_provider_used"] = parsed_data.get("_provider_used")
+        t["review_notes"] = parsed_data.get("_review_notes") or []
         return _build_invoice_response(t)
 
     # Fallback for already saved DB invoices
@@ -753,7 +755,7 @@ async def update_purchase_invoice_draft(
         supplier_ref = merged_data.get("supplier_id") or merged_data.get("supplier_name")
         inv_num = merged_data.get("invoice_number")
         if supplier_ref and inv_num:
-            dup = await find_duplicate_invoice(pool, store_id, supplier_ref, inv_num)
+            dup = await find_duplicate_invoice(pool, store_id, supplier_ref, inv_num, invoice_date=merged_data.get("invoice_date"))
             if dup:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
@@ -893,7 +895,7 @@ async def confirm_purchase_invoice(
         supplier_ref = temp_data.get("supplier_id") or temp_data.get("supplier_name")
         inv_num = temp_data.get("invoice_number")
         if supplier_ref and inv_num:
-            dup = await find_duplicate_invoice(pool, store_id, supplier_ref, inv_num)
+            dup = await find_duplicate_invoice(pool, store_id, supplier_ref, inv_num, invoice_date=temp_data.get("invoice_date"))
             if dup:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
@@ -979,6 +981,7 @@ async def confirm_purchase_invoice(
         invoice.get("supplier_id"),
         invoice.get("invoice_number"),
         exclude_id=invoice_id,
+        invoice_date=invoice.get("invoice_date"),
     )
     if dup:
         raise HTTPException(
@@ -1054,6 +1057,15 @@ async def post_confirmed_invoice_to_inventory(
             detail={
                 "code": "INVOICE_NOT_CONFIRMED",
                 "message": "Only CONFIRMED invoices can be posted to inventory.",
+            },
+        )
+
+    if invoice.get("ocr_image_url") and not invoice.get("stock_posted_at"):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "BILL_NOT_CHECKED",
+                "message": "Open this scanned bill, check it and approve it to add its stock.",
             },
         )
 

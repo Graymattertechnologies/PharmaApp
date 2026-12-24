@@ -29,10 +29,13 @@ class _CentralSupplierLedgerScreenState
   CentralSupplierLedgerModel? _ledger;
 
   // Reports tab state
-  int _reportType = 0; // 0: Outstanding Invoices, 1: Overdue, 2: Payment History
+  // 0: Outstanding invoices, 1: Overdue, 2: Payment history, 3: Advances
+  int _reportType = 0;
   List<SupplierPayableInvoiceModel> _invoiceReport = const [];
   List<SupplierPaymentModel> _paymentReport = const [];
+  CentralSupplierLedgerModel? _advanceReport;
   bool _loadingReport = false;
+  String? _reportError;
 
   @override
   void initState() {
@@ -92,9 +95,26 @@ class _CentralSupplierLedgerScreenState
   }
 
   Future<void> _loadReport() async {
-    setState(() => _loadingReport = true);
+    setState(() {
+      _loadingReport = true;
+      _reportError = null;
+    });
     try {
-      if (_reportType == 2) {
+      if (_reportType == 3) {
+        final advances = await _api.fetchAdvancesReport();
+        if (!mounted) return;
+        setState(() {
+          _advanceReport = advances;
+          _loadingReport = false;
+        });
+      } else if (_reportType == 1) {
+        final overdue = await _api.fetchOverdueInvoicesReport();
+        if (!mounted) return;
+        setState(() {
+          _invoiceReport = overdue;
+          _loadingReport = false;
+        });
+      } else if (_reportType == 2) {
         final pays = await _api.fetchPaymentHistoryReport();
         if (!mounted) return;
         setState(() {
@@ -102,18 +122,19 @@ class _CentralSupplierLedgerScreenState
           _loadingReport = false;
         });
       } else {
-        final invs = await _api.fetchOutstandingInvoicesReport(
-          overdueOnly: _reportType == 1,
-        );
+        final invs = await _api.fetchOutstandingInvoicesReport();
         if (!mounted) return;
         setState(() {
           _invoiceReport = invs;
           _loadingReport = false;
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _loadingReport = false);
+      setState(() {
+        _loadingReport = false;
+        _reportError = e.toString();
+      });
     }
   }
 
@@ -412,24 +433,51 @@ class _CentralSupplierLedgerScreenState
   Widget _buildReportsTab() {
     return Column(
       children: [
+        // Chips wrap onto a second line on small phones.
         Padding(
-          padding: const EdgeInsets.all(12),
-          child: SegmentedButton<int>(
-            segments: [
-              ButtonSegment(value: 0, label: Text(tx('Outstanding'))),
-              ButtonSegment(value: 1, label: Text(tx('Overdue'))),
-              ButtonSegment(value: 2, label: Text(tx('Payments'))),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final (value, label) in const [
+                (0, 'Outstanding'),
+                (1, 'Overdue'),
+                (2, 'Payments'),
+                (3, 'Advances'),
+              ])
+                ChoiceChip(
+                  key: Key('ledger_report_$value'),
+                  label: Text(tx(label)),
+                  selected: _reportType == value,
+                  onSelected: (_) {
+                    if (_reportType == value) return;
+                    setState(() => _reportType = value);
+                    _loadReport();
+                  },
+                ),
             ],
-            selected: {_reportType},
-            onSelectionChanged: (sel) {
-              setState(() => _reportType = sel.first);
-              _loadReport();
-            },
           ),
         ),
         Expanded(
           child: _loadingReport
               ? const Center(child: CircularProgressIndicator())
+              : _reportError != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(tx('Could not load this report.'), textAlign: TextAlign.center),
+                            const SizedBox(height: 8),
+                            OutlinedButton(onPressed: _loadReport, child: Text(tx('Try again'))),
+                          ],
+                        ),
+                      ),
+                    )
+              : _reportType == 3
+                  ? _buildAdvancesReport()
               : _reportType == 2
                   ? _paymentReport.isEmpty
                       ? Center(child: Text(tx('No supplier payments yet.')))
@@ -453,7 +501,9 @@ class _CentralSupplierLedgerScreenState
                         )
                   : _invoiceReport.isEmpty
                       ? Center(
-                          child: Text(tx('No matching outstanding invoices.')),
+                          child: Text(tx(_reportType == 1
+                              ? 'No supplier bills are past their due date.'
+                              : 'No matching outstanding invoices.')),
                         )
                       : ListView.builder(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -466,7 +516,9 @@ class _CentralSupplierLedgerScreenState
                                   '${inv.supplierName} — ${inv.invoiceNumber}',
                                 ),
                                 subtitle: Text(
-                                  'Date: ${inv.invoiceDate} • Due: ${inv.dueDate ?? '-'}',
+                                  inv.isOverdue && inv.daysOverdue > 0
+                                      ? tx('Due ${inv.dueDate ?? '-'} • ${inv.daysOverdue} days overdue')
+                                      : tx('Date: ${inv.invoiceDate} • Due: ${inv.dueDate ?? '-'}'),
                                 ),
                                 trailing: Text(
                                   tx(_fmt(inv.outstandingAmount)),
@@ -482,6 +534,56 @@ class _CentralSupplierLedgerScreenState
                           },
                         ),
         ),
+      ],
+    );
+  }
+
+  /// Suppliers you paid ahead of their bills: the advance waits to be used
+  /// against their next bill.
+  Widget _buildAdvancesReport() {
+    final report = _advanceReport;
+    final suppliers = [...?report?.suppliers]
+      ..sort((a, b) => b.availableAdvance.compareTo(a.availableAdvance));
+    if (report == null || suppliers.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            tx('No supplier holds an advance. Money paid ahead of a bill shows here.'),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            tx('${suppliers.length} suppliers hold ${_fmt(report.totalAvailableAdvance)} in advance'),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
+        for (final sup in suppliers)
+          Card(
+            child: ListTile(
+              title: Text(tx(sup.supplierName)),
+              subtitle: Text(
+                sup.grossOutstandingPayable > 0
+                    ? tx('Still owed on bills: ${_fmt(sup.grossOutstandingPayable)}')
+                    : tx('No unpaid bills'),
+              ),
+              trailing: Text(
+                _fmt(sup.availableAdvance),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.indigo.shade700,
+                ),
+              ),
+              onTap: () => _openSupplierLedger(sup),
+            ),
+          ),
       ],
     );
   }

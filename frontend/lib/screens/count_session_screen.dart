@@ -306,7 +306,11 @@ class _CountSessionScreenState extends State<CountSessionScreen> {
       return;
     }
     await _run(() async {
-      await _repo.submit(widget.sessionId);
+      // Already submitted (an earlier try stopped before approving): only
+      // approve. Submitting again is refused by the server.
+      if (_recon!.status == ReconStatus.inProgress) {
+        await _repo.submit(widget.sessionId);
+      }
       await _repo.approve(widget.sessionId);
       await _load();
       if (mounted) {

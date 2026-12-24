@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../../core/offline/offline_sync.dart';
 import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
@@ -269,6 +270,9 @@ class InventoryService extends ChangeNotifier {
           )
           .timeout(const Duration(seconds: 6));
       final responseBody = response.body;
+      // Kept on the device to send later: apply it on screen with the
+      // offline fallback below (the saved copy syncs by itself).
+      if (OfflineSync.wasQueued(response)) return null;
       if (response.statusCode == 201 || response.statusCode == 200) {
         return jsonDecode(responseBody);
       } else {

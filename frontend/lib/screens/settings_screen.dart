@@ -8,6 +8,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../api_session.dart';
 import '../core/widgets/module_drawer.dart';
+import '../core/alerts/alert_center.dart';
 import '../l10n/strings.dart';
 import '../utils/payments.dart';
 import '../utils/plans.dart';
@@ -43,8 +44,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _newPasswordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _isLoading = false;
-  bool _notificationsEnabled = ApiSession.notificationsEnabled;
-  bool _notificationSoundsEnabled = ApiSession.notificationSoundsEnabled;
   bool _obscurePassword = true;
   String? _error;
   List<dynamic> _sessions = [];
@@ -507,11 +506,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 const Icon(Icons.qr_code_2_rounded, color: Color(0xFF0B4F3A)),
                 const SizedBox(width: 10),
-                Text(
-                  tx(tr('paymentSettings')),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                Expanded(
+                  child: Text(
+                    tx(tr('paymentSettings')),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -749,6 +750,89 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return null;
   }
 
+  /// Kinds of alerts that can be turned off one by one.
+  static const Map<String, String> _alertKinds = {
+    'bills': 'Bills',
+    'payments': 'Payments',
+    'udhaar': 'Udhaar',
+    'stock': 'Stock updates',
+    'lowStock': 'Low stock',
+    'expiry': 'Expiry',
+    'refills': 'Refills',
+    'support': 'Support tickets',
+  };
+
+  /// Shows the switch at its new place at once; it goes back, with a message,
+  /// when the account could not be updated.
+  Future<void> _changeAlerts(Future<bool> change) async {
+    setState(() {});
+    final saved = await change;
+    if (!mounted) return;
+    setState(() {});
+    if (!saved) AppToast.show(context, 'Could not save. Please try again.', success: false);
+  }
+
+  Future<void> _changePopups(bool on) async {
+    final allowed = await AlertCenter.instance.setPopups(on);
+    if (!mounted) return;
+    setState(() {});
+    if (!allowed) {
+      AppToast.show(
+        context,
+        'The browser is blocking pop-ups from this app. Allow notifications in its site settings.',
+        success: false,
+      );
+    }
+  }
+
+  List<Widget> _alertSwitches() {
+    final on = ApiSession.notificationsEnabled;
+    return [
+      SwitchListTile(
+        key: const Key('settings_alerts'),
+        secondary: const Icon(Icons.notifications_outlined),
+        title: Text(tx(tr('notifications'))),
+        subtitle: Text(tx('Show in-app activity notifications')),
+        value: on,
+        onChanged: (v) => _changeAlerts(ApiSession.changeAlertSettings(enabled: v)),
+      ),
+      SwitchListTile(
+        key: const Key('settings_alert_sounds'),
+        secondary: const Icon(Icons.volume_up_outlined),
+        title: Text(tx(tr('notificationSounds'))),
+        value: ApiSession.notificationSoundsEnabled,
+        onChanged: on ? (v) => _changeAlerts(ApiSession.changeAlertSettings(sounds: v)) : null,
+      ),
+      if (AlertCenter.instance.canShowPopups)
+        SwitchListTile(
+          key: const Key('settings_alert_popups'),
+          secondary: const Icon(Icons.desktop_windows_outlined),
+          title: Text(tx('Pop-ups on this device')),
+          subtitle: Text(tx('While the app is open in another tab or behind other windows')),
+          value: AlertCenter.instance.popupsOn,
+          onChanged: on ? _changePopups : null,
+        ),
+      if (on)
+        ExpansionTile(
+          key: const Key('settings_alert_kinds'),
+          leading: const Icon(Icons.tune_outlined),
+          title: Text(tx('Choose what to be notified about')),
+          children: [
+            for (final kind in _alertKinds.entries)
+              // A Super Admin gets no shop alerts.
+              if (!_isAdmin || kind.key == 'support')
+                SwitchListTile(
+                  key: Key('settings_alert_${kind.key}'),
+                  title: Text(tx(kind.value)),
+                  value: ApiSession.alertTypeOn(kind.key),
+                  onChanged: (v) =>
+                      _changeAlerts(ApiSession.changeAlertSettings(kind: kind.key, kindOn: v)),
+                ),
+          ],
+        ),
+    ];
+  }
+
   Widget _buildLanguageCard() {
     return Card(
       child: Padding(
@@ -933,25 +1017,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           if (showOwnerControls) ...[
             const SizedBox(height: 8),
-            Card(
-              child: ListTile(
-                key: const Key('settings_new_bill_tile'),
-                leading: const Icon(
-                  Icons.receipt_long_rounded,
-                  color: Color(0xFF0B4F3A),
-                ),
-                title: Text(
-                  tx('New Bill (Customer & Medicines)'),
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  tx('Create customer bill, select medicines & record payment'),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).pushNamed('/new-bill'),
-              ),
-            ),
-            const SizedBox(height: 8),
             _buildPaymentSettingsCard(),
           ],
           const SizedBox(height: 8),
@@ -1037,25 +1102,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).pushNamed('/email-history'),
           ),
-          SwitchListTile(
-            secondary: const Icon(Icons.notifications_outlined),
-            title: Text(tx(tr('notifications'))),
-            subtitle: Text(tx('Show in-app activity notifications')),
-            value: _notificationsEnabled,
-            onChanged: (value) {
-              setState(() => _notificationsEnabled = value);
-              ApiSession.notificationsEnabled = value;
-            },
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.volume_up_outlined),
-            title: Text(tx(tr('notificationSounds'))),
-            value: _notificationSoundsEnabled,
-            onChanged: (value) {
-              setState(() => _notificationSoundsEnabled = value);
-              ApiSession.notificationSoundsEnabled = value;
-            },
-          ),
+          ..._alertSwitches(),
           ExpansionTile(
             leading: const Icon(Icons.lock_outline),
             title: Text(tx(tr('changePassword'))),
@@ -1142,6 +1189,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: Text(tx('Issue reports')),
               subtitle: Text(tx('Monitor and resolve owner reports')),
               onTap: () => Navigator.of(context).pushNamed('/admin-issues'),
+            ),
+          if (_isAdmin)
+            ListTile(
+              leading: const Icon(Icons.history_rounded),
+              title: Text(tx('Activity history')),
+              subtitle: Text(tx('Sign-ins, shop changes, bills and stock actions')),
+              onTap: () => Navigator.of(context).pushNamed('/admin-history'),
             ),
           ListTile(
             leading: const Icon(Icons.description_outlined),

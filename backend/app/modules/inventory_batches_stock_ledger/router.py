@@ -113,7 +113,7 @@ async def list_inventory(
         )
 
 
-@router.get("/products/{product_id}/batches", response_model=list[BatchResponse])
+@router.get("/products/{product_id:path}/batches", response_model=list[BatchResponse])
 async def list_product_batches(
     store_id: str,
     product_id: str,
@@ -341,7 +341,7 @@ async def return_to_supplier(
 # ==============================================================================
 
 
-@router.get("/inventory/thresholds/{product_id}", response_model=ProductThresholdConfig)
+@router.get("/inventory/thresholds/{product_id:path}", response_model=ProductThresholdConfig)
 async def get_product_thresholds(
     store_id: str,
     product_id: str,
@@ -354,7 +354,7 @@ async def get_product_thresholds(
         return await repo.get_threshold(store_id, product_id)
 
 
-@router.post("/inventory/thresholds/{product_id}", response_model=ProductThresholdConfig)
+@router.post("/inventory/thresholds/{product_id:path}", response_model=ProductThresholdConfig)
 async def update_product_thresholds(
     store_id: str,
     product_id: str,
@@ -516,7 +516,7 @@ async def reconcile_inventory(
     return await svc.reconcile_store(store_id)
 
 
-@router.get("/inventory/{product_id}/balance", response_model=ProductStockBalance)
+@router.get("/inventory/{product_id:path}/balance", response_model=ProductStockBalance)
 async def get_product_stock_balance(
     store_id: str,
     product_id: str,

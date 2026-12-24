@@ -10,8 +10,10 @@ import io
 import logging
 import re
 import shutil
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from app.core.config import get_settings
 from app.core.errors import ApiError
@@ -27,6 +29,46 @@ _SCAN_IMAGE_EXTENSIONS = frozenset(
 )
 _MAX_SCAN_PDF_PAGES = 5
 _rapid_engine: Any = None
+# Set while a caller also wants to know where on the page each text was read.
+_page_sink: ContextVar[list[dict[str, Any]] | None] = ContextVar("ocr_page_sink", default=None)
+
+
+@contextmanager
+def collect_pages() -> Iterator[list[dict[str, Any]]]:
+    """Gather the boxes of every page read inside the ``with`` block.
+
+    Each page is ``{"words": [{"text", "score", "box": [x0, y0, x1, y1]}],
+    "turned": degrees, "tilt": slope}``. Positions are fractions of the page
+    after a sideways photo was turned upright by ``turned`` degrees.
+    """
+    pages: list[dict[str, Any]] = []
+    token = _page_sink.set(pages)
+    try:
+        yield pages
+    finally:
+        _page_sink.reset(token)
+
+
+def _note_page(texts: list[Any], boxes: list[Any], scores: list[Any], size: tuple[int, int], turned: int) -> None:
+    pages = _page_sink.get()
+    if pages is None:
+        return
+    words, slopes = [], []
+    for index, (text, box) in enumerate(zip(texts, boxes)):
+        points = [(float(x) / size[0], float(y) / size[1]) for x, y in box]
+        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        if max(xs) - min(xs) > 0.06:
+            slopes.append((points[1][1] - points[0][1]) / ((points[1][0] - points[0][0]) or 1))
+        words.append(
+            {
+                "text": str(text),
+                "score": round(float(scores[index]), 3) if index < len(scores) else 1.0,
+                "box": [round(max(0.0, min(1.0, v)), 4) for v in (min(xs), min(ys), max(xs), max(ys))],
+            }
+        )
+    slopes.sort()
+    tilt = slopes[len(slopes) // 2] if slopes else 0.0
+    pages.append({"words": words, "turned": turned, "tilt": round(tilt, 5)})
 
 
 def is_supported_scan_file(filename: str) -> bool:
@@ -93,6 +135,78 @@ def _image_is_sideways(image: Any) -> bool:
     return column_variance > max(1.0, row_variance) * 1.8
 
 
+def _boxes_to_lines(texts: list[Any], boxes: list[Any]) -> str:
+    """Join OCR boxes into lines of text, one line per printed row.
+
+    Rows are first grouped loosely, which suits handwriting and slightly tilted
+    photos. On a small photo of a bill the printed rows can sit closer together
+    than that allowance, which would merge two medicines into one line. Several
+    boxes sitting one above the other in the same "row" give that away, so the
+    page is then regrouped using the height of its own print and its tilt.
+    """
+    # (centre y, left x, right x, height, text)
+    items: list[tuple[float, float, float, float, str]] = []
+    slopes: list[float] = []
+    for text, box in zip(texts, boxes):
+        text = str(text).strip()
+        if not text:
+            continue
+        xs = [float(point[0]) for point in box]
+        ys = [float(point[1]) for point in box]
+        items.append(((min(ys) + max(ys)) / 2, min(xs), max(xs), max(ys) - min(ys), text))
+        width = float(box[1][0]) - float(box[0][0])
+        if width > 4 * (max(ys) - min(ys)):
+            slopes.append((float(box[1][1]) - float(box[0][1])) / width)
+    if not items:
+        return ""
+    heights = sorted(item[3] for item in items)
+    height = heights[len(heights) // 2]
+
+    def group(boxes_in: list[tuple[float, float, float, float, str]], tolerance: float) -> list[list[Any]]:
+        rows: list[list[Any]] = []
+        for item in sorted(boxes_in, key=lambda entry: (entry[0], entry[1])):
+            if not rows or abs(item[0] - rows[-1][0][0]) > tolerance:
+                rows.append([item])
+            else:
+                rows[-1].append(item)
+        for row in rows:
+            row.sort(key=lambda entry: entry[1])
+        return rows
+
+    def stacked(rows: list[list[Any]]) -> int:
+        """The most boxes any one row holds directly above or below another."""
+        worst = 0
+        for row in rows:
+            count = 0
+            for left, right in zip(row, row[1:]):
+                overlap = min(left[2], right[2]) - right[1]
+                if overlap > 0.5 * min(left[2] - left[1], right[2] - right[1]):
+                    count += 1
+            worst = max(worst, count)
+        return worst
+
+    rows = group(items, max(18.0, height * 0.65))
+    clashes = stacked(rows)
+    if clashes >= 3:  # one or two are just letterhead or footer blocks
+        slope = sorted(slopes)[len(slopes) // 2] if slopes else 0.0
+        level: list[tuple[float, float, float, float, str]] = []
+        for y, left, right, tall, text in items:
+            y -= slope * (left + right) / 2
+            if text.isdigit() and len(text) > 1 and tall > 1.8 * height and tall > right - left:
+                # Serial numbers read down the column as one box ("2345").
+                step = tall / len(text)
+                level.extend(
+                    (y - tall / 2 + step * (n + 0.5), left, right, step, digit)
+                    for n, digit in enumerate(text)
+                )
+            else:
+                level.append((y, left, right, tall, text))
+        tight = group(level, height * 0.5)
+        if stacked(tight) < clashes:
+            rows = tight
+    return "\n".join(" ".join(item[4] for item in row) for row in rows)
+
+
 def _read_rapid_text(data: bytes) -> str:
     """Read handwriting with the PP-OCR models, keeping visual rows together.
 
@@ -118,42 +232,17 @@ def _read_rapid_text(data: bytes) -> str:
             (900, max(1, int(image.height * ratio))), Image.Resampling.LANCZOS
         )
 
-    def read(candidate: Any) -> str:
+    def read(candidate: Any, turned: int = 0) -> str:
         output = _rapid_engine(np.array(candidate))
         raw_texts = getattr(output, "txts", None)
         raw_boxes = getattr(output, "boxes", None)
         texts = list(raw_texts) if raw_texts is not None else []
         boxes = list(raw_boxes) if raw_boxes is not None else []
         if not texts or not boxes:
+            _note_page([], [], [], candidate.size, turned)
             return ""
-        items: list[tuple[float, float, float, str]] = []
-        for text, box in zip(texts, boxes):
-            if not str(text).strip():
-                continue
-            xs = [float(point[0]) for point in box]
-            ys = [float(point[1]) for point in box]
-            items.append(
-                (
-                    (min(ys) + max(ys)) / 2,
-                    min(xs),
-                    max(ys) - min(ys),
-                    str(text).strip(),
-                )
-            )
-        items.sort(key=lambda item: (item[0], item[1]))
-        heights = sorted(item[2] for item in items)
-        tolerance = max(18.0, heights[len(heights) // 2] * 0.65)
-        rows: list[list[tuple[float, float, float, str]]] = []
-        for item in items:
-            if not rows or abs(item[0] - rows[-1][0][0]) > tolerance:
-                rows.append([item])
-            else:
-                rows[-1].append(item)
-        lines: list[str] = []
-        for row in rows:
-            row.sort(key=lambda item: item[1])
-            lines.append(" ".join(item[3] for item in row))
-        return "\n".join(lines)
+        _note_page(texts, boxes, list(getattr(output, "scores", None) or []), candidate.size, turned)
+        return _boxes_to_lines(texts, boxes)
 
     if not _image_is_sideways(image):
         return read(image)
@@ -174,8 +263,8 @@ def _read_rapid_text(data: bytes) -> str:
         hints = len(_UPRIGHT_HINTS.findall(" ".join(str(t) for t in texts)))
         return sum(float(x) for x in scores) / len(scores) + 0.01 * hints
 
-    turns = [image.rotate(90, expand=True), image.rotate(-90, expand=True)]
-    return read(max(turns, key=upright_score))
+    turns = [(image.rotate(angle, expand=True), angle) for angle in (90, -90)]
+    return read(*max(turns, key=lambda turn: upright_score(turn[0])))
 
 
 def read_image_text(

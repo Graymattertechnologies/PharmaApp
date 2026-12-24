@@ -25,6 +25,8 @@ async def update_me(
     if payload.profileImage is not None:
         # An empty value clears the saved photo.
         patch["profileImage"] = payload.profileImage or ""
+    if payload.notificationPrefs is not None:
+        patch["notificationPrefs"] = payload.notificationPrefs.model_dump()
     if not patch:
         return serialize({"user": service.sanitize_user(await service.find_by_id(db, str(user["sub"])))})
     updated = await service.update_profile_fields(db, str(user["sub"]), patch)

@@ -60,6 +60,10 @@ def reset_ocr_extractor() -> None:
     _custom_extractor = None
 
 
+# A longer bill is refused at upload instead of being read in part.
+MAX_BILL_PAGES = 10
+
+
 def find_tesseract_binary() -> Optional[str]:
     """Find the tesseract executable on the local system."""
     settings = get_settings()
@@ -110,8 +114,10 @@ def _ocr_scanned_pdf_pages(file_path: Path) -> str:
     parts: list[str] = []
     document = fitz.open(str(file_path))
     try:
-        for page in list(document)[:5]:
-            image = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+        for page in list(document)[:MAX_BILL_PAGES]:
+            # Large pages (photos joined into one PDF) are already big enough.
+            zoom = min(2.0, 2400 / max(page.rect.width, page.rect.height, 1))
+            image = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
             try:
                 text = shared_ocr.read_image_text(image.tobytes("png"), timeout_seconds=20)
             except ApiError:

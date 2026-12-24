@@ -111,14 +111,38 @@ async def import_items(
     return serialize(result)
 
 
+# The most rows one download holds. The whole catalogue is about 2.5 lakh
+# products, far too big for a phone; narrow it by category or search.
+EXPORT_MAX_ROWS = 5000
+_EXPORT_PAGE = 200
+
+
 @router.get("/export")
 async def export_catalog(
     category: str | None = Query(default=None, max_length=80),
+    search: str | None = Query(default=None, max_length=120),
     user: dict[str, Any] = Depends(get_current_user),
     db: Any = Depends(get_db),
 ) -> Response:
-    items = await service.list_items(db, category=category, limit=200)
+    """The medicines matching the catalogue screen's category and search, as CSV.
+
+    Holds at most EXPORT_MAX_ROWS rows. X-Total-Count says how many matched,
+    so the app can say when the file holds only the first part.
+    """
+    await service.ensure_seeded(db)
+    total = await service.count_items(db, category=category, search=search)
+    items: list[dict[str, Any]] = []
+    while len(items) < min(total, EXPORT_MAX_ROWS):
+        page = await service.list_items(
+            db, category=category, search=search, limit=_EXPORT_PAGE, offset=len(items)
+        )
+        if not page:
+            break
+        items.extend(page[: EXPORT_MAX_ROWS - len(items)])
     buffer = io.StringIO()
+    # Excel reads the file as UTF-8 (rupee sign, Indian-language names) only
+    # with this mark at the start.
+    buffer.write("\ufeff")
     writer = csv.writer(buffer)
     writer.writerow(["Name", "Category", "Barcode", "MRP", "Manufacturer", "Composition", "Form"])
     for item in items:
@@ -136,7 +160,11 @@ async def export_catalog(
     return Response(
         content=buffer.getvalue(),
         media_type="text/csv",
-        headers={"Content-Disposition": 'attachment; filename="catalogue.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="catalogue.csv"',
+            "X-Total-Count": str(total),
+            "Access-Control-Expose-Headers": "X-Total-Count",
+        },
     )
 
 

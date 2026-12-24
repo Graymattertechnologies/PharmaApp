@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../core/offline/offline_sync.dart';
 import '../l10n/catalog.dart';
 import 'dart:convert';
 import 'dart:math';
@@ -277,6 +278,18 @@ class ApiClient {
           .send(request)
           .timeout(const Duration(minutes: 2));
       final response = await http.Response.fromStream(streamed);
+      if (OfflineSync.wasQueued(response)) {
+        // Kept on this device: it uploads by itself once the connection is back.
+        final data = _decode(response) as Map<String, dynamic>;
+        return PrescriptionRecord(
+          id: data['id'].toString(),
+          customerId: customerId,
+          photoRef: null,
+          photoUploadEnabled: true,
+          status: 'waiting_to_sync',
+          updatedAt: DateTime.now().toUtc().toIso8601String(),
+        );
+      }
       return PrescriptionRecord.fromJson(
         _decode(response) as Map<String, dynamic>,
       );

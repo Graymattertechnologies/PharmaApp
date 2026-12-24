@@ -6,12 +6,14 @@ import 'api/api_client.dart' as group3_api;
 import 'api_session.dart';
 import 'app_config.dart';
 import 'app_scope.dart';
+import 'core/alerts/alert_center.dart';
 import 'core/api_client.dart';
 import 'core/widgets/module_drawer.dart';
 import 'data/expiry_repository.dart';
 import 'data/low_stock_repository.dart';
 import 'data/reconciliation_repository.dart';
 import 'features/dashboard/screens/dashboard_frame.dart';
+import 'screens/admin_history_screen.dart';
 import 'features/dashboard/screens/purchases_screen.dart';
 import 'features/dashboard/screens/today_overview_screen.dart';
 import 'features/dashboard/screens/summary_screen.dart';
@@ -33,6 +35,8 @@ import 'screens/dashboard_screen.dart';
 import 'screens/email_history_screen.dart';
 import 'screens/expiry_dashboard_screen.dart';
 import 'core/offline/offline_sync.dart';
+import 'core/offline/offline_download.dart';
+import 'widgets/offline_banner.dart';
 import 'core/theme/brand_colors.dart';
 import 'screens/home_shell.dart';
 import 'screens/sync_status_screen.dart';
@@ -81,6 +85,16 @@ void main() {
     SupplierPOProvider(); // loads when someone signs in
     // One bottom bar for the whole app; module screens use their back button.
     PharmacyBottomNavigation.visible = false;
+    // Open signed in when this device kept the sign-in (also offline).
+    if (await ApiSession.restore()) {
+      // Online: renew the token now so the first screens do not get 401s.
+      // Offline this fails fast and the app opens on the saved data.
+      final renewed = await ApiSession.refresh()
+          .timeout(const Duration(seconds: 5), onTimeout: () => false);
+      if (!renewed && ApiSession.sessionEnded) ApiSession.clear();
+    }
+    await AlertCenter.instance.loadDeviceSettings();
+    setUpOfflineDownload(OfflineSync.instance);
     OfflineSync.instance.start(network);
     runApp(const PharmacyApp());
   }, () => OfflineAwareClient(network, OfflineSync.instance));
@@ -137,6 +151,144 @@ class _PharmacyAppState extends State<PharmacyApp> {
     AppLanguage.notifier.removeListener(_onAppLanguage);
     super.dispose();
   }
+
+  /// Pages that can be opened without signing in.
+  static const Set<String> _publicPages = {'/login', '/terms', '/privacy'};
+
+  /// Every other page asks a signed-out person to sign in first (e.g. an old
+  /// bookmark). Only in the real app; tests open pages directly.
+  late final Map<String, WidgetBuilder> _guardedRoutes = {
+    for (final MapEntry(key: name, value: page) in _routes.entries)
+      name: _publicPages.contains(name)
+          ? page
+          : (context) => ApiSession.keepsSignIn && !ApiSession.isSignedIn
+              ? const LoginScreen()
+              : page(context),
+  };
+
+  /// The pages open when the app starts or is reloaded at [address]: one Home,
+  /// then the page itself, so Back leads to Home.
+  List<Route<dynamic>> _firstPages(String address) {
+    Route<dynamic> page(String name, WidgetBuilder builder) =>
+        MaterialPageRoute<dynamic>(builder: builder, settings: RouteSettings(name: name));
+    final name = Uri.tryParse(address)?.path ?? '/';
+    final home = startScreen();
+    final signedIn = home is DashboardScreen;
+    final builder = name.startsWith('/tickets/')
+        ? (BuildContext _) => SupportConsoleScreen(ticketId: name.substring('/tickets/'.length))
+        : _routes[name];
+    final atStart = name == '/' || name == '/dashboard' || builder == null;
+    return [
+      page(signedIn ? '/dashboard' : '/', (_) => home),
+      if (signedIn && !atStart && name != '/login') page(name, builder),
+      if (!signedIn && _publicPages.contains(name)) page(name, builder!),
+      if (!signedIn && name != '/' && !_publicPages.contains(name))
+        page('/login', (_) => const LoginScreen()),
+    ];
+  }
+
+  late final Map<String, WidgetBuilder> _routes = {
+    '/login': (_) => const LoginScreen(),
+    '/terms': (_) =>
+        const LegalInformationScreen(document: LegalDocument.terms),
+    '/privacy': (_) =>
+        const LegalInformationScreen(document: LegalDocument.privacy),
+    '/account-setup': (_) => const AccountSetupScreen(),
+    '/dashboard': (_) => DashboardScreen(
+      userRole: ApiSession.user['role']?.toString() ?? '',
+      userName: ApiSession.user['fullName']?.toString() ?? 'Account',
+    ),
+    '/shop': (_) => ShopScreen(
+      userRole: ApiSession.user['role']?.toString() ?? '',
+      shopId: ApiSession.user['ownerStoreId']?.toString(),
+    ),
+    '/shops': (_) => const ShopListScreen(),
+    '/scan': (_) => ScanInventoryScreen(
+      userRole: ApiSession.user['role']?.toString() ?? '',
+      storeId: ApiSession.user['ownerStoreId']?.toString(),
+    ),
+    '/notifications': (_) => const NotificationsScreen(),
+    '/settings': (context) => SettingsScreen(
+      passwordUpdated:
+          ModalRoute.of(context)?.settings.arguments == true,
+    ),
+    '/new-bill': (_) => const NewBillScreen(),
+    '/bills': (_) => const BillsScreen(),
+    '/master-catalogue': (_) => const MasterCatalogueScreen(),
+    '/sales-report': (_) => const SalesReportScreen(),
+    '/outward-sales': (_) => const OutwardSalesReportScanningScreen(),
+    '/m7-shell': (ctx) => MainShellScreen(
+      onLogout: () {
+        ApiSession.clear();
+        Navigator.of(ctx)
+            .pushNamedAndRemoveUntil('/login', (route) => false);
+      },
+    ),
+    '/create-shop': (_) => const CreateShopScreen(),
+    '/email-history': (_) => const EmailHistoryScreen(),
+    '/admin-issues': (_) => const SupportConsoleScreen(),
+    // Super Admin: sign-ins, shop changes, bills and stock actions.
+    '/admin-history': (_) => const AdminHistoryScreen(),
+    '/prescriptions': (_) => PrescriptionsScreen(
+      userRole: ApiSession.user['role']?.toString() ?? '',
+      shopId: ApiSession.user['ownerStoreId']?.toString(),
+    ),
+    // Optional argument: a batch number to open the Batches tab on
+    // (Today's "View batch").
+    '/inventory': (ctx) {
+      final arg = ModalRoute.of(ctx)?.settings.arguments;
+      return Module5InventoryScreen(
+        initialBatchSearch: arg is String && arg.isNotEmpty ? arg : null,
+      );
+    },
+    '/m6': (_) => const PharmacyHome(),
+    '/expiry': (_) => const ExpiryDashboardScreen(),
+    '/low-stock': (_) => const LowStockScreen(),
+    '/reconcile': (_) => const ReconciliationScreen(),
+    // Home card's heading: today at a glance, with links to the pages below.
+    '/today-overview': (_) => TodayOverviewScreen(storeId: StockStore.idOr('demo-store')),
+    // Home's buttons pass the page to open and show only that page;
+    // with no page given, all three pages are offered as tabs.
+    '/today-dashboard': (ctx) {
+      final page = ModalRoute.of(ctx)?.settings.arguments as DashboardTab?;
+      return DashboardHome(
+        initialTab: page ?? DashboardTab.today,
+        singlePage: page != null,
+      );
+    },
+    // Sync status for the whole app (replaces the old M12 home page).
+    '/offline-sync': (_) => const SyncStatusScreen(),
+    '/support': (_) => const OfflineSyncReliabilityScreen(initialRoute: '/support'),
+    // Bottom-bar hubs: Home · Stock · ＋ · Purchases · Customers.
+    '/stock': (_) => const StockHubScreen(),
+    '/purchases': (_) => const AppShell(
+      selectedTab: AppTab.purchases,
+      hideBackButton: true,
+      body: TransactionsHubScreen(
+        showTopBar: false,
+        includeSalesTab: false,
+      ),
+    ),
+    // Old name for the Purchases tab, kept for existing links.
+    '/transactions': (_) => const AppShell(
+      selectedTab: AppTab.purchases,
+      body: TransactionsHubScreen(
+        showTopBar: false,
+        includeSalesTab: false,
+      ),
+    ),
+    '/customers-hub': (_) => const CustomersHubScreen(),
+    '/sales-hub': (_) => const SalesReportsHubScreen(),
+    '/group3': (_) => const HomeShell(),
+    '/customers': (_) => const CustomersRefillsPrescriptionsScreen(),
+    '/udhaar': (_) => const UdhaarCreditPaymentsScreen(),
+    '/whatsapp-notifications': (_) =>
+        const WhatsappNotificationsScreen(),
+    '/customer-orders': (_) => const CustomerOrderNotificationsScreen(),
+    '/suppliers': (_) => const SuppliersPurchaseOrdersScreen(),
+    '/purchase-invoices': (_) => const PurchaseInvoiceScanningScreen(),
+    '/catalogue': (_) => const CatalogueModuleScreen(),
+  };
 
   /// The owner picked a language (Settings or a language button): every
   /// screen, including ones already open, redraws in it.
@@ -201,109 +353,15 @@ class _PharmacyAppState extends State<PharmacyApp> {
           themeMode: ThemeMode.light,
           builder: (context, child) =>
               MobileViewWrapper(
-                child: ShopInUseBar(child: child ?? const SizedBox.shrink()),
+                child: ShopInUseBar(
+                  child: OfflineBanner(child: child ?? const SizedBox.shrink()),
+                ),
               ),
-          home: widget.home ?? const WelcomeScreen(),
-          routes: {
-            '/login': (_) => const LoginScreen(),
-            '/terms': (_) =>
-                const LegalInformationScreen(document: LegalDocument.terms),
-            '/privacy': (_) =>
-                const LegalInformationScreen(document: LegalDocument.privacy),
-            '/account-setup': (_) => const AccountSetupScreen(),
-            '/dashboard': (_) => DashboardScreen(
-              userRole: ApiSession.user['role']?.toString() ?? '',
-              userName: ApiSession.user['fullName']?.toString() ?? 'Account',
-            ),
-            '/shop': (_) => ShopScreen(
-              userRole: ApiSession.user['role']?.toString() ?? '',
-              shopId: ApiSession.user['ownerStoreId']?.toString(),
-            ),
-            '/shops': (_) => const ShopListScreen(),
-            '/scan': (_) => ScanInventoryScreen(
-              userRole: ApiSession.user['role']?.toString() ?? '',
-              storeId: ApiSession.user['ownerStoreId']?.toString(),
-            ),
-            '/notifications': (_) => const NotificationsScreen(),
-            '/settings': (context) => SettingsScreen(
-              passwordUpdated:
-                  ModalRoute.of(context)?.settings.arguments == true,
-            ),
-            '/new-bill': (_) => const NewBillScreen(),
-            '/bills': (_) => const BillsScreen(),
-            '/master-catalogue': (_) => const MasterCatalogueScreen(),
-            '/sales-report': (_) => const SalesReportScreen(),
-            '/outward-sales': (_) => const OutwardSalesReportScanningScreen(),
-            '/m7-shell': (ctx) => MainShellScreen(
-              onLogout: () {
-                ApiSession.clear();
-                Navigator.of(ctx)
-                    .pushNamedAndRemoveUntil('/login', (route) => false);
-              },
-            ),
-            '/create-shop': (_) => const CreateShopScreen(),
-            '/email-history': (_) => const EmailHistoryScreen(),
-            '/admin-issues': (_) => const SupportConsoleScreen(),
-            '/prescriptions': (_) => PrescriptionsScreen(
-              userRole: ApiSession.user['role']?.toString() ?? '',
-              shopId: ApiSession.user['ownerStoreId']?.toString(),
-            ),
-            // Optional argument: a batch number to open the Batches tab on
-            // (Today's "View batch").
-            '/inventory': (ctx) {
-              final arg = ModalRoute.of(ctx)?.settings.arguments;
-              return Module5InventoryScreen(
-                initialBatchSearch: arg is String && arg.isNotEmpty ? arg : null,
-              );
-            },
-            '/m6': (_) => const PharmacyHome(),
-            '/expiry': (_) => const ExpiryDashboardScreen(),
-            '/low-stock': (_) => const LowStockScreen(),
-            '/reconcile': (_) => const ReconciliationScreen(),
-            // Home card's heading: today at a glance, with links to the pages below.
-            '/today-overview': (_) => TodayOverviewScreen(storeId: StockStore.idOr('demo-store')),
-            // Home's buttons pass the page to open and show only that page;
-            // with no page given, all three pages are offered as tabs.
-            '/today-dashboard': (ctx) {
-              final page = ModalRoute.of(ctx)?.settings.arguments as DashboardTab?;
-              return DashboardHome(
-                initialTab: page ?? DashboardTab.today,
-                singlePage: page != null,
-              );
-            },
-            // Sync status for the whole app (replaces the old M12 home page).
-            '/offline-sync': (_) => const SyncStatusScreen(),
-            '/support': (_) => const OfflineSyncReliabilityScreen(initialRoute: '/support'),
-            // Bottom-bar hubs: Home · Stock · ＋ · Purchases · Customers.
-            '/stock': (_) => const StockHubScreen(),
-            '/purchases': (_) => const AppShell(
-              selectedTab: AppTab.purchases,
-              hideBackButton: true,
-              body: TransactionsHubScreen(
-                showTopBar: false,
-                includeSalesTab: false,
-              ),
-            ),
-            // Old name for the Purchases tab, kept for existing links.
-            '/transactions': (_) => const AppShell(
-              selectedTab: AppTab.purchases,
-              body: TransactionsHubScreen(
-                showTopBar: false,
-                includeSalesTab: false,
-              ),
-            ),
-            '/customers-hub': (_) => const CustomersHubScreen(),
-            '/sales-hub': (_) => const SalesReportsHubScreen(),
-            '/group3': (_) => const HomeShell(),
-            '/customers': (_) => const CustomersRefillsPrescriptionsScreen(),
-            '/udhaar': (_) => const UdhaarCreditPaymentsScreen(),
-            '/whatsapp-notifications': (_) =>
-                const WhatsappNotificationsScreen(),
-            '/customer-orders': (_) => const CustomerOrderNotificationsScreen(),
-            '/suppliers': (_) => const SuppliersPurchaseOrdersScreen(),
-            '/purchase-invoices': (_) => const PurchaseInvoiceScanningScreen(),
-            '/catalogue': (_) => const CatalogueModuleScreen(),
-          },
+          home: widget.home,
+          routes: widget.home != null
+              ? _guardedRoutes
+              : {'/': (_) => startScreen(), ..._guardedRoutes},
+          onGenerateInitialRoutes: widget.home == null ? _firstPages : null,
           onGenerateRoute: (settings) {
             final name = settings.name ?? '';
             if (name.startsWith('/tickets/')) {
@@ -311,7 +369,7 @@ class _PharmacyAppState extends State<PharmacyApp> {
               return MaterialPageRoute<void>(
                 settings: settings,
                 builder: (_) => hasToken
-                    ? const SupportConsoleScreen()
+                    ? SupportConsoleScreen(ticketId: name.substring('/tickets/'.length))
                     : (widget.home ?? const WelcomeScreen()),
               );
             }
@@ -673,4 +731,19 @@ class MobileViewWrapper extends StatelessWidget {
       },
     );
   }
+}
+
+
+/// Where the app opens: Home when this device kept a sign-in (shop owner or
+/// Super Admin who has finished setup), otherwise the welcome pages.
+Widget startScreen() {
+  final role = ApiSession.user['role']?.toString() ?? '';
+  final ready = ApiSession.isSignedIn &&
+      (role == 'SUPER_ADMIN' ||
+          (role == 'SHOP_OWNER' && ApiSession.onboarding['mustChangePassword'] != true));
+  if (!ready) return const WelcomeScreen();
+  return DashboardScreen(
+    userRole: role,
+    userName: ApiSession.user['fullName']?.toString() ?? 'Account',
+  );
 }

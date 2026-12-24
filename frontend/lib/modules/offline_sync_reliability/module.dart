@@ -218,7 +218,10 @@ class _M12Bootstrap {
 }
 
 class SupportConsoleScreen extends StatefulWidget {
-  const SupportConsoleScreen({super.key});
+  const SupportConsoleScreen({super.key, this.ticketId});
+
+  /// Opens on this ticket; the whole list when not given.
+  final String? ticketId;
 
   @override
   State<SupportConsoleScreen> createState() => _SupportConsoleScreenState();
@@ -233,7 +236,7 @@ class _SupportConsoleScreenState extends State<SupportConsoleScreen> {
   @override
   void initState() {
     super.initState();
-    _router = buildAdminRouter();
+    _router = buildAdminRouter(ticketId: widget.ticketId);
     _client = ApiClient(
       baseUrl: _resolveApiBaseUrl(),
       session: const DevAuthSession(),

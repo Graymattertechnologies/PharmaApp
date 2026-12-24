@@ -1,11 +1,11 @@
 import 'dart:async';
+import '../core/offline/offline_sync.dart';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -370,14 +370,14 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         );
       }
       await _loadItems();
-      if (item == null && ApiSession.notificationSoundsEnabled) {
-        SystemSound.play(SystemSoundType.alert);
-      }
       if (mounted) {
+        final offline = OfflineSync.wasQueued(response);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              tx(item == null ? 'Inventory item added' : 'Inventory item updated'),
+              tx(offline
+                  ? 'Offline: stock line saved and will sync automatically.'
+                  : item == null ? 'Inventory item added' : 'Inventory item updated'),
             ),
           ),
         );
@@ -638,7 +638,9 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              tx(skipped.isEmpty
+              tx(OfflineSync.wasQueued(response)
+                  ? tx('Offline: import saved and will sync automatically.')
+                  : skipped.isEmpty
                   ? tx('$created items imported. Edit prices and expiry anytime.')
                   : tx('$created imported · ${skipped.length} already in stock')),
             ),
@@ -916,7 +918,9 @@ class _ScanInventoryScreenState extends State<ScanInventoryScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '${data['created'] ?? payload.length} bill lines added to stock.',
+              OfflineSync.wasQueued(response)
+                  ? tx('Offline: {} bill lines saved and will sync automatically.'.replaceFirst('{}', '${payload.length}'))
+                  : '${data['created'] ?? payload.length} bill lines added to stock.',
             ),
           ),
         );

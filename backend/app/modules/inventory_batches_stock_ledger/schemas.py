@@ -53,6 +53,7 @@ class InwardItemInput(BaseModel):
     damaged_or_short: int = Field(default=0, ge=0)
     supplier_name: Optional[str] = None
     purchase_rate_paise: Optional[int] = None
+    mrp: Optional[float] = Field(default=None, ge=0, description="MRP of one stock unit; the batch keeps its MRP when missing")
 
     @field_validator("damaged_or_short")
     @classmethod

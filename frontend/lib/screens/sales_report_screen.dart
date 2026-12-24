@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,23 @@ import '../widgets/app_shell.dart';
 import '../l10n/catalog.dart';
 
 const Color _darkGreen = Color(0xFF0B4F3A);
+
+/// A graph axis from 0 with 3 to 6 whole, even steps (1, 2 or 5 × 10, 100...)
+/// that reaches [highest], so its top label is a round number like the others.
+@visibleForTesting
+({double top, double step}) niceAxis(double highest) {
+  var step = 1.0;
+  for (var size = 1.0; ; size *= 10) {
+    for (final part in const [1, 2, 5]) {
+      step = part * size;
+      if (highest / step <= 5) {
+        return (top: math.max(1, (highest / step).ceil()) * step, step: step);
+      }
+    }
+  }
+}
+
+String _axisLabel(double value) => value.round().toString();
 
 class SalesReportScreen extends StatefulWidget {
   const SalesReportScreen({super.key});
@@ -295,13 +313,22 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
           ? (day['revenue'] as num).toDouble()
           : value,
     );
+    final axis = niceAxis(maxRevenue);
+    const labelStyle = TextStyle(fontSize: 11, color: Color(0xFF64748B));
+    // As wide as the longest number on the axis.
+    final widest = (TextPainter(
+      text: TextSpan(text: _axisLabel(axis.top), style: labelStyle),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout()).width;
     return _panel(
       title: tx('Last 7 days'),
       child: SizedBox(
         height: 190,
         child: BarChart(
           BarChartData(
-            maxY: maxRevenue * 1.2,
+            maxY: axis.top,
             barGroups: [
               for (var index = 0; index < days.length; index++)
                 BarChartGroupData(
@@ -317,8 +344,16 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                 ),
             ],
             titlesData: FlTitlesData(
-              leftTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: true, reservedSize: 32),
+              leftTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  interval: axis.step,
+                  reservedSize: widest + 12,
+                  getTitlesWidget: (value, meta) => SideTitleWidget(
+                    meta: meta,
+                    child: Text(_axisLabel(value), style: labelStyle, maxLines: 1, softWrap: false),
+                  ),
+                ),
               ),
               bottomTitles: AxisTitles(
                 sideTitles: SideTitles(
@@ -343,7 +378,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
               topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
               rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
             ),
-            gridData: const FlGridData(show: true),
+            gridData: FlGridData(show: true, drawVerticalLine: false, horizontalInterval: axis.step),
             borderData: FlBorderData(show: false),
           ),
         ),

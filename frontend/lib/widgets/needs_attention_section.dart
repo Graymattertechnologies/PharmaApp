@@ -7,18 +7,14 @@ import '../core/services/mock_data_service.dart';
 import '../modules/customer_order_notifications/data/special_orders_api.dart';
 import '../l10n/catalog.dart';
 
-/// Home "Needs attention": one card per thing the owner should act on today.
-/// Low stock and expiry counts come from the parent (already loaded for the
-/// stat tiles); the rest are fetched here so a slow source never blocks Home.
+/// Home "Needs attention": the stock summary (graph, expired, out of stock,
+/// low, expiring) on top, then the other things to act on today. Those are
+/// fetched here so a slow source never blocks Home.
 class NeedsAttentionSection extends StatefulWidget {
-  const NeedsAttentionSection({
-    super.key,
-    required this.lowStock,
-    required this.expiring,
-  });
+  const NeedsAttentionSection({super.key, this.stock});
 
-  final int lowStock;
-  final int expiring;
+  /// The stock summary, drawn at the top of the block.
+  final Widget? stock;
 
   @override
   State<NeedsAttentionSection> createState() => _NeedsAttentionSectionState();
@@ -80,22 +76,6 @@ class _NeedsAttentionSectionState extends State<NeedsAttentionSection> {
   Widget build(BuildContext context) {
     final cards = [
       _Attention(
-        key: const Key('attention_low_stock'),
-        icon: Icons.trending_down_rounded,
-        label: tx('Low stock items'),
-        count: widget.lowStock,
-        color: const Color(0xFFDC2626),
-        onTap: () => _open('/low-stock'),
-      ),
-      _Attention(
-        key: const Key('attention_expiring'),
-        icon: Icons.event_busy_rounded,
-        label: tx('Expiring in 30 days'),
-        count: widget.expiring,
-        color: const Color(0xFFD97706),
-        onTap: () => _open('/expiry'),
-      ),
-      _Attention(
         key: const Key('attention_refills'),
         icon: Icons.medication_liquid_outlined,
         label: tx('Refills due today'),
@@ -140,7 +120,12 @@ class _NeedsAttentionSectionState extends State<NeedsAttentionSection> {
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.stock != null) ...[
+                widget.stock!,
+                const Divider(height: 1),
+              ],
               for (var i = 0; i < cards.length; i++) ...[
                 if (i > 0) const Divider(height: 1, indent: 56),
                 cards[i],

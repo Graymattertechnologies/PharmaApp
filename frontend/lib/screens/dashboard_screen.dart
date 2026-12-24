@@ -233,7 +233,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           rows: rows,
         );
       }
-      AppSounds.playAlert();
       if (mounted) AppToast.show(context, tr('reportBuilt'));
     } catch (error) {
       debugPrint('Export failed: $error');
@@ -461,23 +460,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 16),
           TodayReportsCard(shopName: _ownerShopName),
           const SizedBox(height: 24),
+          // One block: the stock graph and groups, then refills, special
+          // orders and deliveries.
           NeedsAttentionSection(
-            lowStock: lowCount,
-            expiring: expiringCount,
-          ),
-          const SizedBox(height: 24),
-          Text(
-            tx(tr('stockHealth')),
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 12),
-          StockHealthCard(
-            items: _ownerItems,
-            onAddStock: () async {
-              await Navigator.of(context).pushNamed('/scan');
-              _loadOwnerStats();
-            },
+            stock: StockHealthCard(
+              embedded: true,
+              items: _ownerItems,
+              onAddStock: () async {
+                await Navigator.of(context).pushNamed('/scan');
+                _loadOwnerStats();
+              },
+            ),
           ),
           const SizedBox(height: 16),
           SizedBox(
@@ -621,6 +614,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
               subtitle: Text(tx('Monitor and resolve owner-reported issues')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).pushNamed('/admin-issues'),
+            ),
+          ),
+          Card(
+            color: const Color(0xFFE6F4F1),
+            child: ListTile(
+              key: const Key('admin_history_tile'),
+              leading: const Icon(Icons.history_rounded, color: Color(0xFF0B4F3A)),
+              title: Text(
+                tx('Activity history'),
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(tx('Sign-ins, shop changes, bills and stock actions')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).pushNamed('/admin-history'),
             ),
           ),
         ],

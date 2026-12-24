@@ -5,7 +5,8 @@ import '../app/theme.dart';
 import 'admin_shell.dart';
 import '../../../l10n/catalog.dart';
 
-GoRouter buildAdminRouter() => GoRouter(
+GoRouter buildAdminRouter({String? ticketId}) => GoRouter(
+      initialLocation: ticketId == null ? '/' : '/tickets/$ticketId',
       routes: [
         GoRoute(path: '/', builder: (_, _) => const AdminShell()),
         GoRoute(path: '/tickets/:id', builder: (_, s) => AdminShell(selectedId: s.pathParameters['id'])),

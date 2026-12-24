@@ -56,3 +56,4 @@ flutter:
     - assets/demo_customers.json
     - assets/l10n/
     - assets/tour/
+    - assets/sounds/

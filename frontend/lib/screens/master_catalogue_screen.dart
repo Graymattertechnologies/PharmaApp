@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:file_saver/file_saver.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
@@ -45,7 +46,11 @@ class _MasterCatalogueScreenState extends State<MasterCatalogueScreen> {
   int? _catalogueSize;
   bool _loading = true;
   bool _loadingMore = false;
+  bool _downloading = false;
   String? _error;
+
+  /// The most rows one download holds (same as the server's limit).
+  static const int downloadLimit = 5000;
 
   @override
   void initState() {
@@ -223,6 +228,47 @@ class _MasterCatalogueScreenState extends State<MasterCatalogueScreen> {
     }
   }
 
+  /// Saves the medicines shown (this category and search) as a CSV file
+  /// that opens in Excel.
+  Future<void> _download() async {
+    if (_downloading) return;
+    setState(() => _downloading = true);
+    try {
+      final uri = Uri.parse('$_apiBaseUrl/api/catalog/export').replace(queryParameters: {
+        if (_category != null) 'category': _category!,
+        if (_search.text.trim().isNotEmpty) 'search': _search.text.trim(),
+      });
+      final response = await _get(uri);
+      if (response.statusCode != 200) throw Exception('HTTP ${response.statusCode}');
+      final matched = int.tryParse(response.headers['x-total-count'] ?? '');
+      final name = [
+        'catalogue',
+        if (_category != null) _category!,
+        if (_search.text.trim().isNotEmpty) _search.text.trim(),
+      ].join('-').toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+      await FileSaver.instance.saveFile(
+        name: name,
+        bytes: Uint8List.fromList(response.bodyBytes),
+        fileExtension: 'csv',
+        mimeType: MimeType.csv,
+      );
+      if (!mounted) return;
+      AppToast.show(
+        context,
+        matched != null && matched > downloadLimit
+            ? tx('Saved the first ${_grouped(downloadLimit)} of ${_grouped(matched)}. Pick a category or search to narrow it.')
+            : tx('Medicine list saved'),
+      );
+    } catch (error) {
+      debugPrint('Catalogue download failed: $error');
+      if (mounted) {
+        AppToast.show(context, tx('Could not download the list. Try again.'), success: false);
+      }
+    } finally {
+      if (mounted) setState(() => _downloading = false);
+    }
+  }
+
   void _showItem(Map<String, dynamic> item) {
     showModalBottomSheet<void>(
       context: context,
@@ -277,13 +323,33 @@ class _MasterCatalogueScreenState extends State<MasterCatalogueScreen> {
   Widget _heading() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            tx('Master catalogue'),
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: BrandColors.heading,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tx('Master catalogue'),
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: BrandColors.heading,
+                  ),
+                ),
+              ),
+              // Downloads what is shown: this category and search.
+              TextButton.icon(
+                key: const Key('master_download'),
+                onPressed: _downloading || _total == 0 ? null : _download,
+                style: TextButton.styleFrom(foregroundColor: BrandColors.header),
+                icon: _downloading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.download_rounded, size: 20),
+                label: Text(tx('Download list')),
+              ),
+            ],
           ),
           const SizedBox(height: 2),
           Text(

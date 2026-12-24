@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
-import '../utils/app_sounds.dart';
 import '../utils/toast.dart';
 import '../l10n/catalog.dart';
 
@@ -51,9 +50,6 @@ class _ActionRequiredBannerState extends State<ActionRequiredBanner> {
         );
         _loading = false;
       });
-      if (_actions.isNotEmpty) {
-        AppSounds.playAlert();
-      }
     } catch (_) {
       if (!mounted) return;
       setState(() {

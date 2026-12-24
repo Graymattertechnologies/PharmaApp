@@ -1,3 +1,4 @@
+import AudioToolbox
 import Flutter
 import UIKit
 
@@ -12,6 +13,13 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let alerts = FlutterMethodChannel(name: "pharmacy_app/alerts",
+                                      binaryMessenger: engineBridge.binaryMessenger)
+    alerts.setMethodCallHandler { call, result in
+      guard call.method == "playSound" else { return result(FlutterMethodNotImplemented) }
+      AudioServicesPlayAlertSound(1007)  // the iPhone's message sound
+      result(nil)
+    }
     let channel = FlutterMethodChannel(name: "pharmacy_app/reminder_queue",
                                        binaryMessenger: engineBridge.binaryMessenger)
     channel.setMethodCallHandler { call, result in

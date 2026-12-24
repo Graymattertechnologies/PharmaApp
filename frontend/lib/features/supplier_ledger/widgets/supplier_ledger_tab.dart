@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/offline/offline_sync.dart';
 import '../ledger_colors.dart';
 import '../models/supplier_ledger_models.dart';
 import '../services/supplier_ledger_api.dart';
@@ -873,6 +874,7 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
     try {
       final idemKey =
           'pay-${widget.supplierId}-${DateTime.now().millisecondsSinceEpoch}';
+      final waitingBefore = OfflineSync.instance.pendingCount;
       await widget.api.recordPayment(
         supplierId: widget.supplierId,
         supplierName: widget.supplierName,
@@ -889,6 +891,11 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
         idempotencyKey: idemKey,
       );
       if (!mounted) return;
+      if (OfflineSync.instance.pendingCount > waitingBefore) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tx('Offline: supplier payment saved. It shows in the ledger once it syncs.')),
+        ));
+      }
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -1154,6 +1161,7 @@ class _OpeningBalanceDialogState extends State<_OpeningBalanceDialog> {
       _error = null;
     });
     try {
+      final waitingBefore = OfflineSync.instance.pendingCount;
       await widget.api.createOpeningBalance(
         supplierId: widget.supplierId,
         supplierName: widget.supplierName,
@@ -1164,6 +1172,11 @@ class _OpeningBalanceDialogState extends State<_OpeningBalanceDialog> {
         description: _descCtrl.text.trim(),
       );
       if (!mounted) return;
+      if (OfflineSync.instance.pendingCount > waitingBefore) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tx('Offline: opening balance saved. It shows in the ledger once it syncs.')),
+        ));
+      }
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;

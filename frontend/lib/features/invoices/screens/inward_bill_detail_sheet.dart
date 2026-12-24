@@ -4,6 +4,9 @@ import 'package:http/http.dart' as http;
 
 import '../../../api_session.dart';
 import '../../../app_config.dart';
+import '../../../core/theme/brand_colors.dart';
+import '../../../modules/purchase_invoice_scanning/bill_check_view.dart';
+import '../../../modules/purchase_invoice_scanning/invoice_api_service.dart';
 import 'inward_bills_register_screen.dart';
 import '../../../l10n/catalog.dart';
 
@@ -28,10 +31,43 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
   String? _errorMessage;
   Map<String, dynamic>? _invoiceDetail;
 
+  /// Confirmed earlier, but its stock was never added.
+  bool _needsCheck = false;
+
+  /// Approved or rejected on the check screen, which can still show how.
+  bool _wasChecked = false;
+  late final _bills = InvoiceApiService(baseUrl: _baseUrl, storeId: _storeId);
+
   @override
   void initState() {
     super.initState();
     _fetchDetail();
+    _fetchCheck();
+  }
+
+  @override
+  void dispose() {
+    // The check page opened from here keeps using the client.
+    if (!_opened) _bills.close();
+    super.dispose();
+  }
+
+  bool _opened = false;
+
+  Future<void> _fetchCheck() async {
+    final reply = await _bills.fetchBill(widget.invoiceId);
+    if (!mounted) return;
+    setState(() {
+      _needsCheck = reply.data?['status'] == 'NEEDS_REVIEW';
+      _wasChecked = !_needsCheck && reply.data?['has_check'] == true;
+    });
+  }
+
+  void _openCheck() {
+    _opened = true;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => BillCheckPage(api: _bills, invoiceId: widget.invoiceId)),
+    );
   }
 
   String get _storeId => AppConfig.storeId;
@@ -267,6 +303,45 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                         ],
                       ),
                     ),
+                    if (_needsCheck) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        key: const Key('stock_not_added'),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: BrandColors.warningBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: BrandColors.warning),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              tx('The stock of this bill was not added yet. Check the bill to add it.'),
+                              style: const TextStyle(fontSize: 13, color: BrandColors.ink),
+                            ),
+                            const SizedBox(height: 10),
+                            FilledButton(
+                              key: const Key('check_bill_button'),
+                              onPressed: _openCheck,
+                              child: Text(tx('Check bill and add stock')),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (_wasChecked) ...[
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          key: const Key('see_checks_button'),
+                          onPressed: _openCheck,
+                          icon: const Icon(Icons.fact_check_outlined, size: 20),
+                          label: Text(tx('See checks and history')),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 20),
 
                     // Section Heading: Inward Medicines (N) & FEFO Recorded
@@ -355,6 +430,7 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
     final batch = item['batch_number']?.toString() ?? '—';
     final exp = (item['expiry_date']?.toString() ?? '').split('T').first;
     final qty = item['quantity'] ?? item['received_quantity'] ?? 0;
+    final free = double.tryParse(item['free_quantity']?.toString() ?? '') ?? 0.0;
     final unit = item['unit']?.toString() ?? 'units';
     final rate = double.tryParse(item['purchase_rate']?.toString() ??
             item['unit_cost_price']?.toString() ??
@@ -459,6 +535,15 @@ class _InwardBillDetailSheetState extends State<InwardBillDetailSheet> {
                   color: Color(0xFF334155),
                 ),
               ),
+              if (free > 0)
+                Text(
+                  '${tx('Free quantity')}: ${free == free.roundToDouble() ? free.toInt() : free}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF334155),
+                  ),
+                ),
               Text(
                 tx('Rate: ₹${rate.toStringAsFixed(2)}'),
                 style: const TextStyle(

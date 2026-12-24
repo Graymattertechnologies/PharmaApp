@@ -35,6 +35,7 @@ from app.modules.outward_sales_report_scanning.router import router as sales_sca
 from app.modules.plans.router import admin_router as admin_plans_router
 from app.modules.plans.router import router as plans_router
 from app.modules.prescriptions.router import router as prescriptions_router
+from app.modules.purchase_invoice_scanning.bill_router import router as bill_check_router
 from app.modules.purchase_invoice_scanning.router import router as invoice_scanning_router
 from app.modules.reports.router import router as reports_router
 from app.modules.shops.router import router as shops_router
@@ -62,6 +63,8 @@ api_router.include_router(supplier_ledger_router)
 api_router.include_router(stock_import_router)
 api_router.include_router(suppliers_purchase_orders_router, dependencies=shop_only, tags=["Suppliers & Purchase Orders (Module 4)"])
 api_router.include_router(catalogue_router, dependencies=shop_only, tags=["Medicine Catalogue (Module 3)"])
+# Before the older addresses: "/bill-check-settings" would match their "/{invoice_id}".
+api_router.include_router(bill_check_router, dependencies=shop_only, tags=["Purchase Invoices & Inward (Stock In)"])
 api_router.include_router(invoice_scanning_router, dependencies=shop_only, tags=["Purchase Invoices & Inward (Stock In)"])
 api_router.include_router(sales_scanning_router, dependencies=shop_only, tags=["Outward Sales Report Scanning (Module 8)"])
 api_router.include_router(ai_document_scanning_router, dependencies=shop_only)

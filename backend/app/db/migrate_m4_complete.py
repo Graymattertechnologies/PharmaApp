@@ -16,6 +16,8 @@ from app.db.postgres import normalize_pg_url
 import psycopg
 
 
+from app.modules.purchase_invoice_scanning.bill_store import TABLES_SQL
+
 MIGRATION_SQL = """
 -- 1. Ensure purchase_invoices table exists
 CREATE TABLE IF NOT EXISTS purchase_invoices (
@@ -212,21 +214,6 @@ BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_class c
         JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE c.relname = 'uq_store_supplier_invoice' AND n.nspname = current_schema()
-    ) AND NOT EXISTS (
-        SELECT 1 FROM pg_constraint WHERE conname = 'uq_store_supplier_invoice'
-    ) THEN
-        ALTER TABLE purchase_invoices
-        ADD CONSTRAINT uq_store_supplier_invoice
-        UNIQUE (store_id, supplier_id, invoice_number);
-    END IF;
-END $$;
-
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_class c
-        JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE c.relname = 'uq_store_pinv_idempotency' AND n.nspname = current_schema()
     ) AND NOT EXISTS (
         SELECT 1 FROM pg_constraint WHERE conname = 'uq_store_pinv_idempotency'
@@ -255,7 +242,7 @@ CREATE TRIGGER trg_purchase_invoices_updated_at
     BEFORE UPDATE ON purchase_invoices
     FOR EACH ROW
     EXECUTE FUNCTION update_purchase_invoices_updated_at();
-"""
+""" + TABLES_SQL
 
 
 def run_migration():

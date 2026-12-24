@@ -10,10 +10,12 @@ StockHealthItem _item(
   int reorder = 10,
   DateTime? expiry,
   double price = 10,
+  String batch = 'B1',
 }) =>
     StockHealthItem(
+      productId: name,
       name: name,
-      batch: 'B1',
+      batch: batch,
       quantity: qty,
       reorderLevel: reorder,
       expiry: expiry ?? DateTime(2027, 12, 1),
@@ -58,7 +60,8 @@ void main() {
       'quantity': 3,
       'reorderLevel': '5',
       'expiryDate': '2027-03-01T00:00:00Z',
-      'sellingPrice': 32.5,
+      'mrp': 32.5,
+      'sellingPrice': 450,
     });
     expect(item.name, 'Dolo 650');
     expect(item.reorderLevel, 5);
@@ -74,7 +77,7 @@ void main() {
       _item('Azee 500', expiry: DateTime(2026, 12, 20), qty: 10, price: 100),
       _item('Pan 40', qty: 100, price: 2),
     ]);
-    expect(find.text('4 of 5 batches need attention'), findsOneWidget);
+    expect(find.text('4 of 5 medicines need attention'), findsOneWidget);
     // 4*50 + 0 + 5*10 + 10*100 + 100*2 = 1,450; at risk = 200 + 1,000.
     expect(find.text('₹1,450'), findsOneWidget);
     expect(find.text('₹1,200'), findsOneWidget);
@@ -100,11 +103,35 @@ void main() {
       _item('Expired syrup', expiry: DateTime(2026, 11, 1), qty: 4),
       _item('Pan 40'),
     ]);
-    expect(find.text('1 of 2 batches need attention'), findsOneWidget);
+    expect(find.text('1 of 2 medicines need attention'), findsOneWidget);
     await tester.tap(find.byKey(const Key('stock_health_expired')));
     await tester.pumpAndSettle();
     expect(find.text('Expired syrup'), findsOneWidget);
     expect(find.text('ORS Powder'), findsNothing);
+  });
+
+  testWidgets('counts match the Low stock and Expiry pages', (tester) async {
+    await _pump(tester, [
+      // Has stock in another batch: neither out of stock nor low.
+      _item('Glycomet', qty: 0, batch: 'G1'),
+      _item('Glycomet', qty: 40, batch: 'G2'),
+      // Low across two batches (3 + 4 <= 10): one medicine, not two.
+      _item('Dolo 650', qty: 3, batch: 'D1'),
+      _item('Dolo 650', qty: 4, batch: 'D2'),
+      // Low and expiring: counted in both, like the two pages.
+      _item('Azee 500', qty: 5, expiry: DateTime(2026, 12, 20)),
+      // Every batch empty: out of stock.
+      _item('Telma 40', qty: 0),
+      _item('Pan 40'),
+    ]);
+    String count(String key) =>
+        (tester.widget<Text>(find.descendant(of: find.byKey(Key('stock_health_$key')), matching: find.byType(Text)).at(1))).data!;
+    expect(count('outOfStock'), '1');
+    expect(count('low'), '2');
+    expect(count('expiringSoon'), '1');
+    expect(count('expired'), '0');
+    expect(count('healthy'), '2');
+    expect(find.text('3 of 5 medicines need attention'), findsOneWidget);
   });
 
   testWidgets('empty stock offers Add stock', (tester) async {

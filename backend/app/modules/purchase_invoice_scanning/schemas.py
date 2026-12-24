@@ -183,6 +183,13 @@ class PurchaseInvoiceValidationResult(BaseModel):
     unmatched_lines: int = 0
 
 
+class ReviewNote(BaseModel):
+    """Something on a scanned bill the shopkeeper should check."""
+    line: Optional[int] = None  # index in items; None for the whole bill
+    field: str
+    message: str
+
+
 class PurchaseInvoiceResponse(BaseModel):
     """Full representation of a Purchase Invoice returned to client."""
     id: str
@@ -216,6 +223,7 @@ class PurchaseInvoiceResponse(BaseModel):
     ocr_error_code: Optional[str] = None
     ocr_retryable: Optional[bool] = None
     ocr_provider_used: Optional[str] = None
+    review_notes: list[ReviewNote] = Field(default_factory=list)
     created_by: Optional[str] = None
     confirmed_by: Optional[str] = None
     confirmed_at: Optional[datetime] = None

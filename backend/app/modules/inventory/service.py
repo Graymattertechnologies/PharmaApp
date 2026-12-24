@@ -139,10 +139,11 @@ async def create_item(
     payload: dict[str, Any],
 ) -> dict[str, Any]:
     document = await _insert_item(db, store_id, actor_id, payload)
-    await notifications.notify(
+    await notifications.notify_shop(
         db,
-        user_id=actor_id,
         store_id=store_id,
+        actor_id=actor_id,
+        link_type="stock",
         title="Inventory item added",
         message=f"{document['medicine_name']} (batch {document['batch_number']}) added to stock.",
         type_="INVENTORY",
@@ -171,10 +172,11 @@ async def bulk_create_items(
 
     if created:
         await _audit(db, store_id, actor_id, "owner.inventory.bulk_create", "bulk")
-        await notifications.notify(
+        await notifications.notify_shop(
             db,
-            user_id=actor_id,
             store_id=store_id,
+            actor_id=actor_id,
+            link_type="stock",
             title="Bulk inventory added",
             message=f"{created} medicine line(s) added to stock.",
             type_="INVENTORY",

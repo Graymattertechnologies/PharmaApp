@@ -1,19 +1,13 @@
-import 'package:flutter/services.dart';
+import 'dart:async';
 
 import '../api_session.dart';
+import '../core/alerts/alert_platform.dart';
 
-/// Central place for UI sound effects.
-/// Respects the "Notification sounds" toggle in Settings.
+/// The sound of a new alert. Played only when one arrives, never for the
+/// person's own taps, and not when "Notification sounds" is off in Settings.
 class AppSounds {
-  /// Short alert sound for snackbars, popups and new notifications.
-  /// Silent no-op when sounds are disabled in Settings or the platform
-  /// does not support SystemSound.
   static void playAlert() {
-    if (!ApiSession.notificationSoundsEnabled) return;
-    try {
-      SystemSound.play(SystemSoundType.alert);
-    } catch (_) {
-      // Sound unsupported on this platform: never break the UI for audio.
-    }
+    if (!ApiSession.notificationsEnabled || !ApiSession.notificationSoundsEnabled) return;
+    unawaited(playAlertSound());
   }
 }

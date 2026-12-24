@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/offline/offline_sync.dart';
 import '../core/theme/brand_colors.dart';
 import '../widgets/app_shell.dart';
+import '../widgets/offline_banner.dart';
 import '../l10n/catalog.dart';
 
 /// Sync status: whether the app can reach the server, what is waiting to be
@@ -42,6 +43,8 @@ class SyncStatusScreen extends StatelessWidget {
                   style: FilledButton.styleFrom(backgroundColor: BrandColors.header),
                 ),
               ),
+              const SizedBox(height: 16),
+              _OfflineDataCard(sync: sync),
               const SizedBox(height: 24),
               _Section(
                 title: tx('Waiting to sync (${sync.pendingCount})'),
@@ -264,6 +267,54 @@ class _HowItWorks extends StatelessWidget {
           'example, not enough stock left) it stays here so you can retry or '
           'discard it.',
           style: TextStyle(color: BrandColors.body),
+        ),
+      ),
+    );
+  }
+}
+
+/// What is saved on this device for offline use, and a button to refresh it.
+class _OfflineDataCard extends StatelessWidget {
+  const _OfflineDataCard({required this.sync});
+
+  final OfflineSync sync;
+
+  @override
+  Widget build(BuildContext context) {
+    final at = sync.offlineDataAt;
+    final text = at == null
+        ? tx('Shop data is not downloaded on this device yet. It downloads by itself while you are online.')
+        : tx('Shop data was saved on this device at ${OfflineBanner.timeLabel(at)}: stock, batches, suppliers, orders and the screens you opened.');
+    return Card(
+      key: const Key('offline_data_card'),
+      elevation: 0,
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.download_for_offline_outlined, color: BrandColors.header),
+                const SizedBox(width: 8),
+                Text(tx('Offline data'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(text, style: const TextStyle(height: 1.35)),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const Key('offline_download_now'),
+              onPressed: sync.isDownloading || !sync.isOnline
+                  ? null
+                  : () => sync.downloadForOffline(quiet: false),
+              icon: sync.isDownloading
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.download_rounded),
+              label: Text(tx(sync.isDownloading ? 'Downloading…' : 'Download now')),
+            ),
+          ],
         ),
       ),
     );

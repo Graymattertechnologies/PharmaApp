@@ -23,6 +23,7 @@ _PROFILE_COLUMNS = {
     "mustChangePassword": "must_change_password",
     "passwordHash": "password_hash",
     "status": "status",
+    "notificationPrefs": "notification_prefs",
 }
 
 

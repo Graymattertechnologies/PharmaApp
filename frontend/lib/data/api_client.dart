@@ -5,6 +5,7 @@
 /// DTO field names mirror backend/app/modules/today_dashboard_reports/schemas.py.
 library;
 
+import '../core/offline/offline_sync.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -440,7 +441,7 @@ class ApiClient {
       headers: _headers(json: true),
       body: jsonEncode({'until': until}),
     );
-    if (res.statusCode != 200) {
+    if (res.statusCode != 200 && !OfflineSync.wasQueued(res)) {
       throw ApiException(res.statusCode, 'Snooze failed');
     }
     return TaskStateResponse.fromJson(
@@ -453,7 +454,7 @@ class ApiClient {
       _uri('/stores/$storeId/dashboard/tasks/$taskKey/done'),
       headers: _headers(json: true),
     );
-    if (res.statusCode != 200) {
+    if (res.statusCode != 200 && !OfflineSync.wasQueued(res)) {
       throw ApiException(res.statusCode, 'Mark done failed');
     }
     return TaskStateResponse.fromJson(
@@ -466,7 +467,7 @@ class ApiClient {
       _uri('/stores/$storeId/dashboard/tasks/$taskKey/reopen'),
       headers: _headers(json: true),
     );
-    if (res.statusCode != 200) {
+    if (res.statusCode != 200 && !OfflineSync.wasQueued(res)) {
       throw ApiException(res.statusCode, 'Reopen failed');
     }
     return TaskStateResponse.fromJson(
@@ -484,6 +485,38 @@ class ApiClient {
     );
     if (res.statusCode != 200) {
       throw ApiException(res.statusCode, 'Failed to load the daily summary');
+    }
+    return DailySummary.fromJson(
+      jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>,
+    );
+  }
+
+  /// Confirms today's figures (owner only). They are then fixed for the day
+  /// and count in the 7-day trend. Sending the same figures again is safe;
+  /// different figures for a confirmed day are refused (409).
+  Future<DailySummary> confirmDailySummary(String storeId, DailySummary day) async {
+    final res = await _client.post(
+      _uri('/stores/$storeId/dashboard/reports/confirm-summary'),
+      headers: _headers(json: true),
+      body: jsonEncode(<String, int?>{
+        'total_sales_paise': day.totalSalesPaise,
+        'total_purchases_paise': day.totalPurchasesPaise,
+        'udhaar_collected_paise': day.udhaarCollectedPaise,
+        'udhaar_issued_paise': day.udhaarIssuedPaise,
+        'expired_stock_value_paise': day.expiredStockValuePaise,
+        'low_stock_sku_count': day.lowStockSkuCount,
+      }),
+    );
+    if (res.statusCode != 200) {
+      String message = 'Could not confirm the day';
+      try {
+        final Object? body = jsonDecode(utf8.decode(res.bodyBytes));
+        if (body is Map<String, dynamic>) {
+          final Object? detail = body['message'] ?? body['detail'];
+          if (detail is String && detail.isNotEmpty) message = detail;
+        }
+      } catch (_) {}
+      throw ApiException(res.statusCode, message);
     }
     return DailySummary.fromJson(
       jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>,

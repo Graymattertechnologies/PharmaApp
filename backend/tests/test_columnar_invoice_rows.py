@@ -10,7 +10,7 @@ OCR_TEXT = """PADMALAYA AGENCIES SACHO SATRAM MEDICAL JALGAON TAX INVOICE
 NEAR R.R. SCHOOL, BESIDE ORCHID HOSPITA JALGAON JALGAON, JALGAON PC:2668
 PH:0257 2235916,02572235917,18,19,20 PH:8308979886,9325221499 Inv No :S/50336
 Emall : admin@padmalayaagencies.com PAN: ACCPM6488J GST: PAN: Inv Dt : 31/10/2026 (SAT)
-GST:27ACCPM6488J1Z2 DL:20 JAL 228221*21 JAL 228223, SMAN:10-NILESH [SUN] Due Dt : 10/11/2026 CR
+GST:27AAAPS3333C1Z3 DL:20 JAL 228221*21 JAL 228223, SMAN:10-NILESH [SUN] Due Dt : 10/11/2026 CR
 HSN LOC MFG EXP. M.R.P. PACK PRODUCT DESCRIPTION BATCH QTY FREE RATE GST NET AMT
 30049099 CAE MACQ05/28 113.4310S MACVERT 24 (5+1) G3676001 1 86.42 58 88.03
 30049091 D JENP/07/27 96.60 60ML PIRITEXYL LS JUNIOR EXPEC PLJ012601 75 73.60 58 374.80
@@ -89,3 +89,139 @@ def test_name_first_bill_pairs_names_printed_a_line_low():
     assert (ecosprin["received_quantity"], ecosprin["purchase_rate"], ecosprin["line_total"]) == (2, 52.40, 102.70)
     assert (sufrate["batch_number"], sufrate["received_quantity"], sufrate["line_total"]) == ("SL2624", 2, 265.82)
     assert all(item["discount_percent"] == 2.0 and item["tax_percentage"] == 5 for item in parsed["items"])
+
+
+ANAND_OCR_TEXT = """GST INVOICE
+SAMPLE PHARMA
+PHONE:040-00000000 DL No 21,21B: TG/XXX/2026-000001 GST No: 36AAAPS1111A1ZK
+To : EXAMPLE MEDICAL STORES Inv No : CR08650
+1,,MAIN ROAD DL No : 100/tr/ap/96/rw dt 13/08/2003 Inv Date : 21/12/2026
+SNo Product Name Pack Qty. Free. Hsn Code Batch No Exp M.R.P Mfg Rate Dis% Gst% Amount
+1 PANTHOR SYP 100ML 5.5 1.5 30049093 PNT26037 02/28 113.00 JUGG 86.10 4.0 5.0 473.55
+2 PANKAJKASTURI SMALIA 200g 2.0 0.0 30049011 A063226 03/29 220.00 KUNN 178.78 0.0 5.0 357.56
+3 PANKAJKASTURI SYP 200ml 1.0 0.0 30049011 A015726 02/27 220.00 KUNN 180.19 0.0 5.0 180.19
+4 ZINDA TILISMATH 5ml 6.0 0.0 30049012 915 00/00 90.00 KUNN 67.95 0.0 5.0 407.70
+5 ZERODOL SP TAB 10s 2.0 0.0 30049069 FND0726060 01/29 150.85 SUB 114.94 4.0 5.0 229.88
+0% Value : 0.00 CGST Amt SGST Amt Total Bills 5.0 Sub Total : 1648.88
+5% Value : 1620.74 40.00 40.00 Tot Outstanding : 8653.00 Adjust (-/+) : 0.00 Less Disc : 28.14
+12% Value : 0.00 0.00 0.00 Total Products : 5 Cr Amount : 0.00 GST Amt : 81.04
+18% Value : 0.00 0.00 0.00 Total Quantity : 18.0 Dr Amount : 0.00 Rounding : 0.22
+"""
+
+
+def test_bill_with_free_goods_percent_discount_and_no_expiry():
+    """Amount is qty x rate; discount and GST are applied at the bottom."""
+    parsed = fallback_rule_based_parser(ANAND_OCR_TEXT)
+    assert (parsed["subtotal"], parsed["total_tax"], parsed["round_off"], parsed["total_amount"]) == (
+        1620.74, 81.04, 0.22, 1702.00,
+    )
+    rows = [
+        (i["product_name"], i["batch_number"], i["expiry_date"], i["received_quantity"], i["free_quantity"],
+         i["mrp"], i["purchase_rate"], i["discount_percent"], i["tax_percentage"], i["line_total"])
+        for i in parsed["items"]
+    ]
+    assert rows == [
+        ("PANTHOR SYP", "PNT26037", "2028-02", 5.5, 1.5, 113.00, 86.10, 4, 5, 454.61),
+        ("PANKAJKASTURI SMALIA", "A063226", "2029-03", 2, 0, 220.00, 178.78, 0, 5, 357.56),
+        ("PANKAJKASTURI SYP", "A015726", "2027-02", 1, 0, 220.00, 180.19, 0, 5, 180.19),
+        ("ZINDA TILISMATH", "915", None, 6, 0, 90.00, 67.95, 0, 5, 407.70),
+        ("ZERODOL SP TAB", "FND0726060", "2029-01", 2, 0, 150.85, 114.94, 4, 5, 220.68),
+    ]
+
+
+def _box(left, top, right, bottom):
+    return [[left, top], [right, top], [right, bottom], [left, bottom]]
+
+
+def test_close_printed_rows_stay_separate():
+    """Rows 17px apart (a small photo) must not be merged into one line."""
+    from app.common.ocr import _boxes_to_lines
+
+    texts, boxes = ["23"], [_box(75, 262, 95, 299)]
+    for top, words in ((246, "1 PANTHOR 5.5 PNT26037 473.55"), (263, "SMALIA 2.0 A063226 357.56"),
+                       (280, "KASTURI 1.0 A015726 180.19")):
+        cells = words.split()
+        for left, word in zip((78, 101, 424, 623, 1149)[-len(cells):], cells):
+            texts.append(word)
+            boxes.append(_box(left, top, left + 60 if left > 80 else 94, top + 20))
+    assert _boxes_to_lines(texts, boxes).splitlines() == [
+        "1 PANTHOR 5.5 PNT26037 473.55", "2 SMALIA 2.0 A063226 357.56", "3 KASTURI 1.0 A015726 180.19",
+    ]
+
+
+def test_slightly_uneven_row_is_kept_together():
+    from app.common.ocr import _boxes_to_lines
+
+    texts = ["Dolo", "650", "1-0-1"]
+    boxes = [_box(10, 100, 80, 120), _box(100, 112, 150, 132), _box(200, 116, 260, 136)]
+    assert _boxes_to_lines(texts, boxes) == "Dolo 650 1-0-1"
+
+
+# Names and phone numbers left out; the medicine rows are as printed.
+SHORT_BATCH_OCR_TEXT = """S.P.MEDICALS
+DL No:TN/Z00/20/00001 GSTIN No:33AAAPS4444D1Z2
+Bill No :27324
+Date :26/01/2025
+Sno Product Batch Exp. Qty Amount
+1 GLYCOMET GP 2 1487 08/26 30 357.00
+2 ZITA D 20/10 553 01/26 15 245.00
+3 FOURTS B 020 02/26 15 102.00
+4 GP 0.5 233 08/26 30 199.50
+5 TETANUS TOXOID INJ == [T T] 724 02/27 1 13.08
+6 DISPOVAN 2ML NEW 6SA1 09/29 1 7.77
+CGST:51.44 SGST:51.44 TOTAL 924.35
+GST Amount 102.88
+Round Off -0.35
+NET AMOUNT 924.00
+"""
+
+
+def test_short_numeric_batches_are_not_left_in_the_name():
+    from app.modules.purchase_invoice_scanning.bill_checks import find_doubts
+
+    parsed = fallback_rule_based_parser(SHORT_BATCH_OCR_TEXT)
+    assert [(i["product_name"], i["batch_number"], i["received_quantity"], i["line_total"]) for i in parsed["items"]] == [
+        ("GLYCOMET GP 2", "1487", 30, 357.00),
+        ("ZITA D 20/10", "553", 15, 245.00),
+        ("FOURTS B", "020", 15, 102.00),
+        ("GP 0.5", "233", 30, 199.50),
+        ("TETANUS TOXOID INJ [T T]", "724", 1, 13.08),
+        ("DISPOVAN 2ML NEW", "6SA1", 1, 7.77),
+    ]
+    # Amounts already include GST, so nothing is doubtful here.
+    assert find_doubts(parsed, SHORT_BATCH_OCR_TEXT) == []
+
+
+COMPANY_COLUMN_OCR_TEXT = """SAMPLE MEDICAL AND GENERAL
+STORES
+No. MD-6620 Date 2026-10-14
+No. Particulars Company Name Batch No./Ex. Date Amount
+1 Paracetamol 650 (15 tab) Generic PC2241/08-28 32.00
+2 Amoxicillin 500 (10 cap) Generic AX1190/ 03-28 118.00
+3 Cough Syrup 100 ml Generic CS7781/11-27 95.00
+Total 245.00
+"""
+
+
+def test_company_batch_separator_and_amount_go_to_the_right_place():
+    parsed = fallback_rule_based_parser(COMPANY_COLUMN_OCR_TEXT)
+    assert (parsed["invoice_number"], parsed["total_amount"]) == ("MD-6620", 245.00)
+    assert [
+        (i["product_name"], i["batch_number"], i["expiry_date"], i["received_quantity"], i["purchase_rate"], i["line_total"])
+        for i in parsed["items"]
+    ] == [
+        ("Paracetamol 650 (15 tab)", "PC2241", "2028-08", 1, 32, 32),
+        ("Amoxicillin 500 (10 cap)", "AX1190", "2028-03", 1, 118, 118),
+        ("Cough Syrup 100 ml", "CS7781", "2027-11", 1, 95, 95),
+    ]
+
+
+def test_company_is_removed_only_when_the_bill_has_that_column():
+    from app.modules.purchase_invoice_scanning.structured_rows import clean_batch, name_without_company
+
+    assert name_without_company("Dolo 650 Micro Labs", True) == "Dolo 650"
+    assert name_without_company("Glycomet 500 SR USV", True) == "Glycomet 500 SR"
+    assert name_without_company("Cough Syrup Cipla", True) == "Cough Syrup"
+    assert name_without_company("ZINDA TILISMATH", True) == "ZINDA TILISMATH"
+    assert name_without_company("DISPOVAN 2ML NEW", False) == "DISPOVAN 2ML NEW"
+    assert [clean_batch(b) for b in ("CS7781/", "AX1190,", "-A/12.", "/", None)] == ["CS7781", "AX1190", "A/12", None, None]

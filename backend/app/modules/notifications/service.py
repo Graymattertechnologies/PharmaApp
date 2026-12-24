@@ -43,29 +43,106 @@ async def send_otp(destination: str, channel: str, code: str) -> None:
     logger.warning("Contact verification requested but no production delivery provider is configured")
 
 
-async def notify(
-    db: Any,
+# Which switch in Settings covers an alert type. Types not listed (account,
+# plan, welcome) cannot be turned off.
+SWITCHES = {
+    "BILL": "bills",
+    "PAYMENT": "payments",
+    "UDHAAR": "udhaar",
+    "INVENTORY": "stock",
+    "LOW_STOCK": "lowStock",
+    "EXPIRY": "expiry",
+    "REFILL": "refills",
+    "SUPPORT": "support",
+    "ISSUE": "support",
+}
+
+# Keep in step with the "notifications" section of schema.sql.
+_TABLES = (
+    "ALTER TABLE notifications ADD COLUMN IF NOT EXISTS link_type TEXT",
+    "ALTER TABLE notifications ADD COLUMN IF NOT EXISTS link_id TEXT",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS notification_prefs JSONB",
+    """CREATE TABLE IF NOT EXISTS alert_log (
+        store_id TEXT NOT NULL,
+        alert_key TEXT NOT NULL,
+        sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (store_id, alert_key)
+    )""",
+    """CREATE TABLE IF NOT EXISTS low_stock_alerts (
+        store_id TEXT NOT NULL,
+        product_id TEXT NOT NULL,
+        low_since TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (store_id, product_id)
+    )""",
+)
+
+
+async def ensure_tables(pool: Any) -> None:
+    """Add what alerts need to an existing database. Run at startup."""
+    async with pool.acquire() as conn, conn.transaction():
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtext('notifications'))")
+        for statement in _TABLES:
+            await conn.execute(statement)
+
+
+async def insert(
+    conn: Any,
     *,
     user_id: str,
     title: str,
     message: str,
     type_: str = "SYSTEM",
     store_id: str | None = None,
+    link_type: str | None = None,
+    link_id: str | None = None,
 ) -> None:
-    """Persist an in-app notification using PostgreSQL."""
-    now = datetime.now(timezone.utc)
-    pool = await get_pg_connection(db)
-    await pool.execute(
+    """Save an alert, unless this person turned that kind of alert off.
+
+    [link_type] and [link_id] say what the alert opens (e.g. a bill).
+    """
+    await conn.execute(
         """INSERT INTO notifications
-           (user_id, store_id, title, message, type, is_read, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, FALSE, $6, $6)""",
+           (user_id, store_id, title, message, type, is_read, created_at, updated_at, link_type, link_id)
+           SELECT $1::uuid, $2::uuid, $3::text, $4::text, $5::text, FALSE, $6::timestamptz, $6::timestamptz,
+                  $7::text, $8::text
+            WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = $1::uuid
+                                 AND u.notification_prefs -> 'types' ->> $9::text = 'false')""",
         user_id,
         store_id or None,
         title,
         message,
         type_,
-        now,
+        datetime.now(timezone.utc),
+        link_type,
+        str(link_id) if link_id else None,
+        SWITCHES.get(type_, ""),
     )
+
+
+async def notify(db: Any, **alert: Any) -> None:
+    """Persist an in-app notification using PostgreSQL (see [insert])."""
+    await insert(await get_pg_connection(db), **alert)
+
+
+async def shop_owner(conn: Any, store_id: str) -> str | None:
+    owner = await conn.fetchval("SELECT owner_user_id FROM shops WHERE id::text = $1", str(store_id))
+    return str(owner) if owner else None
+
+
+async def notify_shop(db: Any, *, store_id: str, actor_id: str | None, **alert: Any) -> None:
+    """Tell the shop's owner about work done by someone else.
+
+    Nothing is sent for the owner's own work. Never breaks the caller: the
+    work is already saved.
+    """
+    try:
+        pool = await get_pg_connection(db)
+        owner = await shop_owner(pool, store_id)
+        if owner is None or owner == str(actor_id or ""):
+            return
+        await insert(pool, user_id=owner, store_id=store_id, **alert)
+    except Exception:
+        logger.exception("could not alert the owner of shop %s", store_id)
 
 
 async def broadcast_admins(
@@ -75,6 +152,9 @@ async def broadcast_admins(
     message: str,
     type_: str = "SYSTEM",
     store_id: str | None = None,
+    link_type: str | None = None,
+    link_id: str | None = None,
+    except_user_id: str | None = None,
 ) -> None:
     """Alert every active SUPER_ADMIN. Never breaks the caller flow."""
     try:
@@ -85,6 +165,8 @@ async def broadcast_admins(
             "ACTIVE",
         )
         for row in rows:
+            if str(row["id"]) == str(except_user_id or ""):
+                continue
             await notify(
                 db,
                 user_id=str(row["id"]),
@@ -92,18 +174,58 @@ async def broadcast_admins(
                 message=message,
                 type_=type_,
                 store_id=store_id,
+                link_type=link_type,
+                link_id=link_id,
             )
     except Exception:  # notifications are best-effort
         logger.exception("admin broadcast failed")
 
 
-async def list_notifications(db: Any, user_id: str) -> list[dict[str, Any]]:
+async def list_notifications(
+    db: Any,
+    user_id: str,
+    *,
+    limit: int = 50,
+    before: str | None = None,
+    store_id: str | None = None,
+) -> dict[str, Any]:
+    """A page of alerts, newest first. [before] is the last alert already shown."""
     pool = await get_pg_connection(db)
     rows = await pool.fetch(
-        "SELECT * FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50",
+        """SELECT n.*, s.shop_name
+             FROM notifications n LEFT JOIN shops s ON s.id = n.store_id
+            WHERE n.user_id = $1::uuid
+              AND ($2::uuid IS NULL OR n.store_id = $2::uuid)
+              AND ($3::uuid IS NULL OR (n.created_at, n.id) <
+                   (SELECT b.created_at, b.id FROM notifications b WHERE b.id = $3::uuid AND b.user_id = $1::uuid))
+            ORDER BY n.created_at DESC, n.id DESC LIMIT $4""",
+        user_id,
+        store_id,
+        before,
+        limit + 1,
+    )
+    shops = await pool.fetch(
+        """SELECT s.id, s.shop_name FROM shops s
+            WHERE s.id IN (SELECT store_id FROM notifications WHERE user_id = $1::uuid)
+            ORDER BY s.shop_name""",
         user_id,
     )
-    return [dict(row) for row in rows]
+    return {
+        "items": [dict(row) for row in rows[:limit]],
+        "has_more": len(rows) > limit,
+        "shops": [dict(row) for row in shops],
+    }
+
+
+async def latest_unread(db: Any, user_id: str) -> dict[str, Any] | None:
+    """The newest unread alert, for the sound and the pop-up."""
+    pool = await get_pg_connection(db)
+    row = await pool.fetchrow(
+        """SELECT id, title, message, type, created_at FROM notifications
+            WHERE user_id = $1 AND is_read = FALSE ORDER BY created_at DESC, id DESC LIMIT 1""",
+        user_id,
+    )
+    return dict(row) if row else None
 
 
 async def unread_count(db: Any, user_id: str) -> int:
@@ -129,14 +251,15 @@ async def mark_read(db: Any, user_id: str, notification_id: str) -> None:
         raise ApiError(404, "NOTIFICATION_NOT_FOUND", "Notification not found")
 
 
-async def mark_all_read(db: Any, user_id: str) -> dict[str, int]:
+async def mark_all_read(db: Any, user_id: str, store_id: str | None = None) -> dict[str, int]:
     pool = await get_pg_connection(db)
     now = datetime.now(timezone.utc)
     result = await pool.execute(
         """UPDATE notifications SET is_read = TRUE, read_at = $1, updated_at = $1
-           WHERE user_id = $2 AND is_read = FALSE""",
+           WHERE user_id = $2 AND is_read = FALSE AND ($3::uuid IS NULL OR store_id = $3::uuid)""",
         now,
         user_id,
+        store_id,
     )
     try:
         updated = int(result.split()[-1])

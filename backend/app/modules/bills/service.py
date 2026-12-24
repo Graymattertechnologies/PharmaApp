@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from app.core.errors import ApiError
 from app.db.postgres import get_pg_connection
 from app.modules.audit import service as audit
+from app.modules.notifications import jobs as alert_jobs
 from app.modules.notifications import service as notifications
 from app.modules.stock import core as stock
 from app.modules.udhaar_credit_payments import bill_sync
@@ -384,42 +385,28 @@ async def create_bill(
         "updated_at": now,
     }
 
-    await notifications.notify(
+    link = {"link_type": "bill", "link_id": str(bill_id)}
+    await notifications.notify_shop(
         db,
-        user_id=actor_id,
         store_id=store_id,
+        actor_id=actor_id,
         title="Bill created",
         message=f"{invoice_number} · ₹{total:.2f} · {customer_name}",
         type_="BILL",
+        **link,
     )
     if customer and due > 0:
-        await notifications.notify(
+        await notifications.notify_shop(
             db,
-            user_id=actor_id,
             store_id=store_id,
+            actor_id=actor_id,
             title="Udhaar updated",
             message=f"₹{due:.2f} added to {customer_name}'s credit balance.",
             type_="UDHAAR",
+            **link,
         )
-
-    for item_id in touched_batches:
-        async with pool.acquire() as conn:
-            try:
-                item_doc = await stock.get_item(conn, store_id, item_id)
-            except ApiError:
-                item_doc = None
-        if item_doc and int(item_doc["quantity"] or 0) <= int(item_doc["reorder_level"] or 0):
-            await notifications.notify(
-                db,
-                user_id=actor_id,
-                store_id=store_id,
-                title="Low stock alert",
-                message=(
-                    f"{item_doc['medicine_name']} is running low "
-                    f"({item_doc['quantity']} left, reorder at {item_doc['reorder_level']})."
-                ),
-                type_="INVENTORY",
-            )
+    if touched_batches:
+        await alert_jobs.check_low_stock_quietly(db, store_id)
 
     await audit.record(
         db,
@@ -664,10 +651,12 @@ async def record_payment(
             )
 
     payment = await pool.fetchrow("SELECT * FROM customer_payments WHERE id = $1", payment_id)
-    await notifications.notify(
+    await notifications.notify_shop(
         db,
-        user_id=actor_id,
         store_id=store_id,
+        actor_id=actor_id,
+        link_type="bill",
+        link_id=str(bill_id),
         title="Payment received",
         message=f"₹{amount:.2f} · {MODE_LABELS.get(mode, mode)} · {bill['invoice_number']}",
         type_="PAYMENT",
@@ -735,10 +724,12 @@ async def reverse_payment(
                 await bill_sync.record_bill_reversal(
                     conn, store_id, dict(bill_row), str(payment_id), float(payment["amount"]), actor_id
                 )
-    await notifications.notify(
+    await notifications.notify_shop(
         db,
-        user_id=actor_id,
         store_id=store_id,
+        actor_id=actor_id,
+        link_type="bill",
+        link_id=str(bill_id),
         title="Payment reversed",
         message=f"₹{float(payment['amount']):.2f} reversed: {reason.strip()}",
         type_="PAYMENT",

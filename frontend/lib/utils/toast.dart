@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import '../l10n/catalog.dart';
 
-import 'app_sounds.dart';
-
 /// Top-right toast notifications shown via the overlay so they float at the
 /// top of the screen (SnackBars are pinned to the bottom on desktop).
 class AppToast {
@@ -28,7 +26,6 @@ class AppToast {
       ),
     );
     overlay.insert(entry);
-    AppSounds.playAlert();
     Future<void>.delayed(duration, () {
       if (entry.mounted) entry.remove();
     });

@@ -17,6 +17,8 @@ import uuid
 from psycopg_pool import AsyncConnectionPool
 from psycopg.types.json import Jsonb
 
+from app.modules.purchase_invoice_scanning.tally import financial_year
+
 logger = logging.getLogger(__name__)
 
 
@@ -148,15 +150,20 @@ async def find_duplicate_invoice(
     supplier_id: Optional[str],
     invoice_number: Optional[str],
     exclude_id: Optional[str] = None,
+    invoice_date: Any = None,
 ) -> Optional[dict[str, Any]]:
-    """Check for an existing (store, supplier, invoice_number) combination."""
+    """Check for an existing (store, supplier, invoice_number) combination.
+
+    Suppliers restart their numbers every April, so bills of different
+    financial years are different bills. Rejected bills do not count.
+    """
     supplier_ref = (supplier_id or "").strip()
     invoice_number = (invoice_number or "").strip()[:64]
     if not supplier_ref or not invoice_number:
         return None
 
     sql = """
-        SELECT id, store_id, supplier_id, supplier_name, invoice_number, payment_status, created_at
+        SELECT id, store_id, supplier_id, supplier_name, invoice_number, invoice_date, payment_status, created_at
           FROM purchase_invoices
          WHERE store_id = %s
            AND (supplier_id = %s OR supplier_name = %s)
@@ -166,16 +173,26 @@ async def find_duplicate_invoice(
     if exclude_id:
         sql += " AND id != %s"
         params.append(exclude_id)
-    sql += " LIMIT 1"
 
     async with pool.connection() as conn:
         async with conn.cursor() as cur:
             await cur.execute(sql, params)
-            row = await cur.fetchone()
-            if row is None:
-                return None
-            cols = [d.name for d in cur.description]
-            return dict(zip(cols, row))
+            return await _same_bill(cur, invoice_date)
+
+
+async def _same_bill(cur: Any, invoice_date: Any) -> Optional[dict[str, Any]]:
+    """The first selected bill that is live and of the same financial year."""
+    rows = await cur.fetchall()
+    cols = [d.name for d in cur.description or []]
+    day = _as_date(invoice_date)
+    for row in rows:
+        bill = dict(zip(cols, row))
+        saved = _as_date(bill.get("invoice_date"))
+        if bill.get("payment_status") == "CANCELLED":
+            continue
+        if not day or not saved or financial_year(day) == financial_year(saved):
+            return bill
+    return None
 
 
 async def check_idempotency_key(
@@ -247,15 +264,14 @@ async def insert_purchase_invoice(
                 async with conn.cursor() as cur:
                     await cur.execute(
                         """
-                        SELECT id FROM purchase_invoices
+                        SELECT id, invoice_date, payment_status FROM purchase_invoices
                          WHERE store_id = %s
                            AND (supplier_id = %s OR supplier_name = %s)
                            AND invoice_number = %s
-                         LIMIT 1
                         """,
                         [store_id, supplier_id or supplier_name, supplier_name or supplier_id, invoice_number],
                     )
-                    dup = await cur.fetchone()
+                    dup = await _same_bill(cur, invoice_date)
                     if dup:
                         raise DuplicateInvoiceReferenceError("An invoice with this supplier and invoice number already exists")
 
@@ -582,16 +598,15 @@ async def update_purchase_invoice(
                 async with conn.cursor() as cur:
                     await cur.execute(
                         """
-                        SELECT id FROM purchase_invoices
+                        SELECT id, invoice_date, payment_status FROM purchase_invoices
                          WHERE store_id = %s
                            AND (supplier_id = %s OR supplier_name = %s)
                            AND invoice_number = %s
                            AND id != %s
-                         LIMIT 1
                         """,
                         [store_id, supplier_id or supplier_name, supplier_name or supplier_id, invoice_number, invoice_id],
                     )
-                    dup = await cur.fetchone()
+                    dup = await _same_bill(cur, invoice_date or existing.get("invoice_date"))
                     if dup:
                         raise DuplicateInvoiceReferenceError("An invoice with this supplier and invoice number already exists")
 

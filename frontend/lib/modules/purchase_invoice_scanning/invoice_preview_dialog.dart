@@ -9,11 +9,15 @@ class InvoicePreviewDialog extends StatefulWidget {
   final Function(InvoiceFileItem updatedItem) onConfirmUpload;
   final VoidCallback? onReselect;
 
+  /// Keeps this page and goes back for the next page of the same bill.
+  final VoidCallback? onAddPage;
+
   const InvoicePreviewDialog({
     super.key,
     required this.item,
     required this.onConfirmUpload,
     this.onReselect,
+    this.onAddPage,
   });
 
   @override
@@ -281,6 +285,23 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                   ],
                 ),
               ),
+
+              if (widget.onAddPage != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      key: const Key('add_another_page'),
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        widget.onAddPage!();
+                      },
+                      icon: const Icon(Icons.note_add_outlined, size: 18),
+                      label: Text(tx('This bill has another page')),
+                    ),
+                  ),
+                ),
 
               // Actions
               Padding(

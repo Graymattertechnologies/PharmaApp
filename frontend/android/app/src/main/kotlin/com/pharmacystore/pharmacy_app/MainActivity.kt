@@ -1,5 +1,6 @@
 package com.pharmacystore.pharmacy_app
 
+import android.media.RingtoneManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -7,6 +8,17 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
     super.configureFlutterEngine(flutterEngine)
+    // The phone's own notification sound, at its notification volume.
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pharmacy_app/alerts")
+      .setMethodCallHandler { call, result ->
+        if (call.method == "playSound") {
+          val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+          RingtoneManager.getRingtone(applicationContext, sound)?.play()
+          result.success(null)
+        } else {
+          result.notImplemented()
+        }
+      }
     MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pharmacy_app/reminder_queue")
       .setMethodCallHandler { call, result ->
         val preferences = getSharedPreferences("reminder_queue", MODE_PRIVATE)

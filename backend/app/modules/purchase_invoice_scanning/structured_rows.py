@@ -75,6 +75,41 @@ def _is_batch(token: str) -> bool:
     )
 
 
+def clean_batch(batch: Any) -> Optional[str]:
+    """Drop separators around a batch number: "CS7781/" from "CS7781/11-27"."""
+    return re.sub(r"^[^A-Za-z0-9]+|[^A-Za-z0-9]+$", "", str(batch or "")) or None
+
+
+COMPANY_COLUMN = re.compile(
+    r"(?i)\b(?:company(?:\s+name)?|manufacturer|mfg\.?|mfr\.?|make|brand)\s+(?:hsn\S*\s+(?:code\s+)?)?(?:batch|b\.?\s*no|lot)"
+)
+_NAME_PART = re.compile(r"(?i)[\d()]|^(?:ml|mg|mcg|gm|g|iu|w/w)$")
+
+
+def name_without_company(name: str, has_company_column: bool) -> str:
+    """Take the maker's name off the end of a medicine name.
+
+    Bills with a company column between the name and the batch come out of OCR
+    as "Dolo 650 Micro Labs". The company is what follows the last strength,
+    pack or form word. "Generic" is never part of a medicine's name.
+    """
+    from app.modules.inventory.service import _FORM_WORDS
+    from app.modules.purchase_invoice_scanning.catalogue_match import _VARIANT_WORDS
+
+    words = name.split()
+    if has_company_column:
+        keep = 0
+        for index, word in enumerate(words):
+            plain = word.upper().strip(".,()")
+            if _NAME_PART.search(word) or plain in _FORM_WORDS or plain in _VARIANT_WORDS:
+                keep = index + 1
+        if keep >= 2:
+            words = words[:keep]
+    while len(words) > 1 and words[-1].lower().strip(".,()-") == "generic":
+        words.pop()
+    return " ".join(words)
+
+
 def _parse_row(line: str, tail_cols: list[str]) -> Optional[dict[str, Any]]:
     tokens = line.split()
     if len(tokens) < 6:
@@ -113,6 +148,7 @@ def _parse_row(line: str, tail_cols: list[str]) -> Optional[dict[str, Any]]:
         # tax summaries) do not.
         return None
     mrp: Optional[float] = None
+    pack: Optional[str] = None
     name_start = 1 if hsn else 0
     if expiry:
         exp_end = _EXPIRY.search(head_text).end()  # type: ignore[union-attr]
@@ -132,11 +168,14 @@ def _parse_row(line: str, tail_cols: list[str]) -> Optional[dict[str, Any]]:
                 mrp = float(money.group(0))  # type: ignore[union-attr]
                 name_start = position + 1 + money_at + 1
                 glued_pack = money_token[money.end() :]  # type: ignore[union-attr]
+                pack = glued_pack or None
                 if not glued_pack and name_start < len(head) - 1 and _PACK.match(head[name_start]):
+                    pack = head[name_start]
                     name_start += 1
                 break
     name_tokens = head[name_start:]
     if not expiry and name_tokens and _PACK.match(name_tokens[-1]) and len(name_tokens) > 1:
+        pack = name_tokens[-1]
         name_tokens = name_tokens[:-1]
     name = " ".join(name_tokens).strip(" -|")
     if len(re.sub(r"[^A-Za-z]", "", name)) < 3:
@@ -185,6 +224,8 @@ def _parse_row(line: str, tail_cols: list[str]) -> Optional[dict[str, Any]]:
         "discount_percent": 0.0,
         "tax_percentage": gst if gst is not None else 0.0,
         "line_total": amount,
+        "pack": pack,
+        "_gst_not_printed": gst is None,
     }
 
 
@@ -236,6 +277,7 @@ def parse_structured_rows(lines: list[str], columns: list[str]) -> list[dict[str
             if round(estimate) >= 1 and abs(estimate - round(estimate)) <= 0.08:
                 item["received_quantity"] = float(round(estimate))
                 item["free_quantity"] = 0.0
+                item["_quantity_estimated"] = True
                 factor = _factor(item)
         gst = item["tax_percentage"] or 0.0
         if factor and _plausible(factor):
@@ -307,7 +349,7 @@ _HEADER_WORDS: list[tuple[str, str]] = [
     ("pack", r"packing|pack"),
     ("free", r"free"),
     ("rate", r"rate|ptr"),
-    ("disc", r"sch\s*disc|cash\s*dis\w*|disc\s*%|disc\.?|discount"),
+    ("disc", r"sch\s*disc|cash\s*dis\w*|disc?\s*%|disc\.?|discount"),
     ("amount", r"net\s+amt|net\s+amount|amount|amt|value"),
 ]
 
@@ -325,7 +367,11 @@ _COLUMN_PATTERNS = {
     "rate": rf"(?P<rate>{_MONEY_PATTERN})",
     "amount": rf"(?P<amount>{_MONEY_PATTERN})",
 }
+_SERIAL_HEADER = re.compile(r"(?i)^\W*(?:s\.?\s*no|sr\.?\s*no|sl\.?\s*no|sr|sn|#)\b")
+_PERCENT_DISCOUNT = re.compile(r"(?i)\b(?:disc?|discount|sch|scheme)\.?\s*%")
 _TOTALS_WORDS = re.compile(r"(?i)\b(gross|sub-?\s?total|total|gst|disc|invoice\s+amt|grand)\b")
+# Printed when a medicine has no expiry date.
+_NO_EXPIRY = re.compile(r"0{1,2}\s?[/-]\s?0{2,4}")
 _NOT_A_NAME = re.compile(r"(?i)\b(memo|date|invoice|bill|order|challan)\b|\bno\.|:")
 
 
@@ -384,7 +430,11 @@ def parse_name_first_rows(lines: list[str]) -> tuple[list[dict[str, Any]], bool]
         match = pattern.search(lines[index])
         if not match:
             continue
-        if "expiry" in columns and _expiry(match.group("expiry")) is None:
+        if (
+            "expiry" in columns
+            and _expiry(match.group("expiry")) is None
+            and not _NO_EXPIRY.fullmatch(match.group("expiry"))
+        ):
             continue
         rows.append((index, lines[index][: match.start()], match))
     if len(rows) < 2:
@@ -392,6 +442,8 @@ def parse_name_first_rows(lines: list[str]) -> tuple[list[dict[str, Any]], bool]
 
     # Pair names with figures.
     prefixes = [_clean_name(prefix) for _, prefix, _ in rows]
+    if _SERIAL_HEADER.match(lines[header_at]):
+        prefixes = [re.sub(r"^\d{1,3}[.)]?\s+(?=\S)", "", prefix) for prefix in prefixes]
     after_last = rows[-1][0] + 1
     trailing = ""
     if after_last < len(lines):
@@ -410,6 +462,7 @@ def parse_name_first_rows(lines: list[str]) -> tuple[list[dict[str, Any]], bool]
                 prefix = _clean_name(lines[index - 1])
             names.append(prefix)
 
+    discount_is_percent = bool(_PERCENT_DISCOUNT.search(lines[header_at]))
     items: list[dict[str, Any]] = []
     includes_tax_votes = 0
     for (_, _, match), name in zip(rows, names):
@@ -417,14 +470,20 @@ def parse_name_first_rows(lines: list[str]) -> tuple[list[dict[str, Any]], bool]
         qty = float(values.get("qty") or 0)
         free = float(values.get("free") or values.get("qty_free") or 0)
         rate = float(values.get("rate") or 0)
-        amount = float(values.get("amount") or 0)
+        amount = printed_amount = float(values.get("amount") or 0)
         gst = _gst(values.get("gst") or "") if values.get("gst") else None
         discounts = sum(float(v) for k, v in values.items() if k.startswith("disc") and v)
         gross = qty * rate
         if not name or gross <= 0 or amount <= 0:
             return [], False
+        if discount_is_percent:
+            discounts = gross * discounts / 100
         before_tax = gross - discounts
         with_tax = before_tax * (1 + (gst or 0) / 100)
+        if discounts and abs(gross - amount) <= 0.05 and abs(before_tax - amount) > 0.05:
+            # The bill prints qty x rate here and takes the discount off at the
+            # bottom; keep what the shop pays for the line before GST.
+            amount = round(before_tax, 2)
         if abs(with_tax - amount) < abs(before_tax - amount):
             includes_tax_votes += 1
         if min(abs(with_tax - amount), abs(before_tax - amount)) > max(1.0, amount * 0.03):
@@ -444,6 +503,10 @@ def parse_name_first_rows(lines: list[str]) -> tuple[list[dict[str, Any]], bool]
                 "discount_percent": round(discounts / gross * 100, 2) if discounts else 0.0,
                 "tax_percentage": gst if gst is not None else 0.0,
                 "line_total": amount,
+                "printed_amount": printed_amount,
+                "pack": values.get("pack"),
+                "manufacturer": values.get("mfr"),
+                "_gst_not_printed": gst is None,
             }
         )
     return items, includes_tax_votes > len(items) / 2

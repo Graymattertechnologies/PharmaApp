@@ -7,7 +7,6 @@ import '../api_session.dart';
 import '../l10n/strings.dart';
 import '../utils/toast.dart';
 import 'owner_setup_screen.dart';
-import 'dashboard_screen.dart';
 import '../l10n/catalog.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -127,15 +126,8 @@ class _LoginScreenState extends State<LoginScreen> {
           );
         } else if (role == 'SUPER_ADMIN' || role == 'SHOP_OWNER') {
           // Nothing stays behind Home, so Back never leads to the sign-in pages.
-          Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(
-              builder: (_) => DashboardScreen(
-                userRole: role!,
-                userName: ApiSession.user['fullName'] as String? ?? 'Account',
-              ),
-            ),
-            (_) => false,
-          );
+          // By name, so the browser's address changes too.
+          Navigator.of(context).pushNamedAndRemoveUntil('/dashboard', (_) => false);
         } else {
           setState(() => _error = tr('noAppRole'));
         }

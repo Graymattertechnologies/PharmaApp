@@ -23,7 +23,10 @@ from app.db.postgres import (
     close_pg_pool,
 )
 from app.modules.catalogue_search_units.service import SeedCatalogueService
+from app.modules.notifications import jobs as alert_jobs
+from app.modules.notifications.service import ensure_tables as ensure_notification_tables
 from app.modules.plans.service import ensure_plan_table
+from app.modules.purchase_invoice_scanning.bill_store import ensure_bill_tables
 from app.modules.customers_refills_prescriptions.dependencies import (
     ApiError as Group3ApiError,
     api_error_handler as group3_api_error_handler,
@@ -65,6 +68,7 @@ async def lifespan(app: FastAPI):
     app.state.inventory_service = None
     app.state.notification_service = None
 
+    alert_task: asyncio.Task[None] | None = None
     if settings.asyncpg_url.strip():
         try:
             app.state.postgres = await create_postgres_database(settings.asyncpg_url)
@@ -83,6 +87,12 @@ async def lifespan(app: FastAPI):
                 await ensure_plan_table(app.state.pg_pool)
             except Exception:
                 logger.exception("Could not set up the plans table")
+            try:
+                await ensure_notification_tables(app.state.pg_pool)
+                if settings.alert_jobs_enabled:
+                    alert_task = asyncio.create_task(alert_jobs.run_forever(app.state.pg_pool))
+            except Exception:
+                logger.exception("Could not set up alerts")
         try:
             app.state.db_engine = get_async_engine(settings.sqlalchemy_database_url)
         except Exception:
@@ -101,6 +111,11 @@ async def lifespan(app: FastAPI):
                 app.state.pg_pool = app.state.m4_pg_pool
         except Exception as exc:
             logger.warning("Could not initialize Module 4 psycopg pool: %s", exc)
+        if getattr(app.state, "m4_pg_pool", None) is not None:
+            try:
+                await ensure_bill_tables(app.state.m4_pg_pool)
+            except Exception:
+                logger.exception("Could not set up the supplier bill checks")
     else:
         logger.error(
             "DATABASE_URL is not configured; database routes will return 503"
@@ -109,6 +124,9 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        if alert_task is not None:
+            alert_task.cancel()
+            await asyncio.gather(alert_task, return_exceptions=True)
         if getattr(app.state, "postgres", None) is not None:
             await app.state.postgres.close()
             app.state.postgres = None

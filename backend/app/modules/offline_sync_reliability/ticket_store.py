@@ -437,13 +437,16 @@ async def tell_shop(pool: Any, row: Any, what: str, message: str) -> None:
             title=f"{row['ticket_number']}: {what}",
             message=_short(message),
             type_="SUPPORT",
+            link_type="ticket",
+            link_id=str(row["id"]),
         )
     except Exception:
         logger.exception("could not alert the shop about %s", row["ticket_number"])
 
 
 async def tell_support(pool: Any, row: Any, what: str, message: str) -> None:
-    alert = {"title": f"{row['ticket_number']}: {what}", "message": _short(message), "type_": "SUPPORT"}
+    alert = {"title": f"{row['ticket_number']}: {what}", "message": _short(message), "type_": "SUPPORT",
+             "link_type": "ticket", "link_id": str(row["id"])}
     if not row["assigned_to_user_id"]:
         await notifications.broadcast_admins(pool, store_id=row["store_id"], **alert)
         return

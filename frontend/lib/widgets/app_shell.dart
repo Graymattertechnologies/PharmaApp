@@ -1,15 +1,11 @@
-import 'dart:async';
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
+import '../core/alerts/alert_center.dart';
 import '../core/offline/offline_sync.dart';
 import '../core/theme/brand_colors.dart';
 import '../core/widgets/module_drawer.dart';
 import '../l10n/strings.dart';
-import '../utils/app_sounds.dart';
 import 'record_action_sheet.dart';
 import '../l10n/catalog.dart';
 
@@ -70,17 +66,11 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  static const String _apiBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://127.0.0.1:8000',
-  );
-
-  int _unreadCount = 0;
+  /// Counts for the badges, checked once for the whole app.
+  final AlertCenter _alerts = AlertCenter.instance;
+  int get _unreadCount => _alerts.unread;
   // Pending account steps (Action required); shown on the profile button.
-  int _actionCount = 0;
-  // -1 marks the very first fetch so it never plays sound by itself.
-  int _lastKnownUnread = -1;
-  Timer? _pollTimer;
+  int get _actionCount => _alerts.actions;
 
   bool get _isAdmin => (ApiSession.user['role'] as String?) == 'SUPER_ADMIN';
 
@@ -91,88 +81,25 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
-    _loadUnreadCount();
-    _loadActionCount();
-    // Keep the badges and in-app alert fresh while the screen stays open.
-    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      _loadUnreadCount();
-      _loadActionCount();
-    });
+    _alerts.addListener(_onAlerts);
+    _alerts.attach();
   }
 
   @override
   void dispose() {
-    _pollTimer?.cancel();
+    _alerts.removeListener(_onAlerts);
+    _alerts.detach();
     super.dispose();
   }
 
-  Future<void> _loadUnreadCount() async {
-    if (!ApiSession.notificationsEnabled || ApiSession.accessToken == null) {
-      if (mounted) setState(() => _unreadCount = 0);
-      return;
-    }
-    try {
-      final response = await http
-          .get(
-            Uri.parse('$_apiBaseUrl/api/notifications/unread-count'),
-            headers: ApiSession.headers,
-          )
-          .timeout(const Duration(seconds: 6));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final count = data['count'] as int? ?? 0;
-        final previous = _unreadCount;
-        if (mounted) {
-          setState(() => _unreadCount = count);
-        }
-        // Sound and popup only when fresh unread messages arrive after the
-        // first load, so opening the app never fires a false alert.
-        if (count > previous && _lastKnownUnread != -1) {
-          AppSounds.playAlert();
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(tx(tr('newAlerts'))),
-                action: SnackBarAction(
-                  label: tr('navAlerts'),
-                  onPressed: _openNotifications,
-                ),
-              ),
-            );
-          }
-        }
-        _lastKnownUnread = count;
-      }
-    } catch (error) {
-      debugPrint('Could not read unread count: $error');
-    }
-  }
-
-  Future<void> _loadActionCount() async {
-    if (ApiSession.accessToken == null) {
-      if (mounted) setState(() => _actionCount = 0);
-      return;
-    }
-    try {
-      final response = await http
-          .get(
-            Uri.parse('$_apiBaseUrl/api/notifications/action-required'),
-            headers: ApiSession.headers,
-          )
-          .timeout(const Duration(seconds: 6));
-      if (response.statusCode != 200) return;
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final items = data['items'] as List<dynamic>? ?? const [];
-      if (mounted) setState(() => _actionCount = items.length);
-    } catch (error) {
-      debugPrint('Could not read action-required steps: $error');
-    }
+  void _onAlerts() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _openSettings() async {
     await Navigator.of(context).pushNamed('/settings');
     // Steps may have been completed there, so refresh the badge.
-    _loadActionCount();
+    _alerts.check();
   }
 
   Future<void> _openNotifications() async {
@@ -180,6 +107,7 @@ class _AppShellState extends State<AppShell> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(tx(tr('notificationsOff'))),
+          persist: false,
           action: SnackBarAction(
             label: tr('navSettings'),
             onPressed: _openSettings,
@@ -190,7 +118,7 @@ class _AppShellState extends State<AppShell> {
     }
     // The offscreen route returns here after closing, so re-poll the badge.
     await Navigator.of(context).pushNamed('/notifications');
-    _loadUnreadCount();
+    _alerts.check();
   }
 
   void _select(int tab) {

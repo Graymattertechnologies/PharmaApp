@@ -59,7 +59,9 @@ class StockHealthItem {
       quantity: n(json['quantity'])?.toInt() ?? 0,
       reorderLevel: n(json['reorderLevel'])?.toInt() ?? 0,
       expiry: DateTime.tryParse(json['expiryDate']?.toString() ?? ''),
-      price: n(json['sellingPrice'])?.toDouble() ?? 0,
+      // Stock value uses the batch's own MRP, the same rule as Reports and
+      // Stock & batches (the medicine's selling price can be per pack).
+      price: n(json['mrp'])?.toDouble() ?? 0,
     );
   }
 
@@ -114,6 +116,76 @@ class StockHealthItem {
   }
 }
 
+/// The card's groups, counted the same way as the stock pages:
+/// * Expired and Expiring in 30 days: batches that still hold stock, as on
+///   the Expiry page (Expired, and Critical: 0-30 days left).
+/// * Out of stock and Low stock: medicines (not batches), by their sellable
+///   (unexpired) stock across all batches against the reorder level, as on
+///   the Low stock page. A medicine with an empty batch but stock in another
+///   batch is not out of stock.
+/// * Healthy: medicines in none of the groups above.
+class StockHealthGroups {
+  StockHealthGroups._(this.groups, this.medicineCount, this.needAttention);
+
+  final Map<StockHealth, List<StockHealthItem>> groups;
+
+  /// Medicines in stock (with at least one batch listed).
+  final int medicineCount;
+
+  /// Medicines in at least one of the groups other than Healthy.
+  final int needAttention;
+
+  static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  factory StockHealthGroups.of(Iterable<StockHealthItem> items, DateTime now) {
+    final today = _day(now);
+    final soon = today.add(const Duration(days: 30));
+    final groups = {for (final h in StockHealth.values) h: <StockHealthItem>[]};
+    final byMedicine = <String, List<StockHealthItem>>{};
+    for (final item in items) {
+      byMedicine.putIfAbsent(item.productId ?? item.name.toLowerCase(), () => []).add(item);
+      if (item.quantity <= 0 || item.expiry == null) continue;
+      final day = _day(item.expiry!);
+      if (day.isBefore(today)) {
+        groups[StockHealth.expired]!.add(item);
+      } else if (!day.isAfter(soon)) {
+        groups[StockHealth.expiringSoon]!.add(item);
+      }
+    }
+    var needAttention = 0;
+    for (final batches in byMedicine.values) {
+      // Sellable: not expiring today or earlier (same as the server).
+      final sellable = [
+        for (final b in batches)
+          if (b.quantity > 0 && (b.expiry == null || _day(b.expiry!).isAfter(today))) b,
+      ];
+      final quantity = sellable.fold<int>(0, (sum, b) => sum + b.quantity);
+      final reorder = batches.fold<int>(0, (m, b) => b.reorderLevel > m ? b.reorderLevel : m);
+      final value = sellable.fold<double>(0, (sum, b) => sum + b.value);
+      final medicine = StockHealthItem(
+        productId: batches.first.productId,
+        name: batches.first.name,
+        batch: null,
+        quantity: quantity,
+        reorderLevel: reorder,
+        expiry: null,
+        price: quantity > 0 ? value / quantity : 0,
+      );
+      final dated = batches.any((b) =>
+          b.quantity > 0 && b.expiry != null && !_day(b.expiry!).isAfter(soon));
+      if (quantity <= 0) {
+        groups[StockHealth.outOfStock]!.add(medicine);
+      } else if (quantity <= reorder) {
+        groups[StockHealth.low]!.add(medicine);
+      } else if (!dated) {
+        groups[StockHealth.healthy]!.add(medicine);
+      }
+      if (quantity <= reorder || dated) needAttention++;
+    }
+    return StockHealthGroups._(groups, byMedicine.length, needAttention);
+  }
+}
+
 /// Owner home card: one coloured bar split by health group, tappable groups
 /// that list their medicines, and how much stock value is at risk.
 class StockHealthCard extends StatelessWidget {
@@ -122,10 +194,14 @@ class StockHealthCard extends StatelessWidget {
     required this.items,
     required this.onAddStock,
     this.now,
+    this.embedded = false,
   });
 
   final List<StockHealthItem> items;
   final VoidCallback onAddStock;
+
+  /// Drawn inside another card (Home's "Needs attention"): no card of its own.
+  final bool embedded;
 
   /// Fixed "today" for tests; defaults to the current time.
   final DateTime? now;
@@ -137,12 +213,10 @@ class StockHealthCard extends StatelessWidget {
       for (final i in this.items)
         if (!i.isFinishedAt(today)) i,
     ];
-    if (items.isEmpty) return _EmptyStock(onAddStock: onAddStock);
+    if (items.isEmpty) return _EmptyStock(onAddStock: onAddStock, embedded: embedded);
 
-    final groups = {for (final h in StockHealth.values) h: <StockHealthItem>[]};
-    for (final item in items) {
-      groups[item.healthAt(today)]!.add(item);
-    }
+    final counted = StockHealthGroups.of(items, today);
+    final groups = counted.groups;
     final totalValue = items.fold<double>(0, (sum, i) => sum + i.value);
     // Money tied up in stock that is expired or expires within 30 days, even
     // when that medicine is grouped as low or out of stock.
@@ -150,22 +224,21 @@ class StockHealthCard extends StatelessWidget {
     final atRisk = items
         .where((i) => i.expiry != null && i.expiry!.isBefore(riskCutoff))
         .fold<double>(0, (sum, i) => sum + i.value);
-    final needAttention = items.length - groups[StockHealth.healthy]!.length;
+    final needAttention = counted.needAttention;
+    final medicines = counted.medicineCount;
 
-    return Card(
-      key: const Key('stock_health_card'),
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
+    return _frame(
+      const Key('stock_health_card'),
+      embedded,
+      Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               tx(needAttention == 0
-                  ? tx('All ${items.length} batches are healthy')
-                  : tx('$needAttention of ${items.length} batches need attention')),
+                  ? tx('All $medicines medicines are healthy')
+                  : tx('$needAttention of $medicines medicines need attention')),
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
             const SizedBox(height: 12),
@@ -390,19 +463,29 @@ class _GroupRow extends StatelessWidget {
   }
 }
 
+/// The card around the stock summary, or none when it sits inside another card.
+Widget _frame(Key key, bool embedded, Widget child) => embedded
+    ? KeyedSubtree(key: key, child: child)
+    : Card(
+        key: key,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: child,
+      );
+
 class _EmptyStock extends StatelessWidget {
-  const _EmptyStock({required this.onAddStock});
+  const _EmptyStock({required this.onAddStock, this.embedded = false});
 
   final VoidCallback onAddStock;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      key: const Key('stock_health_empty'),
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
+    return _frame(
+      const Key('stock_health_empty'),
+      embedded,
+      Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
         child: Column(
           children: [

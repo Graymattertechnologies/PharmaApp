@@ -407,6 +407,7 @@ class InventoryService:
                 "base_unit": product["base_unit"],
                 "supplier_name": item.supplier_name,
                 "purchase_rate_paise": item.purchase_rate_paise,
+                "mrp": item.mrp,
             })
 
         if not prepared_lines:
@@ -467,6 +468,7 @@ class InventoryService:
                             expiry_date=line["expiry_date"],
                             quantity=line["base_units"],
                             purchase_rate=rate,
+                            mrp=line["mrp"] or 0,
                             base_unit=line["base_unit"],
                             movement_type=stock.PURCHASE_IN,
                             source={

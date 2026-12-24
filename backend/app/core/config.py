@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     database_url: str = ""
     postgres_url: str = ""
     cors_origins: str = "*"
+    # Low stock, expiry, udhaar and refill alerts raised by the server itself.
+    alert_jobs_enabled: bool = True
     prescription_storage_dir: str = "data/prescriptions"
 
     jwt_access_secret: str = "development-only-change-this-secret-before-deploy"
@@ -52,7 +54,7 @@ class Settings(BaseSettings):
     support_email: str = ""
 
     # Module 4 OCR, NVIDIA & OpenAI Integration
-    ocr_provider_order: str = "tesseract,nvidia,openai"
+    ocr_provider_order: str = "tesseract,gemini,nvidia,openai"
     tesseract_cmd: str = ""
     # Barcode lookup (PR #15): free product databases are asked only when a
     # scanned code is not in the master catalogue; results are cached.

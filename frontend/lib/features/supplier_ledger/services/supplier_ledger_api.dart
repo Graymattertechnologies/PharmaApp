@@ -276,6 +276,46 @@ class SupplierLedgerApi {
     throw ApiException(_extractError(res), statusCode: res.statusCode);
   }
 
+  /// Supplier bills past their due date, most overdue first.
+  Future<List<SupplierPayableInvoiceModel>> fetchOverdueInvoicesReport({
+    String? supplierId,
+  }) async {
+    final params = <String, String>{
+      if (supplierId != null && supplierId.isNotEmpty) 'supplier_id': supplierId,
+    };
+    final uri = _uri('/reports/overdue', params);
+    final res = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 12));
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      final raw = jsonDecode(res.body) as List<dynamic>;
+      final list = raw
+          .whereType<Map<String, dynamic>>()
+          .map(SupplierPayableInvoiceModel.fromJson)
+          .toList()
+        ..sort((a, b) => b.daysOverdue.compareTo(a.daysOverdue));
+      return list;
+    }
+    throw ApiException(_extractError(res), statusCode: res.statusCode);
+  }
+
+  /// Suppliers holding money paid ahead of their bills (an advance).
+  Future<CentralSupplierLedgerModel> fetchAdvancesReport({String? search}) async {
+    final params = <String, String>{
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+    };
+    final uri = _uri('/reports/advances', params);
+    final res = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 12));
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return CentralSupplierLedgerModel.fromJson(
+        jsonDecode(res.body) as Map<String, dynamic>,
+      );
+    }
+    throw ApiException(_extractError(res), statusCode: res.statusCode);
+  }
+
   Future<List<SupplierPaymentModel>> fetchPaymentHistoryReport({
     String? supplierId,
   }) async {

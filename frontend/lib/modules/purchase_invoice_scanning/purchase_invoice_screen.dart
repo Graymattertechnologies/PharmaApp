@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/brand_colors.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:pharmacy_app/modules/purchase_invoice_scanning/bill_check_view.dart';
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/camera_capture_dialog.dart';
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_api_service.dart';
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_preview_dialog.dart';
@@ -25,37 +26,17 @@ class _LineControllers {
   final batchNumber = TextEditingController();
   final expiryDate = TextEditingController();
   final receivedQty = TextEditingController();
-  final freeQty = TextEditingController();
-  final unit = TextEditingController();
-  final packSize = TextEditingController();
   final mrp = TextEditingController();
   final purchaseRate = TextEditingController();
-  final taxPercent = TextEditingController(text: '12');
   final lineTotal = TextEditingController();
-
-  // Catalogue matching (review of a scanned bill only).
-  /// The medicine text as the bill was read; saved as raw_medicine_name.
-  String billText = '';
-  /// Catalogue suggestions for [billText], best first. Null until loaded.
-  List<CatalogueSuggestion>? suggestions;
-  /// The catalogue name the owner accepted (or that was pre-selected).
-  String? matchedName;
-  /// The owner chose to keep the bill's own text.
-  bool keptBillText = false;
-  /// The suggestion list is open again after a match was accepted.
-  bool showChoices = false;
 
   void dispose() {
     medicineName.dispose();
     batchNumber.dispose();
     expiryDate.dispose();
     receivedQty.dispose();
-    freeQty.dispose();
-    unit.dispose();
-    packSize.dispose();
     mrp.dispose();
     purchaseRate.dispose();
-    taxPercent.dispose();
     lineTotal.dispose();
   }
 }
@@ -115,8 +96,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
   Map<String, dynamic>? _duplicateInvoice;
   bool _isLoadingDuplicate = false;
   bool _isDeletingDraft = false;
-  // True while the review view shows a bill that is saved but not confirmed.
-  bool _reviewIsSavedDraft = false;
+  // Confirmed earlier, but its stock was never added.
+  bool _duplicateNeedsCheck = false;
 
   // ── Manual Entry state (COMPLETELY INDEPENDENT FROM OCR) ──────────────────────
   final _manualFormKey = GlobalKey<FormState>();
@@ -134,27 +115,17 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
   bool _isSavingManual = false;
   String? _manualError;
   String? _manualSuccess;
+  String? _manualInvoiceId;
 
-  // ── Review & OCR state (COMPLETELY INDEPENDENT FROM MANUAL ENTRY) ──────────────
-  final _reviewFormKey = GlobalKey<FormState>();
-  final _reviewSupplierCtrl = TextEditingController();
-  final _reviewGstinCtrl = TextEditingController();
-  final _reviewInvoiceNumCtrl = TextEditingController();
-  final _reviewInvoiceDateCtrl = TextEditingController();
-  final _reviewPoRefCtrl = TextEditingController();
-  final _reviewSubtotalCtrl = TextEditingController();
-  final _reviewTaxTotalCtrl = TextEditingController();
-  final _reviewRoundOffCtrl = TextEditingController();
-  final _reviewGrandTotalCtrl = TextEditingController();
-  final _reviewNotesCtrl = TextEditingController();
-  final List<_LineControllers> _reviewLines = [_LineControllers()];
-  String? _currentReviewInvoiceId;
-  String? _extractedByProvider;
+  // ── The bill being checked ──────────────────────────────────────────────────
+  String? _reviewId;
+  Map<String, dynamic>? _reviewData;
   bool _isOcrProcessing = false;
   String? _ocrError;
-  bool _isOcrUnreadable = false;
-  bool _isConfirming = false;
-  List<String> _validationErrors = [];
+  bool _retakePhoto = false;
+
+  /// Earlier pages of the bill being photographed.
+  final List<InvoiceFileItem> _pages = [];
 
   // ── Snackbar notice ─────────────────────────────────────────────────────────
   String? _notice;
@@ -169,7 +140,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
       _view = _View.manual;
     } else if (widget.initialView == 'review') {
       _view = _View.review;
-      _currentReviewInvoiceId = widget.initialInvoiceId ?? 'PINV-2026-TEST';
+      _reviewId = widget.initialInvoiceId;
     } else {
       _view = _View.home;
     }
@@ -198,21 +169,6 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
     _manualGrandTotalCtrl.dispose();
     _manualNotesCtrl.dispose();
     for (final l in _manualLines) {
-      l.dispose();
-    }
-
-    // Dispose review controllers
-    _reviewSupplierCtrl.dispose();
-    _reviewGstinCtrl.dispose();
-    _reviewInvoiceNumCtrl.dispose();
-    _reviewInvoiceDateCtrl.dispose();
-    _reviewPoRefCtrl.dispose();
-    _reviewSubtotalCtrl.dispose();
-    _reviewTaxTotalCtrl.dispose();
-    _reviewRoundOffCtrl.dispose();
-    _reviewGrandTotalCtrl.dispose();
-    _reviewNotesCtrl.dispose();
-    for (final l in _reviewLines) {
       l.dispose();
     }
 
@@ -385,6 +341,12 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
       builder: (_) => InvoicePreviewDialog(
         item: item,
         onReselect: reselect,
+        onAddPage: reselect == null
+            ? null
+            : () {
+                setState(() => _pages.add(item));
+                reselect();
+              },
         onConfirmUpload: _startUpload,
       ),
     );
@@ -409,10 +371,26 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
       setState(() => _selectedFile = _selectedFile?.copyWith(progress: p));
     }
 
-    final result = await _apiService.uploadInvoiceFile(item);
+    final pages = [..._pages, item];
+    final result = await _apiService.uploadInvoiceFile(
+      pages.first.copyWith(supplierName: item.supplierName, invoiceNumber: item.invoiceNumber),
+    );
+    for (final page in pages.skip(1)) {
+      if (!mounted || !result.success) break;
+      final added = await _apiService.addPage(result.invoiceId!, page);
+      if (added.success || !mounted) continue;
+      _apiService.cancelTempUpload(result.invoiceId!);
+      setState(() {
+        _isUploading = false;
+        _uploadError = added.errorMessage;
+        _selectedFile = item.copyWith(status: InvoiceUploadStatus.error, errorMessage: added.errorMessage);
+      });
+      return;
+    }
     if (!mounted) return;
 
     if (result.success) {
+      _pages.clear();
       setState(() {
         _isUploading = false;
         _selectedFile = item.copyWith(
@@ -458,10 +436,11 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
       _duplicateInvoice = null;
       _isLoadingDuplicate = true;
     });
-    final res = await _apiService.fetchInvoice(invoiceId);
+    final (res, check) = await (_apiService.fetchInvoice(invoiceId), _apiService.fetchBill(invoiceId)).wait;
     if (!mounted || _duplicateInvoiceId != invoiceId) return;
     setState(() {
       _isLoadingDuplicate = false;
+      _duplicateNeedsCheck = check.data?['status'] == 'NEEDS_REVIEW';
       _duplicateInvoice = res.success ? res.invoiceData : null;
     });
   }
@@ -470,7 +449,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
     final bill = _duplicateInvoice;
     final id = _duplicateInvoiceId;
     if (bill == null || id == null) return;
-    if (_isConfirmedBill(bill)) {
+    if (_isConfirmedBill(bill) && !_duplicateNeedsCheck) {
       // A confirmed bill only opens to be looked at.
       showModalBottomSheet<void>(
         context: context,
@@ -493,16 +472,32 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
       );
       return;
     }
-    // A draft opens in review, where it can be finished and confirmed.
-    _populateReviewFields(bill);
+    // Anything whose stock was not added opens to be checked and approved.
+    _openReview(id);
+  }
+
+  void _openReview(String id, {Map<String, dynamic>? data}) {
     setState(() {
-      _currentReviewInvoiceId = id;
-      _reviewIsSavedDraft = true;
+      _reviewId = id;
+      _reviewData = data;
       _view = _View.review;
       _uploadError = null;
       _selectedFile = null;
       _duplicateInvoiceId = null;
       _duplicateInvoice = null;
+    });
+  }
+
+  void _goHome() {
+    setState(() {
+      _view = _View.home;
+      _selectedFile = null;
+      _reviewId = null;
+      _reviewData = null;
+      _uploadError = null;
+      _manualError = null;
+      _manualSuccess = null;
+      _pages.clear();
     });
   }
 
@@ -544,8 +539,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
       _uploadError = null;
       if (fromReview) {
         _view = _View.home;
-        _currentReviewInvoiceId = null;
-        _reviewIsSavedDraft = false;
+        _reviewId = null;
+        _reviewData = null;
         _selectedFile = null;
       }
     });
@@ -602,6 +597,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 Text(
                   bill == null
                       ? tx('It could not be loaded. Check the Bills list.')
+                      : _duplicateNeedsCheck && confirmed
+                          ? tx('Its stock was not added yet. Open it to check the bill and add the stock.')
                       : confirmed
                           ? tx('It was already confirmed, so the same bill cannot be added again.')
                           : tx('Open it to finish and confirm it, or delete the draft to upload this photo again.'),
@@ -669,34 +666,6 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
     _manualGrandTotalCtrl.text = total.toStringAsFixed(2);
   }
 
-  // ── Review & OCR: line management and recalculation ─────────────────────────
-  void _addReviewLine() => setState(() => _reviewLines.add(_LineControllers()));
-
-  void _removeReviewLine(int idx) {
-    if (_reviewLines.length == 1) return;
-    setState(() {
-      _reviewLines[idx].dispose();
-      _reviewLines.removeAt(idx);
-    });
-    _recalculateReviewTotals();
-  }
-
-  void _recalculateReviewTotals() {
-    double total = 0;
-    for (final l in _reviewLines) {
-      final qty = double.tryParse(l.receivedQty.text) ?? 0;
-      final rate = double.tryParse(l.purchaseRate.text) ?? 0;
-      double lt = double.tryParse(l.lineTotal.text) ?? (qty * rate);
-      if (l.lineTotal.text.isEmpty && qty > 0 && rate > 0) {
-        lt = qty * rate;
-        l.lineTotal.text = lt.toStringAsFixed(2);
-      }
-      total += lt;
-    }
-    _reviewSubtotalCtrl.text = total.toStringAsFixed(2);
-    _reviewGrandTotalCtrl.text = total.toStringAsFixed(2);
-  }
-
   Future<void> _saveManualInvoice() async {
     if (!(_manualFormKey.currentState?.validate() ?? false)) return;
     if (_manualLines.isEmpty) {
@@ -761,6 +730,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
         _manualSuccess =
             tx('Invoice draft saved successfully to PostgreSQL (ID: ${result.invoiceId}). Stock unchanged until confirmed.');
         _manualError = null;
+        _manualInvoiceId = result.invoiceId;
       });
       _showNotice(tx('Manual invoice saved to PostgreSQL (ID: ${result.invoiceId})'));
     } else {
@@ -786,18 +756,11 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
             ? BackButton(
                 color: Colors.white,
                 onPressed: () {
-                  final tempId = _currentReviewInvoiceId ?? _selectedFile?.invoiceId;
+                  final tempId = _reviewId ?? _selectedFile?.invoiceId;
                   if (tempId != null && tempId.isNotEmpty) {
                     _apiService.cancelTempUpload(tempId);
                   }
-                  setState(() {
-                    _view = _View.home;
-                    _selectedFile = null;
-                    _currentReviewInvoiceId = null;
-                    _uploadError = null;
-                    _manualError = null;
-                    _manualSuccess = null;
-                  });
+                  _goHome();
                 },
               )
             : null,
@@ -837,7 +800,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
       case _View.manual:
         return 'Manual Entry';
       case _View.review:
-        return 'Review & Edit Invoice';
+        return 'Check supplier bill';
     }
   }
 
@@ -850,7 +813,24 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
       case _View.manual:
         return _buildManualEntryView();
       case _View.review:
-        return _buildReviewView();
+        final id = _reviewId;
+        if (id == null) return const SizedBox.shrink();
+        return BillCheckView(
+          key: ValueKey(id),
+          api: _apiService,
+          invoiceId: id,
+          initial: _reviewData,
+          onDone: (message) {
+            _goHome();
+            _showNotice(message);
+          },
+          onOpenBill: _openReview,
+          onDiscard: () {
+            _apiService.cancelTempUpload(id);
+            _goHome();
+          },
+          onDeleteDraft: () => _deleteSavedDraft(id, fromReview: true),
+        );
     }
   }
 
@@ -1062,6 +1042,30 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               ),
             ],
           ),
+
+          if (_pages.isNotEmpty && !_isUploading) ...[
+            const SizedBox(height: 16),
+            Row(
+              key: const Key('pages_waiting'),
+              children: [
+                Expanded(
+                  child: Text(
+                    tx('${_pages.length} page(s) kept. Choose the next page above, or read the bill now.'),
+                    style: const TextStyle(fontSize: 12.5, color: CareStockColors.ink),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(_pages.clear),
+                  child: Text(tx('Clear')),
+                ),
+                FilledButton(
+                  key: const Key('read_kept_pages'),
+                  onPressed: () => _startUpload(_pages.removeLast()),
+                  child: Text(tx('Read bill')),
+                ),
+              ],
+            ),
+          ],
 
           // Selected file or empty status card
           if (_selectedFile != null) ...[
@@ -1313,14 +1317,14 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      tx('Extracting invoice text with OCR & AI Vision (NVIDIA / Tesseract / OpenAI)...'),
+                      tx('Reading the bill. This can take up to a minute.'),
                       style: TextStyle(fontSize: 12, color: CareStockColors.ink, fontWeight: FontWeight.w500),
                     ),
                   ),
                 ],
               ),
             )
-          else if (_isOcrUnreadable)
+          else if (_retakePhoto)
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -1336,14 +1340,14 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                       Icon(Icons.warning_amber_rounded, color: CareStockColors.danger, size: 20),
                       SizedBox(width: 8),
                       Text(
-                        tx('Unreadable Invoice Document'),
+                        tx('Take the photo again'),
                         style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: CareStockColors.danger),
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    tx('The uploaded image is blank, dark, or too blurry to extract readable text. Please re-upload a clear photo or enter purchase details manually.'),
+                    tx(_ocrError ?? ''),
                     style: TextStyle(fontSize: 11.5, color: CareStockColors.ink, height: 1.3),
                   ),
                   const SizedBox(height: 12),
@@ -1356,11 +1360,11 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                             setState(() {
                               _selectedFile = null;
                               _ocrError = null;
-                              _isOcrUnreadable = false;
+                              _retakePhoto = false;
                             });
                           },
                           icon: const Icon(Icons.refresh_rounded, size: 16, color: CareStockColors.danger),
-                          label: Text(tx('Re-upload Image'), style: TextStyle(fontSize: 11.5, color: CareStockColors.danger, fontWeight: FontWeight.bold)),
+                          label: Text(tx('Retake photo'), style: TextStyle(fontSize: 11.5, color: CareStockColors.danger, fontWeight: FontWeight.bold)),
                           style: OutlinedButton.styleFrom(
                             side: const BorderSide(color: CareStockColors.danger),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1398,7 +1402,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 onPressed: () => _startOcrProcessing(item.invoiceId ?? ''),
                 icon: const Icon(Icons.rate_review_rounded, size: 18, color: Colors.white),
                 label: Text(
-                  tx('Review & Edit Invoice'),
+                  tx('Read this bill'),
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
                 ),
                 style: ElevatedButton.styleFrom(
@@ -1417,800 +1421,22 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
 
   Future<void> _startOcrProcessing(String invoiceId) async {
     setState(() {
-      _currentReviewInvoiceId = invoiceId;
       _isOcrProcessing = true;
       _ocrError = null;
-      _isOcrUnreadable = false;
+      _retakePhoto = false;
     });
-
-    final res = await _apiService.processOcr(invoiceId);
+    final reply = await _apiService.scanBill(invoiceId);
     if (!mounted) return;
-
     setState(() => _isOcrProcessing = false);
-
-    if (res.success && res.invoiceData != null) {
-      _populateReviewFields(res.invoiceData!);
-      setState(() => _view = _View.review);
-    } else {
-      setState(() {
-        _ocrError = res.errorMessage ?? 'OCR processing failed';
-        _isOcrUnreadable = res.isUnreadable;
-      });
-      if (res.errorCode == 'TESSERACT_NOT_INSTALLED' || res.errorCode == 'OCR_NOT_CONFIGURED') {
-        _showNotice(
-          'Tesseract OCR engine is not installed on this system. You can review or complete details below.',
-        );
-        _populateReviewFields(res.invoiceData ?? {'id': invoiceId});
-        setState(() => _view = _View.review);
-      }
-    }
-  }
-
-  void _populateReviewFields(Map<String, dynamic> data) {
-    _extractedByProvider = data['ocr_provider_used']?.toString() ?? data['_provider_used']?.toString();
-    _reviewSupplierCtrl.text = data['supplier_name']?.toString() ?? data['supplier_id']?.toString() ?? '';
-    _reviewGstinCtrl.text = data['supplier_gstin']?.toString() ?? '';
-    _reviewInvoiceNumCtrl.text = data['invoice_number']?.toString() ?? '';
-    _reviewInvoiceDateCtrl.text = data['invoice_date']?.toString() ?? '';
-    _reviewPoRefCtrl.text = data['po_id']?.toString() ?? data['po_number']?.toString() ?? data['purchase_order_number']?.toString() ?? '';
-    _reviewSubtotalCtrl.text = data['subtotal']?.toString() ?? '0.00';
-    _reviewTaxTotalCtrl.text = data['total_tax']?.toString() ?? data['tax_amount']?.toString() ?? '0.00';
-    _reviewGrandTotalCtrl.text = data['total_amount']?.toString() ?? data['grand_total']?.toString() ?? '0.00';
-
-    for (final l in _reviewLines) {
-      l.dispose();
-    }
-    _reviewLines.clear();
-
-    final rawItems = data['items'] as List?;
-    if (rawItems != null && rawItems.isNotEmpty) {
-      for (final it in rawItems) {
-        if (it is Map<String, dynamic>) {
-          final l = _LineControllers();
-          // 1. Medicine Name
-          l.medicineName.text = it['product_name']?.toString() ?? it['raw_medicine_name']?.toString() ?? it['product_id']?.toString() ?? '';
-          l.billText = (it['raw_medicine_name']?.toString().trim().isNotEmpty ?? false)
-              ? it['raw_medicine_name'].toString().trim()
-              : l.medicineName.text.trim();
-          // A saved draft whose name differs from the bill text was already chosen.
-          if (l.medicineName.text.trim() != l.billText) l.matchedName = l.medicineName.text.trim();
-          // 2. Quantity
-          final rawQty = it['received_quantity'] ?? it['quantity'];
-          l.receivedQty.text = (rawQty != null && rawQty != 0) ? rawQty.toString() : '';
-          // 3. Expiry Date
-          l.expiryDate.text = it['expiry_date']?.toString() ?? '';
-          // 4. Batch Number
-          l.batchNumber.text = it['batch_number']?.toString() ?? '';
-          // 5. Purchase Rate
-          final rawRate = it['purchase_rate'] ?? it['unit_cost_price'];
-          l.purchaseRate.text = (rawRate != null && rawRate != 0) ? rawRate.toString() : '';
-          // 6. MRP
-          final rawMrp = it['mrp'];
-          l.mrp.text = (rawMrp != null && rawMrp != 0) ? rawMrp.toString() : '';
-          // 7. Line Total
-          final rawLineTot = it['line_total'];
-          if (rawLineTot != null && rawLineTot != 0) {
-            l.lineTotal.text = rawLineTot.toString();
-          } else {
-            final q = double.tryParse(l.receivedQty.text) ?? 0;
-            final r = double.tryParse(l.purchaseRate.text) ?? 0;
-            if (q > 0 && r > 0) {
-              l.lineTotal.text = (q * r).toStringAsFixed(2);
-            }
-          }
-          _reviewLines.add(l);
-        }
-      }
-    }
-    if (_reviewLines.isEmpty) {
-      _reviewLines.add(_LineControllers());
-    }
-    _recalculateReviewTotals();
-    unawaited(_matchReviewLinesToCatalogue());
-  }
-
-  /// Ask the server which master-catalogue medicines each bill line could be.
-  /// A clear winner is filled in; close calls (e.g. 850 vs 850 SR) wait for
-  /// the owner. Lines the owner already edited are never overwritten.
-  Future<void> _matchReviewLinesToCatalogue() async {
-    final lines = _reviewLines.where((l) => l.billText.isNotEmpty).toList();
-    if (lines.isEmpty) return;
-    final matches = await _apiService.matchCatalogue([for (final l in lines) l.billText]);
-    if (!mounted || matches == null || matches.length != lines.length) return;
+    if (reply.success) return _openReview(invoiceId, data: reply.data);
+    // Nothing from a photo that has to be taken again is kept.
+    final retake = reply.code == 'RETAKE_PHOTO';
+    if (retake) _apiService.cancelTempUpload(invoiceId);
     setState(() {
-      for (var i = 0; i < lines.length; i++) {
-        final l = lines[i];
-        if (!_reviewLines.contains(l)) continue; // removed while loading
-        final m = matches[i];
-        l.suggestions = m.suggestions;
-        final untouched = l.medicineName.text.trim() == l.billText && l.matchedName == null;
-        if (m.autoSelect && m.suggestions.isNotEmpty && untouched) {
-          l.medicineName.text = m.suggestions.first.name;
-          l.matchedName = m.suggestions.first.name;
-        }
-      }
+      _ocrError = reply.errorMessage;
+      _retakePhoto = retake;
     });
   }
-
-  void _chooseCatalogueName(_LineControllers l, CatalogueSuggestion s) {
-    setState(() {
-      l.medicineName.text = s.name;
-      l.matchedName = s.name;
-      l.keptBillText = false;
-      l.showChoices = false;
-    });
-  }
-
-  void _keepBillText(_LineControllers l) {
-    setState(() {
-      l.medicineName.text = l.billText;
-      l.matchedName = null;
-      l.keptBillText = true;
-      l.showChoices = false;
-    });
-  }
-
-  /// Under the medicine name: the catalogue match, or the choices to pick from.
-  Widget _catalogueMatchPanel(int idx, _LineControllers l) {
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: l.medicineName,
-      builder: (context, value, _) {
-        final suggestions = l.suggestions;
-        if (l.billText.isEmpty || suggestions == null) return const SizedBox.shrink();
-        final name = value.text.trim();
-        final matched = l.matchedName != null && name == l.matchedName;
-        final billLine = Text(
-          '${tx('Bill says:')} ${l.billText}',
-          style: const TextStyle(fontSize: 11.5, color: CareStockColors.muted),
-        );
-        BoxDecoration box(Color bg) => BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: CareStockColors.line),
-            );
-
-        if (matched && !l.showChoices) {
-          CatalogueSuggestion? chosen;
-          for (final s in suggestions) {
-            if (s.name == name) chosen = s;
-          }
-          return Container(
-            key: Key('catalogue_match_$idx'),
-            margin: const EdgeInsets.only(top: 8),
-            padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
-            decoration: box(CareStockColors.pistache),
-            child: Row(
-              children: [
-                const Icon(Icons.verified_outlined, size: 18, color: CareStockColors.matcha),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tx('Catalogue match'),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: CareStockColors.matcha),
-                      ),
-                      if (chosen != null && chosen.details.isNotEmpty)
-                        Text(chosen.details, style: const TextStyle(fontSize: 11.5, color: CareStockColors.ink)),
-                      billLine,
-                    ],
-                  ),
-                ),
-                if (suggestions.isNotEmpty)
-                  TextButton(
-                    key: Key('catalogue_change_$idx'),
-                    onPressed: () => setState(() => l.showChoices = true),
-                    child: Text(tx('Change')),
-                  ),
-              ],
-            ),
-          );
-        }
-
-        if (suggestions.isEmpty) {
-          return Padding(
-            key: Key('catalogue_none_$idx'),
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              tx('Not found in the medicine catalogue. The name above will be used.'),
-              style: const TextStyle(fontSize: 11.5, color: CareStockColors.muted),
-            ),
-          );
-        }
-
-        if (l.keptBillText && !l.showChoices) {
-          return Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    tx("Using the bill's text, not a catalogue medicine."),
-                    style: const TextStyle(fontSize: 11.5, color: CareStockColors.muted),
-                  ),
-                ),
-                TextButton(
-                  key: Key('catalogue_pick_$idx'),
-                  onPressed: () => setState(() => l.showChoices = true),
-                  child: Text(tx('Pick from catalogue')),
-                ),
-              ],
-            ),
-          );
-        }
-
-        // The owner has typed their own name: offer the list without pushing it.
-        final typedOwnName = name != l.billText && !matched;
-        return Container(
-          key: Key('catalogue_choices_$idx'),
-          margin: const EdgeInsets.only(top: 8),
-          padding: const EdgeInsets.all(10),
-          decoration: box(typedOwnName ? CareStockColors.background : CareStockColors.vanilla),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tx('Which medicine is this?'),
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: CareStockColors.ink),
-              ),
-              billLine,
-              const SizedBox(height: 6),
-              for (var i = 0; i < suggestions.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: InkWell(
-                    key: Key('catalogue_option_${idx}_$i'),
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => _chooseCatalogueName(l, suggestions[i]),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: CareStockColors.white,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: suggestions[i].name == name ? CareStockColors.matcha : CareStockColors.line,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            suggestions[i].name,
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: CareStockColors.ink),
-                          ),
-                          if (suggestions[i].details.isNotEmpty)
-                            Text(
-                              suggestions[i].details,
-                              style: const TextStyle(fontSize: 11.5, color: CareStockColors.muted),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              TextButton(
-                key: Key('catalogue_keep_bill_text_$idx'),
-                onPressed: () => _keepBillText(l),
-                child: Text(tx("Keep the bill's text")),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildReviewView() {
-    return Container(
-      key: const Key('review_invoice_section'),
-      child: Form(
-        key: _reviewFormKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: CareStockColors.pistache.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: CareStockColors.matcha),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.rate_review_rounded, color: CareStockColors.matcha, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tx('Review Extracted Invoice'),
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: CareStockColors.ink),
-                          ),
-                          Text(
-                            tx('Status: Review & Verification Required'),
-                            style: TextStyle(fontSize: 11, color: CareStockColors.muted),
-                          ),
-                          if (_extractedByProvider != null && _extractedByProvider!.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: CareStockColors.pistache.withValues(alpha: 0.6),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: CareStockColors.matcha.withValues(alpha: 0.4)),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.bolt, size: 12, color: CareStockColors.matcha),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    tx('Extracted via: ${_extractedByProvider!.toUpperCase()}'),
-                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: CareStockColors.matcha),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildInvoiceDocumentPreviewCard(),
-
-              if (_validationErrors.isNotEmpty) ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF6E5E2),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: CareStockColors.danger),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.error_outline_rounded, color: CareStockColors.danger, size: 18),
-                          SizedBox(width: 6),
-                          Text(
-                            tx('Please correct the following errors before confirming:'),
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: CareStockColors.danger),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      for (final err in _validationErrors)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 24, bottom: 2),
-                          child: Text('• $err', style: const TextStyle(fontSize: 11.5, color: CareStockColors.danger)),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-
-              Text(tx('Supplier Details'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: CareStockColors.muted)),
-              const SizedBox(height: 12),
-              _field(
-                key: const Key('review_supplier_name'),
-                controller: _reviewSupplierCtrl,
-                label: tx('Supplier / Distributor Name *'),
-                hint: tx('e.g. Apollo Pharma Distributors'),
-              ),
-              const SizedBox(height: 20),
-
-              Text(tx('Invoice Details'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: CareStockColors.muted)),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _field(
-                      key: const Key('review_invoice_number'),
-                      controller: _reviewInvoiceNumCtrl,
-                      label: tx('Invoice Number *'),
-                      hint: tx('e.g. INV-2026-0042'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _field(
-                      key: const Key('review_invoice_date'),
-                      controller: _reviewInvoiceDateCtrl,
-                      label: tx('Invoice Date *'),
-                      hint: 'YYYY-MM-DD',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _field(
-                key: const Key('review_grand_total'),
-                controller: _reviewGrandTotalCtrl,
-                label: tx('Grand Total (₹) *'),
-                hint: '0.00',
-                keyboard: const TextInputType.numberWithOptions(decimal: true),
-                onChanged: (_) => _recalculateReviewTotals(),
-              ),
-              const SizedBox(height: 24),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      tx('Medicine Items *'),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: CareStockColors.muted,
-                      ),
-                    ),
-                  ),
-                  TextButton.icon(
-                    key: const Key('review_add_line_button'),
-                    onPressed: _addReviewLine,
-                    icon: const Icon(Icons.add, size: 16, color: CareStockColors.matcha),
-                    label: Text(
-                      tx('Add Item'),
-                      style: TextStyle(fontSize: 12, color: CareStockColors.matcha, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-
-              for (int i = 0; i < _reviewLines.length; i++) _buildLineCard(i, _reviewLines[i], isReview: true),
-
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      key: const Key('review_discard_button'),
-                      onPressed: () {
-                        final tempId = _currentReviewInvoiceId ?? _selectedFile?.invoiceId;
-                        if (tempId != null && tempId.isNotEmpty) {
-                          _apiService.cancelTempUpload(tempId);
-                        }
-                        setState(() {
-                          _view = _View.home;
-                          _selectedFile = null;
-                          _currentReviewInvoiceId = null;
-                          _reviewIsSavedDraft = false;
-                        });
-                      },
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        foregroundColor: CareStockColors.danger,
-                        side: const BorderSide(color: CareStockColors.danger),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: Text(tx('Discard'), style: TextStyle(fontWeight: FontWeight.bold, color: CareStockColors.danger)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      key: const Key('review_save_draft_button'),
-                      onPressed: _saveReviewDraft,
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        side: const BorderSide(color: CareStockColors.matcha),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: Text(tx('Save Draft'), style: TextStyle(fontWeight: FontWeight.bold, color: CareStockColors.matcha)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 2,
-                    child: ElevatedButton(
-                      key: const Key('confirm_inward_button'),
-                      onPressed: _isConfirming ? null : _confirmInvoiceInward,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: CareStockColors.matcha,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: _isConfirming
-                          ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation(Colors.white)))
-                          : Text(tx('Save Invoice (Confirm)'), style: TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                ],
-              ),
-              if (_reviewIsSavedDraft && _currentReviewInvoiceId != null) ...[
-                const SizedBox(height: 8),
-                Center(
-                  child: TextButton.icon(
-                    key: const Key('review_delete_draft_button'),
-                    onPressed: _isDeletingDraft || _isConfirming
-                        ? null
-                        : () => _deleteSavedDraft(_currentReviewInvoiceId!, fromReview: true),
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18, color: CareStockColors.danger),
-                    label: Text(tx('Delete draft'), style: TextStyle(color: CareStockColors.danger)),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              _buildStockSafetyNote(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _confirmInvoiceInward() async {
-    final invoiceId = _currentReviewInvoiceId ?? _selectedFile?.invoiceId;
-    if (invoiceId == null || invoiceId.isEmpty) {
-      _showNotice('No invoice selected to confirm.');
-      return;
-    }
-
-    final errors = <String>[];
-    if (_reviewSupplierCtrl.text.trim().isEmpty) errors.add('Supplier name is required.');
-    if (_reviewInvoiceNumCtrl.text.trim().isEmpty) errors.add('Invoice number is required.');
-    if (_reviewInvoiceDateCtrl.text.trim().isEmpty) errors.add('Invoice date is required (YYYY-MM-DD).');
-    if (_reviewLines.isEmpty) {
-      errors.add('At least one medicine item is required.');
-    } else {
-      for (int i = 0; i < _reviewLines.length; i++) {
-        final l = _reviewLines[i];
-        if (l.medicineName.text.trim().isEmpty) errors.add(tx('Item ${i + 1}: Medicine name is required.'));
-        if (l.batchNumber.text.trim().isEmpty) errors.add(tx('Item ${i + 1}: Batch number is required.'));
-        if (l.expiryDate.text.trim().isEmpty) errors.add(tx('Item ${i + 1}: Expiry date is required.'));
-        if (l.expiryDate.text.trim().isNotEmpty) {
-          final problem = expiryProblem(l.expiryDate.text);
-          if (problem != null) {
-            errors.add('${l.medicineName.text.trim()} (${l.expiryDate.text.trim()}): $problem');
-          }
-        }
-        final qty = double.tryParse(l.receivedQty.text) ?? 0;
-        if (qty <= 0) errors.add(tx('Item ${i + 1}: Quantity must be greater than zero.'));
-      }
-    }
-
-    if (errors.isNotEmpty) {
-      setState(() => _validationErrors = errors);
-      _showNotice('Please correct validation errors before confirming.');
-      return;
-    }
-
-    setState(() {
-      _isConfirming = true;
-      _validationErrors = [];
-    });
-
-    final updatePayload = {
-      'supplier_name': _reviewSupplierCtrl.text.trim(),
-      'invoice_number': _reviewInvoiceNumCtrl.text.trim(),
-      'invoice_date': _reviewInvoiceDateCtrl.text.trim(),
-      'po_id': _reviewPoRefCtrl.text.trim().isEmpty ? null : _reviewPoRefCtrl.text.trim(),
-      'total_amount': double.tryParse(_reviewGrandTotalCtrl.text) ?? 0.0,
-      'items': _reviewLines.map((l) {
-        final qty = double.tryParse(l.receivedQty.text) ?? 0.0;
-        final rate = double.tryParse(l.purchaseRate.text) ?? 0.0;
-        final mrp = double.tryParse(l.mrp.text) ?? 0.0;
-        final total = double.tryParse(l.lineTotal.text) ?? (qty * rate);
-        return {
-          'raw_medicine_name': l.billText.isNotEmpty ? l.billText : l.medicineName.text.trim(),
-          'product_name': l.medicineName.text.trim(),
-          'product_id': l.medicineName.text.trim(),
-          'batch_number': l.batchNumber.text.trim(),
-          'expiry_date': l.expiryDate.text.trim(),
-          'quantity': qty,
-          'received_quantity': qty,
-          'free_quantity': double.tryParse(l.freeQty.text) ?? 0.0,
-          'unit': l.unit.text.trim().isNotEmpty ? l.unit.text.trim() : 'tablet',
-          'base_unit': l.unit.text.trim().isNotEmpty ? l.unit.text.trim() : 'tablet',
-          'pack_size': double.tryParse(l.packSize.text) ?? 1.0,
-          'mrp': mrp,
-          'unit_cost_price': rate,
-          'purchase_rate': rate,
-          'tax_rate': double.tryParse(l.taxPercent.text) ?? 0.0,
-          'tax_percent': double.tryParse(l.taxPercent.text) ?? 0.0,
-          'line_total': total,
-        };
-      }).toList(),
-    };
-    final updateResult = await _apiService.updateDraft(invoiceId, updatePayload);
-    if (!mounted) return;
-    if (!updateResult.success) {
-      setState(() => _isConfirming = false);
-      _showNotice(updateResult.errorMessage ?? 'Failed to save draft changes.');
-      return;
-    }
-
-    final idemKey = 'inward-${DateTime.now().millisecondsSinceEpoch}';
-    final result = await _apiService.confirmInvoice(invoiceId, idemKey);
-    if (!mounted) return;
-
-    setState(() => _isConfirming = false);
-
-    if (result.success) {
-      setState(() => _reviewIsSavedDraft = false);
-      _showNotice('Invoice confirmed! You can now post stock inward to inventory.');
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Row(
-              children: [
-                Icon(Icons.check_circle_rounded, color: CareStockColors.matcha),
-                SizedBox(width: 8),
-                Text(tx('Invoice Confirmed'), style: TextStyle(fontSize: 16)),
-              ],
-            ),
-            content: Text(
-              'Purchase invoice "$invoiceId" has been confirmed and saved to PostgreSQL.\n\n'
-              'Click "Post Stock Inward" to add these batches and quantities into live Inventory (M5/M6/M8), or close to keep inventory unchanged for now.',
-              style: const TextStyle(fontSize: 13, height: 1.4),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  setState(() {
-                    _view = _View.home;
-                    _selectedFile = null;
-                  });
-                },
-                child: Text(tx('Done Later')),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: CareStockColors.matcha),
-                onPressed: () async {
-                  final postRes = await _apiService.postToInventory(invoiceId);
-                  if (!ctx.mounted) return;
-                  Navigator.of(ctx).pop();
-                  if (!mounted) return;
-                  if (postRes.success) {
-                    _showNotice(
-                      tx('Stock Inward posted: ${postRes.itemsAdded} items (+${postRes.totalBaseUnitsAdded} base units).'),
-                    );
-                    setState(() {
-                      _view = _View.home;
-                      _selectedFile = null;
-                    });
-                  } else {
-                    _showNotice(postRes.errorMessage ?? 'Failed to post stock inward');
-                  }
-                },
-                child: Text(tx('Post Stock Inward')),
-              ),
-            ],
-          ),
-        );
-      }
-    } else {
-      _showNotice(result.errorMessage ?? 'Invoice confirmation failed');
-    }
-  }
-
-  Future<void> _saveReviewDraft() async {
-    final invoiceId = _currentReviewInvoiceId ?? _selectedFile?.invoiceId;
-    if (invoiceId == null || invoiceId.isEmpty) return;
-
-    final updatePayload = {
-      'supplier_name': _reviewSupplierCtrl.text.trim(),
-      'invoice_number': _reviewInvoiceNumCtrl.text.trim(),
-      'invoice_date': _reviewInvoiceDateCtrl.text.trim(),
-      'po_id': _reviewPoRefCtrl.text.trim().isEmpty ? null : _reviewPoRefCtrl.text.trim(),
-      'total_amount': double.tryParse(_reviewGrandTotalCtrl.text) ?? 0.0,
-      'items': _reviewLines.map((l) {
-        final qty = double.tryParse(l.receivedQty.text) ?? 0.0;
-        final rate = double.tryParse(l.purchaseRate.text) ?? 0.0;
-        final mrp = double.tryParse(l.mrp.text) ?? 0.0;
-        final total = double.tryParse(l.lineTotal.text) ?? (qty * rate);
-        return {
-          'raw_medicine_name': l.billText.isNotEmpty ? l.billText : l.medicineName.text.trim(),
-          'product_name': l.medicineName.text.trim(),
-          'product_id': l.medicineName.text.trim(),
-          'batch_number': l.batchNumber.text.trim(),
-          'expiry_date': l.expiryDate.text.trim(),
-          'quantity': qty,
-          'received_quantity': qty,
-          'free_quantity': 0.0,
-          'unit': 'units',
-          'base_unit': 'units',
-          'pack_size': 1.0,
-          'mrp': mrp,
-          'unit_cost_price': rate,
-          'purchase_rate': rate,
-          'tax_rate': 0.0,
-          'tax_percent': 0.0,
-          'line_total': total,
-        };
-      }).toList(),
-    };
-    final res = await _apiService.updateDraft(invoiceId, updatePayload);
-    if (!mounted) return;
-    if (res.success) {
-      _showNotice('Invoice draft saved successfully in PostgreSQL!');
-    } else {
-      _showNotice(res.errorMessage ?? 'Failed to save draft');
-    }
-  }
-
-  Widget _buildInvoiceDocumentPreviewCard() {
-    if (_selectedFile == null) return const SizedBox.shrink();
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: CareStockColors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: CareStockColors.line),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: CareStockColors.pistache.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(
-              _selectedFile!.extension.toLowerCase() == '.pdf'
-                  ? Icons.picture_as_pdf_rounded
-                  : Icons.image_rounded,
-              color: CareStockColors.matcha,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tx(_selectedFile!.fileName),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: CareStockColors.ink,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  tx('${_selectedFile!.formattedSize} · Uploaded Document Preview'),
-                  style: const TextStyle(fontSize: 11, color: CareStockColors.muted),
-                ),
-              ],
-            ),
-          ),
-          OutlinedButton.icon(
-            key: const Key('view_invoice_document_preview_button'),
-            onPressed: () {
-              if (_selectedFile != null) {
-                _showPreview(_selectedFile!);
-              }
-            },
-            icon: const Icon(Icons.visibility_outlined, size: 16),
-            label: Text(tx('View Document'), style: TextStyle(fontSize: 12)),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: CareStockColors.matcha,
-              side: const BorderSide(color: CareStockColors.matcha),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
 
   Widget _errorBanner(String message) {
     return Container(
@@ -2356,7 +1582,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
               ..._manualLines.asMap().entries.map((entry) {
                 final idx = entry.key;
                 final l = entry.value;
-                return _buildLineCard(idx, l, isReview: false);
+                return _buildLineCard(idx, l);
               }),
 
               const SizedBox(height: 24),
@@ -2469,6 +1695,14 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     ],
                   ),
                 ),
+                if (_manualInvoiceId != null) ...[
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    key: const Key('check_manual_bill'),
+                    onPressed: () => _openReview(_manualInvoiceId!),
+                    child: Text(tx('Check bill and add stock')),
+                  ),
+                ],
               ],
 
               const SizedBox(height: 24),
@@ -2509,8 +1743,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
     );
   }
 
-  Widget _buildLineCard(int idx, _LineControllers l, {bool isReview = false}) {
-    final linesList = isReview ? _reviewLines : _manualLines;
+  Widget _buildLineCard(int idx, _LineControllers l) {
     return Container(
       key: Key('manual_invoice_line_$idx'),
       margin: const EdgeInsets.only(bottom: 12),
@@ -2518,7 +1751,9 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
       decoration: BoxDecoration(
         color: CareStockColors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: CareStockColors.line),
+        border: Border.all(
+          color: CareStockColors.line,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2534,10 +1769,10 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                 ),
               ),
               const Spacer(),
-              if (linesList.length > 1)
+              if (_manualLines.length > 1)
                 IconButton(
                   key: Key('remove_manual_invoice_line_$idx'),
-                  onPressed: () => isReview ? _removeReviewLine(idx) : _removeManualLine(idx),
+                  onPressed: () => _removeManualLine(idx),
                   icon: const Icon(
                     Icons.remove_circle_outline,
                     color: CareStockColors.danger,
@@ -2559,7 +1794,6 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
             validator: (v) =>
                 (v == null || v.trim().isEmpty) ? 'Required' : null,
           ),
-          if (isReview) _catalogueMatchPanel(idx, l),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -2577,7 +1811,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     final q = double.tryParse(l.receivedQty.text) ?? 0;
                     final r = double.tryParse(l.purchaseRate.text) ?? 0;
                     l.lineTotal.text = (q * r).toStringAsFixed(2);
-                    isReview ? _recalculateReviewTotals() : _recalculateManualTotals();
+                    _recalculateManualTotals();
                   },
                   validator: (v) {
                     final n = double.tryParse(v ?? '');
@@ -2629,7 +1863,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                     final q = double.tryParse(l.receivedQty.text) ?? 0;
                     final r = double.tryParse(l.purchaseRate.text) ?? 0;
                     l.lineTotal.text = (q * r).toStringAsFixed(2);
-                    isReview ? _recalculateReviewTotals() : _recalculateManualTotals();
+                    _recalculateManualTotals();
                   },
                 ),
               ),
@@ -2657,7 +1891,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                   label: tx('Line Total (₹) *'),
                   hint: '0.00',
                   keyboard: const TextInputType.numberWithOptions(decimal: true),
-                  onChanged: (_) => isReview ? _recalculateReviewTotals() : _recalculateManualTotals(),
+                  onChanged: (_) => _recalculateManualTotals(),
                 ),
               ),
             ],

@@ -213,9 +213,6 @@ class _CreateShopScreenState extends State<CreateShopScreen> {
           shop?['_id'] as String? ?? '',
           shop?['shopName'] as String? ?? 'Unknown',
         );
-        if (ApiSession.notificationSoundsEnabled) {
-          SystemSound.play(SystemSoundType.alert);
-        }
       } else {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final message = data['message'];

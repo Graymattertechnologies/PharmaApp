@@ -133,6 +133,12 @@ class _BillsScreenState extends State<BillsScreen> {
   }
 
   Future<void> _openBill(Map<String, dynamic> bill) async {
+    // Made offline and not on the server yet: Sync status shows it.
+    if (bill['pendingSync'] == true) {
+      await Navigator.of(context).pushNamed('/offline-sync');
+      if (mounted) _load();
+      return;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BillDetailScreen(billId: bill['id'].toString()),
@@ -569,10 +575,12 @@ class BillTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      tx([
-                        bill['invoiceNumber']?.toString() ?? '',
-                        if (created != null) billTime(created),
-                      ].join(' · ')),
+                      [
+                        bill['pendingSync'] == true
+                            ? tx('Waiting to sync')
+                            : bill['invoiceNumber']?.toString() ?? '',
+                        if (created != null) tx(billTime(created)),
+                      ].join(' · '),
                       style: const TextStyle(fontSize: 12, color: BrandColors.muted),
                     ),
                     if (names.isNotEmpty) ...[

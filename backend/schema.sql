@@ -274,6 +274,25 @@ CREATE TABLE IF NOT EXISTS notifications (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, created_at DESC);
+-- What an alert opens (a bill, a ticket, the Low stock page...).
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS link_type TEXT;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS link_id TEXT;
+-- Alert switches: {"enabled": true, "sounds": true, "types": {"bills": false}}
+ALTER TABLE users ADD COLUMN IF NOT EXISTS notification_prefs JSONB;
+-- Alerts the server already sent by itself, so each one is sent once.
+CREATE TABLE IF NOT EXISTS alert_log (
+    store_id TEXT NOT NULL,
+    alert_key TEXT NOT NULL,
+    sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (store_id, alert_key)
+);
+-- Medicines the owner was told are low; removed once the stock recovers.
+CREATE TABLE IF NOT EXISTS low_stock_alerts (
+    store_id TEXT NOT NULL,
+    product_id TEXT NOT NULL,
+    low_since TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (store_id, product_id)
+);
 
 CREATE TABLE IF NOT EXISTS issues (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -574,6 +574,17 @@ SELECT b.id, b.store_id, b.product_id, b.batch_number, b.expiry_date, b.mrp, b.p
 """
 
 
+def batch_value(row: Any) -> float:
+    """What a batch's stock is worth: its quantity at the batch's own MRP (the
+    price printed on that batch, per base unit). Home, Reports and Stock &
+    batches all use this one rule, so the three always show the same value."""
+    r = dict(row)
+    quantity = float(r.get("current_quantity", r.get("quantity")) or 0)
+    if quantity <= 0:
+        return 0.0
+    return round(quantity * float(r.get("mrp") or 0), 2)
+
+
 def to_item(row: Any) -> dict:
     """Shape a batch row like the app's stock list item (one row per batch)."""
     r = dict(row)
@@ -592,6 +603,7 @@ def to_item(row: Any) -> dict:
         "mrp": float(r.get("mrp") or 0),
         "purchase_rate": float(r.get("purchase_rate") or 0),
         "reorder_level": int(float(r.get("reorder_level") or 0)),
+        "stock_value": batch_value(r),
         "base_unit": r.get("base_unit") or "TABLET",
         "archived": archived,
         "created_at": r.get("created_at"),
@@ -661,7 +673,7 @@ async def summary(conn: Any, store_id: str) -> dict:
         "lowStock": sum(1 for pid, qty in sellable.items() if qty <= reorder[pid]),
         "expiring30": sum(1 for i in stocked if i["expiry_date"].date() < soon),
         "expiring90": sum(1 for i in stocked if i["expiry_date"].date() < later),
-        "stockValue": round(sum(i["quantity"] * i["selling_price"] for i in items), 2),
+        "stockValue": round(sum(i["stock_value"] for i in items), 2),
     }
 
 

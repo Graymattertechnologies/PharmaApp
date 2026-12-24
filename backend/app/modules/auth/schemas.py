@@ -87,7 +87,20 @@ class CompleteProfileIn(BaseModel):
         return _contact(value)
 
 
+# The switches of app.modules.notifications.service.SWITCHES.
+AlertKind = Literal["bills", "payments", "udhaar", "stock", "lowStock", "expiry", "refills", "support"]
+
+
+class NotificationPrefsIn(BaseModel):
+    """Alert switches in Settings. A kind that is not listed is on."""
+
+    enabled: bool = True
+    sounds: bool = True
+    types: dict[AlertKind, bool] = Field(default_factory=dict)
+
+
 class UpdateMeIn(BaseModel):
+    notificationPrefs: NotificationPrefsIn | None = None
     fullName: str | None = Field(default=None, min_length=2, max_length=120)
     language: str | None = Field(default=None, max_length=8)
     # Small avatar stored as a data URL (base64) so no file server is needed.

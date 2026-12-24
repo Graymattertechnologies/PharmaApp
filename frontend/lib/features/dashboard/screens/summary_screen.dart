@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../../api_session.dart';
 import '../../../data/api_client.dart';
 import 'dashboard_frame.dart';
 import '../../../l10n/catalog.dart';
@@ -20,9 +21,14 @@ class SummaryScreen extends StatefulWidget {
     this.storeId = 'demo-store',
     this.activeTab = DashboardTab.summary,
     this.onTabSelected,
+    this.canConfirm,
   });
 
   final ApiClient? apiClient;
+
+  /// Whether the Confirm button is offered. Defaults to the signed-in shop
+  /// owner (and the Super Admin); the server checks this too.
+  final bool? canConfirm;
   final String storeId;
   final DashboardTab activeTab;
   final ValueChanged<DashboardTab>? onTabSelected;
@@ -76,6 +82,101 @@ class _SummaryScreenState extends State<SummaryScreen> {
   }
 
   void _onTab(DashboardTab t) => widget.onTabSelected?.call(t);
+
+  bool get _mayConfirm =>
+      widget.canConfirm ??
+      const <String>{'SHOP_OWNER', 'SUPER_ADMIN'}.contains(ApiSession.user['role']?.toString());
+
+  bool _confirming = false;
+
+  /// Asks once, then fixes today's figures as the day's report.
+  Future<void> _confirm(DailySummary day) async {
+    final String sales = formatRupees(day.totalSalesPaise!);
+    final String purchases = formatRupees(day.totalPurchasesPaise!);
+    final bool? sure = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(tx("Confirm today's figures?")),
+        content: Text(
+          tx('Sales $sales and purchases $purchases become today\'s report. '
+              'They will not change after this, even if more bills are added today.'),
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Cancel'))),
+          FilledButton(
+            key: const Key('summary_confirm_ok'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tx('Confirm')),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    setState(() => _confirming = true);
+    try {
+      await _client.confirmDailySummary(widget.storeId, day);
+      messenger.showSnackBar(SnackBar(content: Text(tx("Today's figures are confirmed"))));
+      _reload();
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(tx(e.statusCode == 409
+            ? 'Today was already confirmed with different figures.'
+            : e.statusCode == 403
+                ? 'Only the shop owner can confirm the day.'
+                : 'Could not confirm. Check your connection and try again.')),
+      ));
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(tx('Could not confirm. Check your connection and try again.')),
+      ));
+    } finally {
+      if (mounted) setState(() => _confirming = false);
+    }
+  }
+
+  /// The Confirm button under today's live figures, or why it cannot be used.
+  Widget _confirmSection(DailySummary day) {
+    final DateTime now = _nowIst();
+    final bool today = _sameDay(day.summaryDate, DateTime(now.year, now.month, now.day));
+    if (!_mayConfirm || day.confirmed || !today) return const SizedBox.shrink();
+    final bool complete = <int?>[
+      day.totalSalesPaise,
+      day.totalPurchasesPaise,
+      day.udhaarCollectedPaise,
+      day.udhaarIssuedPaise,
+      day.expiredStockValuePaise,
+      day.lowStockSkuCount,
+    ].every((int? v) => v != null);
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          FilledButton.icon(
+            key: const Key('summary_confirm'),
+            onPressed: complete && !_confirming ? () => _confirm(day) : null,
+            style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: Colors.white),
+            icon: _confirming
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
+                : const Icon(Icons.task_alt_rounded),
+            label: Text(tx("Confirm today's figures")),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tx(complete
+                ? 'Do this at closing time. The confirmed figures show in the 7-day trend.'
+                : 'Some figures are not available yet (shown as —), so the day cannot be confirmed.'),
+            style: const TextStyle(fontSize: 11, color: muted),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -152,7 +253,13 @@ class _SummaryScreenState extends State<SummaryScreen> {
                               onRetry: _reload,
                             );
                           }
-                          return _Figures(summary: snap.data!);
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              _Figures(summary: snap.data!),
+                              _confirmSection(snap.data!),
+                            ],
+                          );
                         },
                       ),
                       const SizedBox(height: 12),

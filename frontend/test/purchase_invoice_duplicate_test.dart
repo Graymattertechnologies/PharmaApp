@@ -9,9 +9,10 @@ import 'package:pharmacy_app/modules/purchase_invoice_scanning/purchase_invoice_
 
 /// A server where the photo matches saved bill PINV-1 until that bill is deleted.
 class _FakeServer {
-  _FakeServer({required this.status});
+  _FakeServer({required this.status, this.stockAdded = true});
 
   final String status;
+  final bool stockAdded;
   bool deleted = false;
   int uploads = 0;
   final List<String> calls = [];
@@ -60,6 +61,25 @@ class _FakeServer {
           'status': status,
           'grand_total': 450.0,
           'items': [],
+        }),
+        200,
+      );
+    }
+    if (request.method == 'GET' && path.endsWith('/purchase-invoices/PINV-1/bill')) {
+      final open = status != 'CONFIRMED' || !stockAdded;
+      return http.Response(
+        jsonEncode({
+          'invoice_id': 'PINV-1',
+          'status': open ? 'NEEDS_REVIEW' : 'APPROVED',
+          'needs_scan': false,
+          'is_saved': true,
+          'is_confirmed': status == 'CONFIRMED',
+          'form': {'supplier_name': 'EXAMPLE DISTRIBUTORS', 'invoice_number': 'L264', 'items': [], 'printed': {}},
+          'scan_form': null,
+          'notes': [],
+          'pages': 0,
+          'accepted': [],
+          'check': {'result': 'NEEDS_REVIEW', 'flags': [], 'missing_counts': [], 'items': [], 'totals': {}},
         }),
         200,
       );
@@ -152,7 +172,7 @@ void main() {
     await tester.tap(find.byKey(const Key('duplicate_open_button')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('confirm_inward_button')), findsOneWidget);
+    expect(find.byKey(const Key('approve_bill')), findsOneWidget);
     expect(find.byKey(const Key('review_delete_draft_button')), findsOneWidget);
     expect(find.text('L264'), findsOneWidget);
   });
@@ -166,5 +186,17 @@ void main() {
     expect(find.byKey(const Key('duplicate_delete_button')), findsNothing);
     expect(find.byKey(const Key('retry_invoice_upload_button')), findsNothing);
     expect(server.calls.where((c) => c.startsWith('DELETE')), isEmpty);
+  });
+
+  testWidgets('a confirmed bill without stock opens to be checked', (tester) async {
+    final server = _FakeServer(status: 'CONFIRMED', stockAdded: false);
+    await _uploadPhoto(tester, server);
+
+    expect(find.textContaining('Its stock was not added yet'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('duplicate_open_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('approve_bill')), findsOneWidget);
+    // Confirmed bills are never deleted.
+    expect(find.byKey(const Key('review_delete_draft_button')), findsNothing);
   });
 }

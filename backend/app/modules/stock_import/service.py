@@ -725,10 +725,11 @@ async def confirm(
         result="SUCCESS",
     )
     try:
-        await notifications.notify(
+        await notifications.notify_shop(
             db,
-            user_id=actor_id,
             store_id=store_id,
+            actor_id=actor_id,
+            link_type="stock",
             title="Stock imported",
             message=(
                 f"{created + added} batch(es) from {job['file_name']} added to stock"

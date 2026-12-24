@@ -708,6 +708,34 @@ async def list_reconciliations(
     }
 
 
+async def _new_count_lines(db, store_id: str) -> list[dict[str, Any]]:
+    """The batches a new stock count lists, with the stock the system holds."""
+    rows = await _expiry_rows(db, store_id)
+    return [
+        {
+            "batch_id": r["batch_id"],
+            "product_id": r["product_id"],
+            "product_name": r["product_name"],
+            "batch_number": r["batch_number"],
+            "expiry_date": r["expiry_date"],
+            "base_unit": r["base_unit"] or "tablet",
+            "system_base": float(r["quantity_base"]),
+            "counted_base": None,
+            "transaction_id": None,
+        }
+        for r in rows
+    ]
+
+
+@router.get("/stores/{store_id}/inventory/count-lines")
+async def new_count_lines(store_id: str, request: Request):
+    """What a stock count started now would list. The app keeps this on the
+    device so a count can also be started (and done) offline."""
+    db = _database(request)
+    lines = await _new_count_lines(db, store_id)
+    return {"lines": lines, "total": len(lines)}
+
+
 @router.post("/stores/{store_id}/inventory/reconciliations", status_code=201)
 async def start_reconciliation(
     store_id: str,
@@ -726,24 +754,10 @@ async def start_reconciliation(
                 detail="An open reconciliation session already exists for this store.",
             )
 
-    rows = await _expiry_rows(db, store_id)
     now_iso = datetime.now(timezone.utc).isoformat()
     recon_id = f"RECON-{uuid.uuid4().hex[:8].upper()}"
     created_by = request.headers.get("X-User-Id", "user_owner")
-    lines = [
-        {
-            "batch_id": r["batch_id"],
-            "product_id": r["product_id"],
-            "product_name": r["product_name"],
-            "batch_number": r["batch_number"],
-            "expiry_date": r["expiry_date"],
-            "base_unit": r["base_unit"] or "tablet",
-            "system_base": float(r["quantity_base"]),
-            "counted_base": None,
-            "transaction_id": None,
-        }
-        for r in rows
-    ]
+    lines = await _new_count_lines(db, store_id)
     doc = {
         "_id": recon_id,
         "id": recon_id,

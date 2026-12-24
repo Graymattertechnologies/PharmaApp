@@ -1,7 +1,8 @@
 """OCR Provider Orchestrator for Module 4.
 
 Supports configurable provider execution order:
-- Tesseract OCR (local engine)
+- "tesseract": local reading (RapidOCR, else Tesseract) plus rules
+- Google Gemini, only for bills whose local reading does not add up
 - NVIDIA NIM / Cloud vision service
 - OpenAI API (fallback)
 
@@ -17,6 +18,12 @@ import time
 from typing import Any, Optional
 
 from app.core.config import get_settings
+from app.modules.purchase_invoice_scanning.bill_checks import find_doubts, find_unseen_values
+from app.modules.purchase_invoice_scanning.gemini_reader import (
+    GeminiReadError,
+    gemini_key,
+    read_bill_with_gemini,
+)
 from app.modules.purchase_invoice_scanning.llm_extractor import (
     NVIDIAAuthError,
     NVIDIAQuotaOrRateLimitError,
@@ -118,6 +125,31 @@ def is_extraction_sufficient(data: dict[str, Any], raw_text: str = "") -> bool:
     return True
 
 
+# Worth checking, but no other reader could know it either.
+QUANTITY_NOT_PRINTED = "The bill does not print a quantity. Please enter it."
+
+
+def _accept(
+    readings: list[tuple[tuple[bool, int], dict[str, Any]]],
+    provider: str,
+    data: dict[str, Any],
+    raw_text: str,
+) -> bool:
+    """Keep this reading; True when it is complete and its figures add up."""
+    doubts = find_doubts(data, raw_text)
+    wrong = len(doubts)
+    complete = is_extraction_sufficient(data, raw_text=raw_text)
+    data["_provider_used"] = provider if complete else "fallback"
+    data["_raw_text"] = raw_text
+    for index, item in enumerate(data.get("items") or []):
+        if item.pop("_quantity_not_printed", False):
+            doubts = doubts + [{"line": index, "field": "received_quantity", "message": QUANTITY_NOT_PRINTED}]
+    data["_review_notes"] = doubts + (find_unseen_values(data, raw_text) if provider != "tesseract" else [])
+    if data.get("items") or not readings:
+        readings.append(((not complete, wrong), data))
+    return complete and not wrong
+
+
 async def run_ocr_pipeline(
     file_path: Path,
     override_order: Optional[list[str]] = None,
@@ -137,12 +169,13 @@ async def run_ocr_pipeline(
     settings = get_settings()
     provider_order = override_order or settings.parsed_ocr_provider_order
     if not provider_order:
-        provider_order = ["tesseract", "nvidia", "openai"]
+        provider_order = ["tesseract", "gemini", "nvidia", "openai"]
 
     logger.info("Starting OCR extraction pipeline for %s with order: %s", file_path.name, provider_order)
 
     attempts: list[dict[str, Any]] = []
-    best_effort_data: Optional[dict[str, Any]] = None
+    # Every reading so far as (rank, data); the lowest rank is the best one.
+    readings: list[tuple[tuple[bool, int], dict[str, Any]]] = []
     accumulated_raw_text: str = ""
 
     from app.modules.purchase_invoice_scanning.ocr import _custom_extractor
@@ -155,6 +188,7 @@ async def run_ocr_pipeline(
         parsed = fallback_rule_based_parser(raw_text)
         parsed["_provider_used"] = "tesseract"
         parsed["_raw_text"] = raw_text
+        parsed["_review_notes"] = find_doubts(parsed, raw_text)
         parsed["_provider_attempts"] = [{"provider": "tesseract", "status": "SUCCESS"}]
         return parsed
 
@@ -199,10 +233,8 @@ async def run_ocr_pipeline(
 
                 elapsed = int((time.perf_counter() - t0) * 1000)
 
-                if is_extraction_sufficient(parsed, raw_text=raw_text):
+                if _accept(readings, prov, parsed, raw_text):
                     logger.info("Tesseract extraction succeeded with sufficient results (%d ms)", elapsed)
-                    parsed["_provider_used"] = "tesseract"
-                    parsed["_raw_text"] = raw_text
                     attempts.append({
                         "provider": "tesseract",
                         "status": "SUCCESS",
@@ -213,8 +245,6 @@ async def run_ocr_pipeline(
                     return parsed
                 else:
                     logger.info("Tesseract extraction insufficient; trying next provider in order")
-                    if best_effort_data is None:
-                        best_effort_data = parsed
                     attempts.append({
                         "provider": "tesseract",
                         "status": "INSUFFICIENT",
@@ -230,6 +260,33 @@ async def run_ocr_pipeline(
                     "duration_ms": elapsed,
                     "error": str(exc),
                 })
+
+        # -------------------------------------------------------------------
+        # GOOGLE GEMINI (the photo leaves this server; doubtful bills only)
+        # -------------------------------------------------------------------
+        elif prov == "gemini":
+            if not gemini_key():
+                attempts.append({
+                    "provider": "gemini",
+                    "status": "SKIPPED_NO_KEY",
+                    "reason": "GEMINI_API_KEY is not configured",
+                })
+                continue
+            try:
+                parsed = await read_bill_with_gemini(file_path)
+                accepted = _accept(readings, prov, parsed, accumulated_raw_text)
+                attempts.append({
+                    "provider": "gemini",
+                    "status": "SUCCESS" if accepted else "INSUFFICIENT",
+                    "duration_ms": int((time.perf_counter() - t0) * 1000),
+                    "items_extracted": len(parsed["items"]),
+                })
+                if accepted:
+                    parsed["_provider_attempts"] = attempts
+                    return parsed
+            except GeminiReadError as exc:
+                logger.warning("Gemini could not read the bill: %s", exc)
+                attempts.append({"provider": "gemini", "status": "FAILED", "error": str(exc)})
 
         # -------------------------------------------------------------------
         # 2. NVIDIA OCR / VISION PROVIDER
@@ -259,10 +316,8 @@ async def run_ocr_pipeline(
                 )
                 elapsed = int((time.perf_counter() - t0) * 1000)
 
-                if is_extraction_sufficient(parsed, raw_text=accumulated_raw_text):
+                if _accept(readings, prov, parsed, accumulated_raw_text):
                     logger.info("NVIDIA provider extraction succeeded (%d ms)", elapsed)
-                    parsed["_provider_used"] = "nvidia"
-                    parsed["_raw_text"] = accumulated_raw_text
                     attempts.append({
                         "provider": "nvidia",
                         "status": "SUCCESS",
@@ -272,8 +327,6 @@ async def run_ocr_pipeline(
                     parsed["_provider_attempts"] = attempts
                     return parsed
                 else:
-                    if best_effort_data is None:
-                        best_effort_data = parsed
                     attempts.append({
                         "provider": "nvidia",
                         "status": "INSUFFICIENT",
@@ -328,10 +381,8 @@ async def run_ocr_pipeline(
                     )
                 elapsed = int((time.perf_counter() - t0) * 1000)
 
-                if is_extraction_sufficient(parsed, raw_text=text_to_parse):
+                if _accept(readings, prov, parsed, text_to_parse):
                     logger.info("OpenAI provider extraction succeeded (%d ms)", elapsed)
-                    parsed["_provider_used"] = "openai"
-                    parsed["_raw_text"] = text_to_parse
                     attempts.append({
                         "provider": "openai",
                         "status": "SUCCESS",
@@ -340,8 +391,6 @@ async def run_ocr_pipeline(
                     parsed["_provider_attempts"] = attempts
                     return parsed
                 else:
-                    if best_effort_data is None:
-                        best_effort_data = parsed
                     attempts.append({
                         "provider": "openai",
                         "status": "INSUFFICIENT",
@@ -357,19 +406,21 @@ async def run_ocr_pipeline(
                 logger.warning("OpenAI provider failed: %s", exc)
                 attempts.append({"provider": "openai", "status": "FAILED", "error": str(exc)})
 
-    # Fallback return if best effort data was parsed by any provider
-    if best_effort_data is not None:
-        logger.info("All preferred providers finished. Using best-effort extracted data.")
-        best_effort_data["_provider_used"] = "fallback"
-        best_effort_data["_raw_text"] = accumulated_raw_text
-        best_effort_data["_provider_attempts"] = attempts
-        return best_effort_data
+    # No reading passed every check: use the one with the fewest doubts.
+    if readings:
+        best = min(readings, key=lambda reading: reading[0])[1]
+        logger.info(
+            "Using the %s reading with %d point(s) to check", best["_provider_used"], len(best["_review_notes"])
+        )
+        best["_provider_attempts"] = attempts
+        return best
 
     # If raw text exists but no parser returned anything, run fallback parser now
     if accumulated_raw_text and len([c for c in accumulated_raw_text if c.isalnum()]) >= 10:
         fallback_data = fallback_rule_based_parser(accumulated_raw_text)
         fallback_data["_provider_used"] = "fallback"
         fallback_data["_raw_text"] = accumulated_raw_text
+        fallback_data["_review_notes"] = find_doubts(fallback_data, accumulated_raw_text)
         fallback_data["_provider_attempts"] = attempts
         return fallback_data
 

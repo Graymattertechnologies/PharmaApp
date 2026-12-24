@@ -283,11 +283,28 @@ async def parse_invoice_with_nvidia(
         raise NVIDIAParsingError(f"NVIDIA extraction failed: {exc}") from exc
 
 
-def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
+class _NotPrinted(float):
+    """A usual value standing in for one the bill does not print."""
+
+
+NOT_PRINTED_GST = _NotPrinted(12.0)
+
+
+def fallback_rule_based_parser(raw_text: str, saved_columns: Optional[list[str]] = None) -> dict[str, Any]:
     """Fallback rule-based parser for pharmacy invoices.
     Extracts high-confidence fields and multiple item rows so the user can review and edit in the UI.
     Does not invent or hallucinate missing data."""
     import re
+
+    from app.modules.purchase_invoice_scanning.structured_rows import (
+        COMPANY_COLUMN,
+        clean_batch,
+        name_without_company,
+        parse_name_first_rows,
+        parse_structured_rows,
+        supplier_from_first_line,
+    )
+
     data: dict[str, Any] = {
         "supplier_name": None,
         "supplier_gstin": None,
@@ -380,6 +397,12 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
                             data["invoice_number"] = cand
                             break
 
+    if not data["invoice_number"]:
+        # Shop bills print just "No. MD-6620 Date 2026-10-14".
+        plain_no = re.search(r"(?im)^\s*no\.?\s*[:#]?\s*([A-Za-z0-9\-/]*\d[A-Za-z0-9\-/]*)\s+date\b", raw_text)
+        if plain_no and _is_valid_inv_num(plain_no.group(1)):
+            data["invoice_number"] = plain_no.group(1)
+
     # Extract Date: support YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, DD-MMM-YYYY
     month_map = {
         "jan": "01", "feb": "02", "mar": "03", "apr": "04",
@@ -424,6 +447,12 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
                 data["total_amount"] = val
         except ValueError:
             pass
+
+    if not data["total_amount"]:
+        # A line holding nothing but "Total 245.00".
+        plain_total = re.search(r"(?im)^\s*total\s*[:=]?\s*(?:₹|rs\.?)?\s*([\d,]+\.\d{2})\s*$", raw_text)
+        if plain_total:
+            data["total_amount"] = float(plain_total.group(1).replace(",", ""))
 
     # Extract Subtotal
     sub_match = re.search(r"(?i)(?:sub\s*total)[\s:₹Rs.%=*#–-]*([\d,]+\.?\d*)", raw_text)
@@ -559,18 +588,31 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
                 "line_idx": idx,
             }
 
+    if header_info is None and saved_columns:
+        # The heading could not be read, but this supplier's order is known.
+        header_info = {"is_piped": False, "columns": list(saved_columns), "header_line": "", "line_idx": -1}
+
+    cols: list[str] = []
     has_mrp_column = False
     has_hsn_column = False
     has_ordered_and_supplied = False
     post_exp_cols: list[str] = []
+    # "Product | Batch | Exp": whatever stands just before the expiry is the batch.
+    batch_before_expiry = False
+    # Simple shop bills print an amount per medicine but no quantity or rate.
+    amount_only = False
+    has_company_column = False
 
     if header_info and "columns" in header_info:
         cols = header_info["columns"]
         has_mrp_column = "mrp" in cols
+        amount_only = "line_total" in cols and not {"quantity", "qty_ordered", "purchase_rate", "mrp"} & set(cols)
+        has_company_column = bool(COMPANY_COLUMN.search(header_info["header_line"]))
         has_hsn_column = "hsn" in cols
         has_ordered_and_supplied = "qty_ordered" in cols and "quantity" in cols
         if "expiry" in cols:
             exp_idx = cols.index("expiry")
+            batch_before_expiry = cols[max(0, exp_idx - 2) : exp_idx] == ["medicine_name", "batch"]
             post_exp_cols = [c for c in cols[exp_idx + 1:] if c in {
                 "qty_ordered", "quantity", "free_quantity", "mrp", "purchase_rate", "discount", "tax", "line_total"
             }]
@@ -754,6 +796,12 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
         else:
             name_clean = pre_clean
 
+        if batch is None and batch_before_expiry and expiry and len(tokens) >= 2:
+            # Short batch numbers such as 553 or 020 look like part of the name.
+            if re.fullmatch(r"\d{1,3}", tokens[-1]):
+                batch = tokens[-1]
+                name_clean = " ".join(tokens[:-1])
+
         if len(name_clean) < 3:
             continue
 
@@ -785,18 +833,21 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
         free_qty = 0.0
         mrp = None
         rate = 0.0
-        tax = 12.0
+        tax = NOT_PRINTED_GST
         line_total = 0.0
         disc = 0.0
+        quantity_not_printed = False
+        amount_not_printed = False
 
         # Match numbers with header columns if count aligns
         if post_exp_cols and len(nums) == len(post_exp_cols):
             mapping = dict(zip(post_exp_cols, nums))
             qty = mapping.get("quantity", 1.0)
+            quantity_not_printed = "quantity" not in mapping
             free_qty = mapping.get("free_quantity", 0.0)
             rate = mapping.get("purchase_rate", 0.0)
             mrp = mapping.get("mrp") if has_mrp_column else None
-            tax = mapping.get("tax", 12.0)
+            tax = mapping.get("tax", NOT_PRINTED_GST)
             disc = mapping.get("discount", 0.0)
             line_total = mapping.get("line_total", 0.0)
         elif len(nums) >= 7:
@@ -827,7 +878,7 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
             n0, n1, n2, n3, n4 = nums
             if has_mrp_column:
                 qty, free_qty, mrp, rate, line_total = nums
-                tax = 12.0
+                tax = NOT_PRINTED_GST
             else:
                 # Invoices WITHOUT an MRP column (e.g. Qty, List Price, Discount, Tax %, Amount)
                 # Test candidate A: [qty, rate, disc, tax, line_total]
@@ -850,7 +901,7 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
                         mrp = n2
                         rate = n3
                         line_total = n4
-                        tax = 12.0
+                        tax = NOT_PRINTED_GST
                     else:
                         qty = n0
                         rate = n1
@@ -864,7 +915,7 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
             if has_mrp_column:
                 qty, mrp, rate, line_total = nums
                 free_qty = 0.0
-                tax = 12.0
+                tax = NOT_PRINTED_GST
             else:
                 calc_a = (n0 * n1) * (1 + n2 / 100.0)
                 calc_a_flat = (n0 * n1) + n2
@@ -897,19 +948,25 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
             qty, rate, line_total = nums
             free_qty = 0.0
             mrp = None
-            tax = 12.0
+            tax = NOT_PRINTED_GST
         elif len(nums) == 2:
             qty, rate = nums
             free_qty = 0.0
             mrp = None
-            tax = 12.0
+            tax = NOT_PRINTED_GST
             line_total = round(qty * rate * 1.12, 2)
+            amount_not_printed = True
+        elif len(nums) == 1 and amount_only:
+            # The one figure is the price of the line, not a quantity.
+            qty = 1.0
+            rate = line_total = nums[0]
+            quantity_not_printed = True
         elif len(nums) == 1:
             qty = nums[0]
             free_qty = 0.0
             rate = 0.0
             mrp = None
-            tax = 12.0
+            tax = NOT_PRINTED_GST
             line_total = 0.0
         else:
             continue
@@ -932,6 +989,7 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
                 elif mrp / 10 > rate:
                     mrp = round(mrp / 10, 2)
 
+        mrp_as_read = mrp
         # Do not allow MRP to be less than purchase rate if both are present
         if mrp is not None and rate > 0 and mrp > 0 and mrp < rate:
             # If MRP was incorrectly swapped with discount or tax, leave it null
@@ -944,7 +1002,7 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
             elif tax / 10.0 <= 28.0:
                 tax = round(tax / 10.0, 2)
             else:
-                tax = 12.0
+                tax = NOT_PRINTED_GST
 
         items.append({
             "product_name": name_clean,
@@ -961,16 +1019,18 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
             "tax_percentage": tax,
             "line_total": line_total,
         })
+        if quantity_not_printed:
+            items[-1]["_quantity_not_printed"] = True
+        # What the bill itself does not say, so the check never treats a
+        # stand-in as a printed value.
+        items[-1]["_gst_not_printed"] = isinstance(tax, _NotPrinted)
+        items[-1]["_amount_not_printed"] = amount_not_printed
+        items[-1]["_rate_not_printed"] = bool(header_info) and "purchase_rate" not in cols and "line_total" in cols
+        items[-1]["_mrp_read"] = mrp_as_read
 
     # Columnar distributor bills (HSN, expiry, MRP, product, batch, qty, rate,
     # GST, amount on one line) are read by a dedicated row reader that checks
     # each row with arithmetic. Prefer it whenever it finds at least as many rows.
-    from app.modules.purchase_invoice_scanning.structured_rows import (
-        parse_name_first_rows,
-        parse_structured_rows,
-        supplier_from_first_line,
-    )
-
     structured_items = (
         parse_structured_rows(lines[start_idx:], header_info.get("columns") or [])
         if header_info
@@ -980,7 +1040,10 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
     if not structured_items:
         # Bills that print the product name first (GST% HSN MFR MRP BATCH ...).
         structured_items, amounts_include_tax = parse_name_first_rows(lines)
-    if structured_items and len(structured_items) >= len(items):
+    # The row readers check each row's arithmetic; lines the general parser
+    # picked up without any price ("Memo No. ... Date ...") are not medicines.
+    priced_items = [it for it in items if (it.get("line_total") or 0) > 0 or (it.get("purchase_rate") or 0) > 0]
+    if structured_items and len(structured_items) >= len(priced_items):
         items = structured_items
         is_overall_ambiguous = False
         net_sum = round(sum(it["line_total"] for it in items), 2)
@@ -1009,13 +1072,13 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
             if abs(tax - expected_tax) > max(1.0, expected_tax * 0.05):
                 tax = expected_tax
             data["total_tax"] = round(tax, 2)
-            printed_round = re.search(r"(?i)\br\.?\s*off\s*[:=]?\s*(?:rs\.?\s*)?(-?\d+\.\d{2})", raw_text)
+            printed_round = re.search(r"(?i)\b(?:r\.?\s*off|round(?:ing|\s*off))\s*[:=]?\s*(?:rs\.?\s*)?(-?\d+\.\d{2})", raw_text)
             if not total or abs(total - (net_sum + tax)) > 1.0:
                 total = round(net_sum + tax, 2)
                 if printed_round:
                     total = round(total + float(printed_round.group(1)), 2)
             data["total_amount"] = total
-            data["round_off"] = round(total - net_sum - tax, 2)
+            data["round_off"] = round(total - net_sum - tax, 2) + 0.0
 
     first_line_supplier = supplier_from_first_line(lines[0]) if lines else None
     current_supplier = (data.get("supplier_name") or "").lower()
@@ -1026,8 +1089,16 @@ def fallback_rule_based_parser(raw_text: str) -> dict[str, Any]:
     ):
         data["supplier_name"] = first_line_supplier
 
+    for item in items:
+        item["batch_number"] = clean_batch(item.get("batch_number"))
+        # The row readers already drop the company column of the bills they know.
+        company_in_name = has_company_column and item not in structured_items
+        name = name_without_company(item["product_name"], company_in_name)
+        item["product_name"] = item["raw_medicine_name"] = name
     data["items"] = items
-    data["_header_detected"] = bool(header_info)
+    data["_header_detected"] = bool(header_info) and bool(header_info["header_line"])
+    data["_columns"] = list(header_info["columns"]) if header_info else []
+    data["_header_line"] = header_info["header_line"] if header_info else ""
     data["_is_ambiguous"] = is_overall_ambiguous
 
     # Consistent totals calculation if not extracted directly from document text

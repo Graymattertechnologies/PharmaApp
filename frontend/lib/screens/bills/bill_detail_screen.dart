@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../core/offline/offline_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -122,6 +123,12 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
             }),
           ));
       final data = _decode(response);
+      if (OfflineSync.wasQueued(response)) {
+        if (mounted) {
+          AppToast.show(context, tx('Offline: payment of ${rupees(result.amount)} saved and will sync automatically'));
+        }
+        return;
+      }
       if (response.statusCode != 201) {
         throw Exception(data['message'] ?? 'Could not record the payment');
       }
@@ -197,6 +204,10 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
             body: jsonEncode({'reason': reason}),
           ));
       final data = _decode(response);
+      if (OfflineSync.wasQueued(response)) {
+        if (mounted) AppToast.show(context, tx('Offline: payment reversal saved and will sync automatically'));
+        return;
+      }
       if (response.statusCode != 200) {
         throw Exception(data['message'] ?? 'Could not reverse the payment');
       }

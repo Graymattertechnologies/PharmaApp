@@ -71,9 +71,10 @@ async def create_shop(
 
     document = dict(row)
     store_id = str(document["id"])
-    await notifications.notify(
+    # The other Super Admins are told; whoever created it just did it.
+    await notifications.broadcast_admins(
         db,
-        user_id=created_by,
+        except_user_id=created_by,
         store_id=store_id,
         title="Shop created",
         message=f"{shop_name} was created successfully.",

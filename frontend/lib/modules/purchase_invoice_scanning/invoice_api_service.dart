@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../l10n/catalog.dart';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:pharmacy_app/modules/purchase_invoice_scanning/invoice_upload_models.dart';
@@ -64,22 +65,6 @@ class InvoiceProcessResult {
   });
 }
 
-class InvoiceValidationResult {
-  final bool isValid;
-  final bool canConfirm;
-  final List<String> errors;
-  final List<String> warnings;
-  final int statusCode;
-
-  const InvoiceValidationResult({
-    required this.isValid,
-    required this.canConfirm,
-    this.errors = const [],
-    this.warnings = const [],
-    this.statusCode = 200,
-  });
-}
-
 class InvoiceConfirmResult {
   final bool success;
   final String? errorMessage;
@@ -87,24 +72,6 @@ class InvoiceConfirmResult {
 
   const InvoiceConfirmResult({
     required this.success,
-    this.errorMessage,
-    this.statusCode = 200,
-  });
-}
-
-class InvoicePostInventoryResult {
-  final bool success;
-  final String? transactionId;
-  final int itemsAdded;
-  final int totalBaseUnitsAdded;
-  final String? errorMessage;
-  final int statusCode;
-
-  const InvoicePostInventoryResult({
-    required this.success,
-    this.transactionId,
-    this.itemsAdded = 0,
-    this.totalBaseUnitsAdded = 0,
     this.errorMessage,
     this.statusCode = 200,
   });
@@ -156,6 +123,20 @@ class CatalogueMatch {
             if (s is Map<String, dynamic>) CatalogueSuggestion.fromJson(s),
         ],
       );
+}
+
+/// The server's answer about a bill being checked.
+class BillReply {
+  final Map<String, dynamic>? data;
+
+  /// The error's own details, such as the check that refused an approval.
+  final Map<String, dynamic>? detail;
+  final String? errorMessage;
+
+  const BillReply({this.data, this.detail, this.errorMessage});
+
+  bool get success => data != null;
+  String? get code => detail?['code']?.toString();
 }
 
 class InvoiceApiService {
@@ -372,179 +353,84 @@ class InvoiceApiService {
     }
   }
 
-  Future<InvoiceProcessResult> processOcr(String invoiceId) async {
-    final uri = Uri.parse('$baseUrl/api/v1/stores/$storeId/purchase-invoices/$invoiceId/process');
+  // ── Checking a bill ────────────────────────────────────────────────────────
+
+  Future<BillReply> _bill(String method, String path, {Object? body, int seconds = 30}) async {
+    final uri = Uri.parse('$baseUrl/api/v1/stores/$storeId/purchase-invoices/$path');
     try {
-      final response = await _client.post(uri).timeout(const Duration(seconds: 90));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        return InvoiceProcessResult(
-          success: true,
-          invoiceData: data,
-          statusCode: 200,
-        );
+      final request = http.Request(method, uri);
+      if (body != null) {
+        request.headers['content-type'] = 'application/json';
+        request.body = jsonEncode(body);
       }
-      final errData = jsonDecode(response.body);
-      final detail = errData is Map ? errData['detail'] : null;
-      final code = detail is Map ? detail['code']?.toString() : null;
-      final message = detail is Map ? detail['message']?.toString() : detail?.toString();
-      final isUnreadable = code == 'UNREADABLE_IMAGE';
-      return InvoiceProcessResult(
-        success: false,
-        errorCode: code,
-        errorMessage: message ?? tx('OCR extraction unavailable (${response.statusCode})'),
-        isUnreadable: isUnreadable,
-        statusCode: response.statusCode,
-      );
-    } catch (e) {
-      return InvoiceProcessResult(
-        success: false,
-        errorMessage: tx('Could not reach server for OCR extraction: $e'),
-        statusCode: 0,
-      );
+      final response = await http.Response.fromStream(await _client.send(request)).timeout(Duration(seconds: seconds));
+      return _billReply(response);
+    } on TimeoutException {
+      return const BillReply(errorMessage: 'The server took too long. Please try again.');
+    } catch (_) {
+      return const BillReply(errorMessage: 'Could not reach the server. Check your connection and retry.');
     }
   }
 
-  Future<InvoiceProcessResult> updateDraft(String invoiceId, Map<String, dynamic> updatePayload) async {
-    final uri = Uri.parse('$baseUrl/api/v1/stores/$storeId/purchase-invoices/$invoiceId');
+  static BillReply _billReply(http.Response response) {
+    Object? json;
     try {
-      final response = await _client.put(
-        uri,
-        headers: const {'content-type': 'application/json'},
-        body: jsonEncode(updatePayload),
-      ).timeout(const Duration(seconds: 30));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        return InvoiceProcessResult(success: true, invoiceData: data, statusCode: 200);
-      }
-      try {
-        final errData = jsonDecode(response.body);
-        final detail = errData is Map ? errData['detail'] : null;
-        if (detail is Map) {
-          final errs = detail['errors'] as List?;
-          if (errs != null && errs.isNotEmpty) {
-            final joined = errs.map((e) => e.toString()).join('\n');
-            return InvoiceProcessResult(
-              success: false,
-              errorMessage: joined,
-              statusCode: response.statusCode,
-            );
-          }
-          final msg = detail['message']?.toString();
-          if (msg != null && msg.isNotEmpty) {
-            return InvoiceProcessResult(
-              success: false,
-              errorMessage: msg,
-              statusCode: response.statusCode,
-            );
-          }
-        } else if (detail != null) {
-          return InvoiceProcessResult(
-            success: false,
-            errorMessage: detail.toString(),
-            statusCode: response.statusCode,
-          );
-        }
-      } catch (_) {}
-      return InvoiceProcessResult(
-        success: false,
-        errorMessage: tx('Update failed with HTTP ${response.statusCode}'),
-        statusCode: response.statusCode,
-      );
-    } catch (e) {
-      return InvoiceProcessResult(
-        success: false,
-        errorMessage: tx('Failed to update draft: $e'),
-        statusCode: 0,
-      );
-    }
-  }
-
-  Future<InvoiceValidationResult> validateDraft(String invoiceId) async {
-    final uri = Uri.parse('$baseUrl/api/v1/stores/$storeId/purchase-invoices/$invoiceId/validate');
-    try {
-      final response = await _client.post(uri).timeout(const Duration(seconds: 20));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final errors = ((data['errors'] as List?) ?? [])
-            .map((e) => (e is Map ? e['message']?.toString() : e.toString()) ?? '')
-            .where((s) => s.isNotEmpty)
-            .toList();
-        final warnings = ((data['warnings'] as List?) ?? [])
-            .map((w) => (w is Map ? w['message']?.toString() : w.toString()) ?? '')
-            .where((s) => s.isNotEmpty)
-            .toList();
-        return InvoiceValidationResult(
-          isValid: data['is_valid'] == true,
-          canConfirm: data['can_confirm'] == true,
-          errors: errors,
-          warnings: warnings,
-          statusCode: 200,
-        );
-      }
-      return const InvoiceValidationResult(isValid: false, canConfirm: false, errors: ['Validation endpoint failed']);
-    } catch (e) {
-      return InvoiceValidationResult(isValid: false, canConfirm: false, errors: [tx('Validation error: $e')]);
-    }
-  }
-
-  Future<InvoiceConfirmResult> confirmInvoice(String invoiceId, String idempotencyKey) async {
-    final uri = Uri.parse('$baseUrl/api/v1/stores/$storeId/purchase-invoices/$invoiceId/confirm');
-    try {
-      final response = await _client.post(
-        uri,
-        headers: const {'content-type': 'application/json'},
-        body: jsonEncode({'idempotency_key': idempotencyKey}),
-      ).timeout(const Duration(seconds: 30));
-      if (response.statusCode == 200) {
-        return const InvoiceConfirmResult(success: true, statusCode: 200);
-      }
-      final errData = jsonDecode(response.body);
-      final detail = errData is Map ? errData['detail'] : null;
-      final msg = detail is Map ? detail['message']?.toString() : detail?.toString();
-      return InvoiceConfirmResult(
-        success: false,
-        errorMessage: msg ?? tx('Confirmation failed (${response.statusCode})'),
-        statusCode: response.statusCode,
-      );
-    } catch (e) {
-      return InvoiceConfirmResult(success: false, errorMessage: tx('Confirmation error: $e'), statusCode: 0);
-    }
-  }
-
-  Future<InvoicePostInventoryResult> postToInventory(String invoiceId) async {
-    final uri = Uri.parse(
-      '$baseUrl/api/v1/stores/$storeId/purchase-invoices/$invoiceId/post-inventory',
+      json = jsonDecode(utf8.decode(response.bodyBytes));
+    } catch (_) {}
+    if (response.statusCode == 200 && json is Map<String, dynamic>) return BillReply(data: json);
+    final detail = json is Map ? json['detail'] : null;
+    // Values the form refused come as a list; show the first one's wording.
+    final first = detail is List && detail.isNotEmpty ? detail.first : null;
+    return BillReply(
+      detail: detail is Map<String, dynamic> ? detail : null,
+      errorMessage: (detail is Map ? detail['message'] : first is Map ? first['msg'] : null)?.toString() ??
+          _detailMessage(response.body) ??
+          'Something went wrong. Please try again.',
     );
+  }
+
+  static List<Map<String, String>> _reasons(Map<String, String> accepted) =>
+      [for (final e in accepted.entries) {'key': e.key, 'reason': e.value}];
+
+  /// Adds another page to an uploaded bill that is not read yet.
+  Future<BillReply> addPage(String invoiceId, InvoiceFileItem page) async {
+    final uri = Uri.parse('$baseUrl/api/v1/stores/$storeId/purchase-invoices/$invoiceId/pages');
     try {
-      final response = await _client.post(
-        uri,
-        headers: const {'content-type': 'application/json'},
-      ).timeout(const Duration(seconds: 30));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        return InvoicePostInventoryResult(
-          success: true,
-          transactionId: data['transaction_id']?.toString(),
-          itemsAdded: (data['items_added'] as num?)?.toInt() ?? 0,
-          totalBaseUnitsAdded: (data['total_base_units_added'] as num?)?.toInt() ?? 0,
-          statusCode: 200,
-        );
-      }
-      final errData = jsonDecode(response.body);
-      final detail = errData is Map ? errData['detail'] : null;
-      final msg = detail is Map ? detail['message']?.toString() : detail?.toString();
-      return InvoicePostInventoryResult(
-        success: false,
-        errorMessage: msg ?? tx('Posting to inventory failed (${response.statusCode})'),
-        statusCode: response.statusCode,
-      );
-    } catch (e) {
-      return InvoicePostInventoryResult(
-        success: false,
-        errorMessage: tx('Failed to post stock inward: $e'),
-        statusCode: 0,
-      );
+      final request = http.MultipartRequest('POST', uri)
+        ..files.add(http.MultipartFile.fromBytes('file', page.bytes!, filename: page.fileName));
+      final response = await http.Response.fromStream(await _client.send(request)).timeout(const Duration(seconds: 60));
+      return _billReply(response);
+    } catch (_) {
+      return const BillReply(errorMessage: 'Could not reach the server. Check your connection and retry.');
+    }
+  }
+
+  /// Reads the bill. Doubtful photos can take most of a minute.
+  Future<BillReply> scanBill(String invoiceId) => _bill('POST', '$invoiceId/scan', seconds: 120);
+  Future<BillReply> fetchBill(String invoiceId) => _bill('GET', '$invoiceId/bill');
+  Future<BillReply> checkBill(String invoiceId, Map<String, dynamic> form) =>
+      _bill('POST', '$invoiceId/check', body: {'form': form});
+  Future<BillReply> saveBill(String invoiceId, Map<String, dynamic> form, Map<String, String> accepted) =>
+      _bill('PUT', '$invoiceId/bill', body: {'form': form, 'accepted': _reasons(accepted)});
+  Future<BillReply> approveBill(String invoiceId, Map<String, dynamic> form, Map<String, String> accepted) =>
+      _bill('POST', '$invoiceId/approve', body: {'form': form, 'accepted': _reasons(accepted)}, seconds: 60);
+  Future<BillReply> rejectBill(String invoiceId, Map<String, dynamic> form, String reason) =>
+      _bill('POST', '$invoiceId/reject', body: {'form': form, 'reason': reason});
+  Future<BillReply> billHistory(String invoiceId) => _bill('GET', '$invoiceId/history');
+
+  /// The shop's check limits; with [save], stores new ones first.
+  Future<BillReply> billSettings({Map<String, num?>? save}) =>
+      _bill(save == null ? 'GET' : 'PUT', 'bill-check-settings', body: save);
+
+  /// One page of the bill as a picture, or null when it cannot be loaded.
+  Future<Uint8List?> billPage(String invoiceId, int page) async {
+    try {
+      final response = await _client
+          .get(Uri.parse('$baseUrl/api/v1/stores/$storeId/purchase-invoices/$invoiceId/pages/$page'))
+          .timeout(const Duration(seconds: 30));
+      return response.statusCode == 200 ? response.bodyBytes : null;
+    } catch (_) {
+      return null;
     }
   }
 
