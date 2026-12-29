@@ -55,6 +55,7 @@ class TicketSummary {
         status = TicketStatus.parse(j['status'] as String),
         relatedOperationId = j['relatedOperationId'] as String?,
         lastActivityBySupport = j['lastActivityBy'] == 'SUPPORT',
+        unread = j['unread'] as bool? ?? false,
         createdAt = _date(j['createdAt']),
         updatedAt = _date(j['updatedAt']);
 
@@ -66,6 +67,9 @@ class TicketSummary {
   final TicketStatus status;
   final String? relatedOperationId;
   final bool lastActivityBySupport;
+
+  /// Support replied or changed the status since the shop last opened it.
+  final bool unread;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -97,6 +101,7 @@ class TicketEvent {
           _ => TicketEventType.message,
         },
         bySupport = j['authorRole'] == 'SUPPORT',
+        authorName = j['authorName'] as String?,
         byViewer = j['byViewer'] as bool? ?? false,
         body = j['body'] as String?,
         fromStatus = j['fromStatus'] == null ? null : TicketStatus.parse(j['fromStatus'] as String),
@@ -107,6 +112,9 @@ class TicketEvent {
   final String id;
   final TicketEventType type;
   final bool bySupport;
+
+  /// The support person's name, on support's messages.
+  final String? authorName;
   final bool byViewer;
   final String? body;
   final TicketStatus? fromStatus;
@@ -194,6 +202,7 @@ abstract interface class TicketsApi {
     required String id,
     required String clientRequestId,
     required String body,
+    List<String> attachmentIds = const [],
   });
   Future<TicketDetail> close({required String storeId, required String id});
   Future<TicketAttachment> upload({required String storeId, required List<int> bytes, required String fileName});
@@ -255,8 +264,14 @@ class HttpTicketsApi implements TicketsApi {
     required String id,
     required String clientRequestId,
     required String body,
+    List<String> attachmentIds = const [],
   }) async => TicketDetail.fromJson(
-    await _client.post('/tickets/$id/messages', data: {'storeId': storeId, 'clientRequestId': clientRequestId, 'body': body}),
+    await _client.post('/tickets/$id/messages', data: {
+      'storeId': storeId,
+      'clientRequestId': clientRequestId,
+      'body': body,
+      if (attachmentIds.isNotEmpty) 'attachmentIds': attachmentIds,
+    }),
   );
 
   @override

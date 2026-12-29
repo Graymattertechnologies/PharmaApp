@@ -6,7 +6,8 @@ Run on a fresh database, after ``init_db`` and ``seed_catalog``:
     python -m scripts.seed_catalog
     python -m scripts.seed_snapshot
 
-Every seeded user signs in with ``SEED_OWNER_PASSWORD`` from ``backend/.env``.
+Seeded users sign in with ``SEED_OWNER_PASSWORD`` from ``backend/.env``; the
+Super Admin uses ``SEED_SUPERADMIN_PASSWORD`` when it is set.
 Rows that already exist are skipped, so running it twice is safe. Everything
 loads in one transaction: if anything fails, nothing is written.
 
@@ -64,6 +65,10 @@ async def seed_snapshot() -> dict[str, int]:
     manifest = json.loads((SNAPSHOT_DIR / "manifest.json").read_text(encoding="utf-8"))
     tables = sorted(manifest["tables"])
     password_hash = hash_password(password)
+    # Super Admin accounts get their own password when one is set; otherwise
+    # they share the owner's, as before.
+    admin_password = settings.seed_superadmin_password.strip()
+    admin_hash = hash_password(admin_password) if admin_password else password_hash
 
     # Tables the API otherwise creates on first use.
     pool = await asyncpg.create_pool(dsn, min_size=1, max_size=1)
@@ -114,7 +119,10 @@ async def seed_snapshot() -> dict[str, int]:
                 )
                 if table == "users":
                     await conn.execute(
-                        f'UPDATE "{temp}" SET password_hash = $1', password_hash
+                        f'UPDATE "{temp}" SET password_hash = '
+                        f"CASE WHEN role = 'SUPER_ADMIN' THEN $2 ELSE $1 END",
+                        password_hash,
+                        admin_hash,
                     )
                 status = await conn.execute(
                     f'INSERT INTO "{table}" ({cols}) OVERRIDING SYSTEM VALUE '

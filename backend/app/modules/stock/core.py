@@ -25,6 +25,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable
 
 from app.core.errors import ApiError
+from app.core.search import sql_search
 from app.modules.plans.service import check_medicine_limit
 
 # Movement types understood by the ledger screens (M5).
@@ -626,9 +627,9 @@ async def list_items(
     if not include_empty:
         sql += " AND b.current_quantity > 0"
     if search and search.strip():
-        args.append(f"%{search.strip()}%")
-        n = len(args)
-        sql += f" AND (p.name ILIKE ${n} OR p.barcode ILIKE ${n} OR b.batch_number ILIKE ${n} OR b.product_id ILIKE ${n})"
+        sql += " AND " + sql_search(
+            search, ["p.name", "p.barcode", "b.batch_number", "b.product_id"], args
+        )
     sql += " ORDER BY lower(COALESCE(p.name, b.product_id)), b.expiry_date"
     return [to_item(r) for r in await conn.fetch(sql, *args)]
 

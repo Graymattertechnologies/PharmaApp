@@ -119,7 +119,6 @@ class SalesStockDeductionSummaryCard extends StatelessWidget {
                 const SizedBox(height: 8),
 
                 ...report.lines.map((l) {
-                  final looseUnits = l.calculatedLooseUnits;
                   return Container(
                     margin: const EdgeInsets.only(bottom: 6),
                     padding: const EdgeInsets.symmetric(
@@ -158,7 +157,7 @@ class SalesStockDeductionSummaryCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '-$looseUnits to deduct',
+                          tx('-${l.deductionText} to deduct'),
                           style: AppTypography.tabularNumbers.copyWith(
                             color: AppColors.dangerFg,
                             fontWeight: FontWeight.w800,

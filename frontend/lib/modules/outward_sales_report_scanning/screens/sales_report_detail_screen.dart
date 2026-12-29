@@ -196,7 +196,7 @@ class SalesReportDetailScreen extends StatelessWidget {
                           ],
                         ),
                         Text(
-                          '-${line.calculatedLooseUnits} loose units',
+                          '-${line.deductionText}',
                           style: AppTypography.tabularNumbers.copyWith(
                             fontWeight: FontWeight.w800,
                             color: AppColors.dangerFg,

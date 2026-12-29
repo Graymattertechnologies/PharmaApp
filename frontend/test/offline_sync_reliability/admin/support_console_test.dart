@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pharmacy_app/modules/offline_sync_reliability/features/tickets/screens/ticket_detail_screen.dart' show TicketDayDivider;
 import 'package:pharmacy_app/modules/offline_sync_reliability/admin/admin_api.dart';
 import 'package:pharmacy_app/modules/offline_sync_reliability/admin/admin_app.dart';
 import 'package:pharmacy_app/modules/offline_sync_reliability/admin/admin_providers.dart';
@@ -89,9 +90,11 @@ class FakeAdminApi implements AdminTicketsApi {
     });
   }
 
+  int needsReply = 1;
+
   @override
   Future<QueueStats> stats() async => QueueStats.fromJson({
-    'needs_reply': 1, 'unassigned': 2, 'mine': 0, 'open': 2, 'waiting_user': 0, 'resolved': 4, 'closed': 9, 'all': 15, 'critical_open': 1,
+    'needs_reply': needsReply, 'unassigned': 2, 'mine': 0, 'open': 2, 'waiting_user': 0, 'resolved': 4, 'closed': 9, 'all': 15, 'critical_open': 1,
   });
 
   @override
@@ -181,6 +184,24 @@ void main() {
     expect(find.textContaining('PUSH · FAILED_PERMANENT (INSUFFICIENT_STOCK) · 12 ms'), findsOneWidget);
     expect(find.textContaining('Internal note · Asha (support)'), findsOneWidget);
     expect(find.text('A sale recorded offline was rejected.'), findsOneWidget);
+    // A chat: each day gets a divider.
+    expect(find.byType(TicketDayDivider), findsWidgets);
+  });
+
+  testWidgets('a new message from a shop pops up while the console is open', (tester) async {
+    await pump(tester);
+    expect(find.byKey(const Key('console_new_message')), findsNothing);
+    api.needsReply = 2;
+    await tester.pump(const Duration(seconds: 15));
+    await settle(tester);
+    expect(find.text('New message from a shop'), findsOneWidget);
+    await tester.tap(find.text('View'));
+    await settle(tester);
+    // Same count on the next refresh: no second pop-up.
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pump(const Duration(seconds: 15));
+    await settle(tester);
+    expect(find.text('New message from a shop'), findsNothing);
   });
 
   testWidgets('reply vs internal note from the composer', (tester) async {

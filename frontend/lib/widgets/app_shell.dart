@@ -6,14 +6,16 @@ import '../core/offline/offline_sync.dart';
 import '../core/theme/brand_colors.dart';
 import '../core/widgets/module_drawer.dart';
 import '../l10n/strings.dart';
+import '../utils/app_sounds.dart';
 import 'record_action_sheet.dart';
+import 'support_alerts.dart';
 import '../l10n/catalog.dart';
 
 /// Tab indexes shared by every screen that uses [AppShell].
 ///
 /// Shop owners and staff: Home · Stock · ＋ · Purchases · Customers, with
 /// Alerts and Profile & Settings in the top bar.
-/// Super Admin keeps its own layout: Home · Shops · Settings.
+/// Super Admin keeps its own layout: Home · Shops · Support · Settings.
 /// Pass [AppTab.none] for screens that should not highlight a destination.
 abstract final class AppTab {
   static const int none = -1;
@@ -26,6 +28,7 @@ abstract final class AppTab {
   // Super Admin only.
   static const int shops = 10;
   static const int settings = 11;
+  static const int support = 12; // opens the Support Console
 }
 
 /// Shared app chrome: a header with sync, alerts and profile, and the bottom
@@ -70,7 +73,13 @@ class _AppShellState extends State<AppShell> {
   final AlertCenter _alerts = AlertCenter.instance;
   int get _unreadCount => _alerts.unread;
   // Pending account steps (Action required); shown on the profile button.
-  int get _actionCount => _alerts.actions;
+  // A Super Admin's tickets have their own tab, so they are not counted here.
+  int get _actionCount => _isAdmin ? _adminSteps : _alerts.actions;
+  int _adminSteps = 0;
+  // Super Admin: tickets a shop is waiting on, and the count this screen last
+  // saw, so a rise can be announced once.
+  int _ticketCount = 0;
+  int _seenTickets = -1;
 
   bool get _isAdmin => (ApiSession.user['role'] as String?) == 'SUPER_ADMIN';
 
@@ -81,6 +90,12 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    if (_isAdmin) {
+      _ticketCount = SupportAlerts.needsReply.value.clamp(0, 1 << 30);
+      _seenTickets = SupportAlerts.needsReply.value;
+      SupportAlerts.needsReply.addListener(_onTicketCount);
+      _loadTickets();
+    }
     _alerts.addListener(_onAlerts);
     _alerts.attach();
   }
@@ -89,11 +104,66 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     _alerts.removeListener(_onAlerts);
     _alerts.detach();
+    SupportAlerts.needsReply.removeListener(_onTicketCount);
     super.dispose();
   }
 
   void _onAlerts() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // The shared check just ran: bring the ticket count up to date with it,
+    // once, from the screen in front.
+    if (_isAdmin && (ModalRoute.of(context)?.isCurrent ?? true)) _loadTickets();
+  }
+
+  /// A shop sent a new ticket or reply: badge the Support tab and, on the
+  /// screen in front, pop up a message with a way straight to it.
+  void _onTicketCount() {
+    final count = SupportAlerts.needsReply.value;
+    if (!mounted || count < 0) return;
+    final rose = _seenTickets >= 0 && count > _seenTickets;
+    _seenTickets = count;
+    setState(() => _ticketCount = count);
+    if (!rose || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    AppSounds.playAlert();
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          key: const Key('support_ticket_popup'),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 8),
+          persist: false,
+          content: Row(
+            children: [
+              const Icon(Icons.support_agent_rounded, color: Colors.white),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  count == 1
+                      ? tx('A shop is waiting for your reply')
+                      : tx('{} shops are waiting for your reply')
+                          .replaceFirst('{}', '$count'),
+                ),
+              ),
+            ],
+          ),
+          action: SnackBarAction(label: tx('Open'), onPressed: _openSupport),
+        ),
+      );
+  }
+
+  Future<void> _openSupport() async {
+    await Navigator.of(context).pushNamed('/admin-issues');
+    _alerts.check();
+    _loadTickets();
+  }
+
+  Future<void> _loadTickets() async {
+    if (!_isAdmin) return;
+    final items = await SupportAlerts.refresh();
+    if (items == null || !mounted) return;
+    setState(() => _adminSteps = SupportAlerts.withoutTickets(items).length);
   }
 
   Future<void> _openSettings() async {
@@ -131,6 +201,10 @@ class _AppShellState extends State<AppShell> {
       _openSettings();
       return;
     }
+    if (tab == AppTab.support) {
+      _openSupport();
+      return;
+    }
     final route = switch (tab) {
       AppTab.home => '/dashboard',
       AppTab.stock => '/stock',
@@ -147,7 +221,7 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final tabs = _isAdmin
-        ? const [AppTab.home, AppTab.shops, AppTab.settings]
+        ? const [AppTab.home, AppTab.shops, AppTab.support, AppTab.settings]
         : const [
             AppTab.home,
             AppTab.stock,
@@ -233,6 +307,18 @@ class _AppShellState extends State<AppShell> {
           Icons.storefront_outlined,
           Icons.storefront,
           tr('navShops'),
+        );
+      case AppTab.support:
+        return NavigationDestination(
+          key: const Key('nav_support'),
+          icon: Badge.count(
+            key: const Key('nav_support_badge'),
+            isLabelVisible: _ticketCount > 0,
+            count: _ticketCount,
+            backgroundColor: const Color(0xFFDC2626),
+            child: const Icon(Icons.support_agent_outlined),
+          ),
+          label: tx('Support'),
         );
       default:
         return NavigationDestination(

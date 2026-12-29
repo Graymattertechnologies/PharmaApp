@@ -4,6 +4,7 @@ from typing import Any
 from asyncpg import UniqueViolationError
 
 from app.core.errors import ApiError
+from app.core.search import sql_search
 from app.db.postgres import get_pg_connection
 from app.modules.users.service import object_id
 
@@ -19,9 +20,8 @@ async def list_customers(
         query = "SELECT * FROM customers WHERE store_id = $1"
         args = [store_id]
         if search and search.strip():
-            pattern = f"%{search.strip()}%"
-            query += " AND (name ILIKE $" + str(len(args) + 1) + " OR phone ILIKE $" + str(len(args) + 2) + ")"
-            args.extend([pattern, pattern])
+            # Every word must appear in the name or number: "ravi 98765".
+            query += " AND " + sql_search(search, ["name", "phone"], args)
         query += " ORDER BY updated_at DESC"
         query += " LIMIT $" + str(len(args) + 1)
         args.append(limit)

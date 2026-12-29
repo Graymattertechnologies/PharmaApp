@@ -354,7 +354,9 @@ class GeminiDocumentService:
                 qty = int(item.get("quantity") or 0)
                 unit = str(item.get("unit") or item.get("quantity_unit") or "unknown")
                 # Convert to base units for preview: 1 strip = 10 tablets by default
-                factor = 10 if "strip" in unit.lower() else 1
+                # (syrups, syringes and creams do not come in strips).
+                base_unit = str(item.get("matched_base_unit") or "tablet")
+                factor = 10 if "strip" in unit.lower() and base_unit in {"tablet", "capsule"} else 1
                 base_qty = qty * factor
 
                 sales_report_lines.append({
@@ -377,7 +379,7 @@ class GeminiDocumentService:
                     ),
                     "quantity_entered": qty,
                     "unit_entered": unit,
-                    "base_unit": "tablet",
+                    "base_unit": base_unit,
                     "converted_base_quantity": base_qty,
                     "batch_number": item.get("batch_number") or None,
                     "is_manually_resolved": False,

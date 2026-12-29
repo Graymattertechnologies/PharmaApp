@@ -19,6 +19,7 @@ from asyncpg.exceptions import UniqueViolationError
 from fastapi import HTTPException
 
 from app.core.errors import ApiError
+from app.core.search import search_words, sql_search
 from app.db.postgres import get_pg_connection
 from app.modules.catalog import categories, master
 from app.modules.stock import core as stock
@@ -175,11 +176,20 @@ def _filters(
             args.append(digits)
             where += f" AND c.barcode = ${len(args)}"
         else:
-            args.append(f"%{term}%")
-            where += (
-                f" AND (c.name ILIKE ${len(args)} OR c.composition ILIKE ${len(args)}"
-                f" OR c.manufacturer ILIKE ${len(args)})"
-            )
+            # Each word must appear somewhere, so "meftal forte" finds
+            # Meftal-Forte and "dolo 650" finds Dolo-650: hyphens, dots and
+            # word order no longer matter.
+            if search_words(term):
+                where += " AND " + sql_search(
+                    term, ["c.name", "c.composition", "c.manufacturer"], args
+                )
+            else:
+                args.append(f"%{term}%")
+                n = f"${len(args)}"
+                where += (
+                    f" AND (c.name ILIKE {n} OR c.composition ILIKE {n}"
+                    f" OR c.manufacturer ILIKE {n})"
+                )
     return where
 
 
@@ -208,7 +218,8 @@ async def list_items(
         )
     order = "c.name"
     if search and search.strip():
-        args.append(search.strip().lower() + "%")
+        words = search_words(search)
+        args.append((words[0] if words else search.strip().lower()) + "%")
         # Names that start with what was typed come first.
         order = f"(lower(c.name) LIKE ${len(args)}) DESC, c.name"
     args.append(max(1, min(limit, 200)))

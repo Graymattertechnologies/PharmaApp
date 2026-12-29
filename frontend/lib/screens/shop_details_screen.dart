@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
+import '../core/theme/brand_colors.dart';
 import '../utils/responsive.dart';
 import '../l10n/catalog.dart';
 import '../l10n/strings.dart';
@@ -332,6 +333,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
       _detail('Medicines', limit == null ? '$used' : '$used / $limit'),
       OutlinedButton.icon(
         key: const Key('change_shop_plan'),
+        style: _outlined(),
         onPressed: _changePlan,
         icon: const Icon(Icons.edit_outlined),
         label: Text(tx('Change or renew plan')),
@@ -405,7 +407,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
           Text(
             tx(label),
             style: const TextStyle(
-              color: Color(0xFF64748B),
+              color: BrandColors.muted,
               fontSize: 12,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.3,
@@ -414,7 +416,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
           const SizedBox(height: 2),
           SelectableText(
             tx(value),
-            style: const TextStyle(fontSize: 15, color: Color(0xFF1E293B)),
+            style: const TextStyle(fontSize: 15, color: BrandColors.ink),
           ),
         ],
       ),
@@ -429,9 +431,9 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: BrandColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: BrandColors.outline),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -440,21 +442,30 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
           children: [
             Row(
               children: [
-                Icon(icon, size: 18, color: const Color(0xFF0B4F3A)),
-                const SizedBox(width: 6),
+                Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: BrandColors.primaryTint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 18, color: BrandColors.header),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     tx(title),
                     style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF0B4F3A),
+                      color: BrandColors.heading,
                     ),
                   ),
                 ),
               ],
             ),
-            const Divider(height: 20),
+            const Divider(height: 24, color: BrandColors.outline),
             ...children,
           ],
         ),
@@ -485,15 +496,63 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
         '${parsed.minute.toString().padLeft(2, '0')}';
   }
 
-  Color _statusColor(String? status) {
-    switch (status) {
-      case 'ACTIVE':
-        return const Color(0xFF1F7A45);
-      case 'SUSPENDED':
-        return const Color(0xFFDC2626);
-      default:
-        return const Color(0xFFB45309);
-    }
+  /// Soft status pill colours and words, as on the Shops list.
+  (Color, Color, String) _statusPill(String status) => switch (status) {
+    'ACTIVE' => (BrandColors.successBg, BrandColors.successFg, 'Active'),
+    'SUSPENDED' => (BrandColors.dangerBg, BrandColors.dangerFg, 'Suspended'),
+    'PENDING' => (BrandColors.warningBg, BrandColors.warningFg, 'Pending'),
+    _ => (BrandColors.neutralBg, BrandColors.neutralFg, status),
+  };
+
+  ButtonStyle _outlined({Color color = BrandColors.header}) =>
+      OutlinedButton.styleFrom(
+        backgroundColor: BrandColors.surface,
+        foregroundColor: color,
+        minimumSize: const Size(0, 44),
+        side: const BorderSide(color: BrandColors.outlineStrong),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      );
+
+  /// One of the owner actions: icon over a short label, in a white tile.
+  Widget _actionTile({
+    Key? key,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    Color color = BrandColors.header,
+  }) {
+    return Material(
+      key: key,
+      color: BrandColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: BrandColors.outline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: color),
+              const SizedBox(height: 6),
+              Text(
+                tx(label),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -504,9 +563,22 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
     final licence = shop?['licenceDetails'] as Map<String, dynamic>? ?? {};
     final String status = shop?['status']?.toString() ?? 'UNKNOWN';
 
+    final (pillBg, pillFg, pillText) = _statusPill(status);
+    final where = [address['city'], address['state']]
+        .where((part) => part != null && part.toString().trim().isNotEmpty)
+        .join(', ');
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
-      appBar: AppBar(title: Text(tx('Shop details'))),
+      backgroundColor: BrandColors.canvas,
+      appBar: AppBar(
+        backgroundColor: BrandColors.header,
+        foregroundColor: BrandColors.onHeader,
+        toolbarHeight: BrandColors.headerHeight,
+        title: Text(
+          tx('Shop details'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -517,6 +589,9 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                   Text(tx(_error!), textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BrandColors.header,
+                    ),
                     onPressed: _loadDetails,
                     icon: const Icon(Icons.refresh),
                     label: Text(tx('Retry')),
@@ -527,15 +602,31 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                // ---- Status banner -------------------------------------
+                // ---- Summary: who and where, with the status ------------
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0B4F3A),
-                    borderRadius: BorderRadius.circular(12),
+                    color: BrandColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: BrandColors.outline),
                   ),
                   child: Row(
                     children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(
+                          color: BrandColors.primaryTint,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.storefront_rounded,
+                          size: 26,
+                          color: BrandColors.header,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -543,27 +634,38 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                             Text(
                               tx(shop?['shopName']?.toString() ?? 'Medical shop'),
                               style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
+                                color: BrandColors.ink,
+                                fontSize: 19,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            if (where.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                where,
+                                style: const TextStyle(
+                                  color: BrandColors.muted,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
                             Container(
+                              key: const Key('shop_status_pill'),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: _statusColor(status),
-                                borderRadius: BorderRadius.circular(20),
+                                color: pillBg,
+                                borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
-                                tx(status),
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                tx(pillText),
+                                style: TextStyle(
+                                  color: pillFg,
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
@@ -575,45 +677,62 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                 ),
                 const SizedBox(height: 12),
                 // ---- Owner actions -------------------------------------
-                if (ApiSession.user['role'] == 'SUPER_ADMIN')
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton.icon(
-                        key: const Key('work_in_shop'),
-                        onPressed: () {
-                          ApiSession.openShop(widget.storeId, shop?['shopName']?.toString() ?? '');
-                          Navigator.of(context).pushNamedAndRemoveUntil('/dashboard', (_) => false);
-                        },
-                        icon: const Icon(Icons.login_rounded),
-                        label: Text(tx('Work in this shop')),
+                if (ApiSession.user['role'] == 'SUPER_ADMIN') ...[
+                  FilledButton.icon(
+                    key: const Key('work_in_shop'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BrandColors.header,
+                      foregroundColor: BrandColors.onHeader,
+                      minimumSize: const Size.fromHeight(48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      FilledButton.icon(
-                        onPressed: _editShop,
-                        icon: const Icon(Icons.edit_outlined),
-                        label: Text(tx('Edit shop')),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _toggleShopStatus,
-                        icon: Icon(
-                          shop?['status'] == 'ACTIVE'
-                              ? Icons.pause_circle_outline
-                              : Icons.play_circle_outline,
-                        ),
-                        label: Text(
-                          tx(shop?['status'] == 'ACTIVE' ? 'Suspend' : 'Activate'),
-                        ),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _reissueAccess,
-                        icon: const Icon(Icons.key_rounded),
-                        label: Text(tx('Reissue owner login')),
-                      ),
-                    ],
+                    ),
+                    onPressed: () {
+                      ApiSession.openShop(widget.storeId, shop?['shopName']?.toString() ?? '');
+                      Navigator.of(context).pushNamedAndRemoveUntil('/dashboard', (_) => false);
+                    },
+                    icon: const Icon(Icons.login_rounded),
+                    label: Text(tx('Work in this shop')),
                   ),
-                if (ApiSession.user['role'] == 'SUPER_ADMIN')
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 10),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _actionTile(
+                            icon: Icons.edit_outlined,
+                            label: 'Edit shop',
+                            onTap: _editShop,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _actionTile(
+                            icon: shop?['status'] == 'ACTIVE'
+                                ? Icons.pause_circle_outline
+                                : Icons.play_circle_outline,
+                            label: shop?['status'] == 'ACTIVE' ? 'Suspend' : 'Activate',
+                            color: shop?['status'] == 'ACTIVE'
+                                ? BrandColors.dangerFg
+                                : BrandColors.successFg,
+                            onTap: _toggleShopStatus,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _actionTile(
+                            icon: Icons.key_rounded,
+                            label: 'Reissue owner login',
+                            onTap: _reissueAccess,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 // ---- Owner section -------------------------------------
                 _sectionCard(
                   title: tx('Owner & access'),

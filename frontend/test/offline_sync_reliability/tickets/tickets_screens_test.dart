@@ -57,6 +57,7 @@ class FakeTicketsApi implements TicketsApi {
   final created = <Map<String, Object?>>[];
   ApiException? failNextCreate;
   TicketDetail? detail;
+  List<String> replyFiles = const [];
   final replies = <String>[];
   final uploads = <String>[];
 
@@ -99,7 +100,14 @@ class FakeTicketsApi implements TicketsApi {
   }
 
   @override
-  Future<TicketDetail> reply({required String storeId, required String id, required String clientRequestId, required String body}) async {
+  Future<TicketDetail> reply({
+    required String storeId,
+    required String id,
+    required String clientRequestId,
+    required String body,
+    List<String> attachmentIds = const [],
+  }) async {
+    replyFiles = attachmentIds;
     replies.add(body);
     return TicketDetail.fromJson(_ticketJson(
       status: 'IN_PROGRESS',
@@ -186,7 +194,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('G1 populated rows, reply-needed badge', (tester) async {
+    testWidgets('G1 populated rows, waiting-for-you badge', (tester) async {
       api.tickets = [
         TicketSummary.fromJson(_ticketJson(number: 'TKT-1041', status: 'IN_PROGRESS')),
         TicketSummary.fromJson(_ticketJson(id: 't2', number: 'TKT-1038', category: 'BUG', priority: 'NORMAL', status: 'WAITING_FOR_USER', subject: 'Login page slow')),
@@ -194,8 +202,39 @@ void main() {
       await pump(tester, const TicketsListScreen());
       expect(find.text('TKT-1041 · Sync'), findsOneWidget);
       expect(find.text('TKT-1038 · Bug'), findsOneWidget);
-      expect(find.textContaining('High · In progress · Updated'), findsOneWidget);
-      expect(find.text('Reply needed'), findsOneWidget);
+      expect(find.text('In progress'), findsOneWidget);
+      expect(find.text('High priority'), findsOneWidget);
+      expect(find.text('Waiting for you'), findsOneWidget);
+      expect(find.byIcon(Icons.reply_rounded), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('Active and Closed tabs; a support reply shows as new', (tester) async {
+      api.tickets = [
+        TicketSummary.fromJson({..._ticketJson(number: 'TKT-1041', status: 'IN_PROGRESS'), 'unread': true}),
+        TicketSummary.fromJson(_ticketJson(id: 't2', number: 'TKT-1030', status: 'CLOSED', subject: 'Old printer problem')),
+      ];
+      await pump(tester, const TicketsListScreen());
+      expect(find.text('Active (1)'), findsOneWidget);
+      expect(find.text('Closed (1)'), findsOneWidget);
+      expect(find.text('Sync stuck at 3 of 8'), findsOneWidget);
+      expect(find.text('Old printer problem'), findsNothing);
+      expect(find.text('New reply'), findsOneWidget);
+      expect(find.byKey(const Key('ticket_unread_dot')), findsOneWidget);
+      expect(find.text('Status'), findsNothing); // the tabs replace the Status filter
+
+      await tester.tap(find.byKey(const Key('tickets_tab_closed')));
+      await settle(tester);
+      expect(find.text('Old printer problem'), findsOneWidget);
+      expect(find.text('Sync stuck at 3 of 8'), findsNothing);
+      expect(find.text('New reply'), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('no open tickets: the Active tab says so', (tester) async {
+      api.tickets = [TicketSummary.fromJson(_ticketJson(status: 'CLOSED'))];
+      await pump(tester, const TicketsListScreen());
+      expect(find.text('No open tickets'), findsOneWidget);
       await unmount(tester);
     });
 
@@ -326,17 +365,83 @@ void main() {
       await pump(tester, const TicketDetailScreen(ticketId: 't1'));
       expect(find.text('TKT-1038'), findsOneWidget);
       expect(find.text('Support needs more information. Reply to continue.'), findsOneWidget);
-      expect(find.textContaining('Support ·'), findsOneWidget);
+      expect(find.text('Support'), findsOneWidget);
       expect(find.text('Which screen were you on?'), findsOneWidget);
       expect(find.text('Sync has been stuck since yesterday evening.'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'The sales screen, code E42.');
       await tester.pump();
-      await tester.tap(find.text('Send'));
+      await tester.tap(find.byTooltip('Send'));
       await settle(tester);
       expect(api.replies, ['The sales screen, code E42.']);
       expect(find.text('Support needs more information. Reply to continue.'), findsNothing);
       expect(find.text('The sales screen, code E42.'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('status tracker: four steps, nothing to tap, waiting shown in place of in progress', (tester) async {
+      api.detail = TicketDetail.fromJson(_ticketJson(status: 'OPEN'));
+      await pump(tester, const TicketDetailScreen(ticketId: 't1'));
+      for (final wire in ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']) {
+        expect(find.byKey(ValueKey('ticket_step_$wire')), findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('ticket_step_WAITING_FOR_USER')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('Status: Open')), findsOneWidget);
+      await unmount(tester);
+
+      api.detail = TicketDetail.fromJson(_ticketJson(status: 'WAITING_FOR_USER'));
+      await pump(tester, const TicketDetailScreen(ticketId: 't1'));
+      expect(find.byKey(const ValueKey('ticket_step_WAITING_FOR_USER')), findsOneWidget);
+      expect(find.byKey(const ValueKey('ticket_step_IN_PROGRESS')), findsNothing);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget); // Open is done
+      await unmount(tester);
+    });
+
+    testWidgets('chat: support name, status line, day divider, sent mark', (tester) async {
+      api.detail = TicketDetail.fromJson(_ticketJson(
+        status: 'IN_PROGRESS',
+        events: [
+          {'id': 'e1', 'type': 'CREATED', 'authorRole': 'USER', 'byViewer': true, 'createdAt': '2026-10-21T03:42:00.000Z'},
+          {'id': 'e2', 'type': 'STATUS_CHANGE', 'authorRole': 'SUPPORT', 'authorName': 'Ravi', 'fromStatus': 'OPEN', 'toStatus': 'IN_PROGRESS', 'createdAt': '2026-10-21T04:00:00.000Z'},
+          {'id': 'e3', 'type': 'MESSAGE', 'authorRole': 'SUPPORT', 'authorName': 'Ravi', 'body': 'Looking into it.', 'createdAt': '2026-10-21T04:02:00.000Z'},
+        ],
+      ));
+      await pump(tester, const TicketDetailScreen(ticketId: 't1'));
+      expect(find.text('Ravi · Support'), findsOneWidget);
+      expect(find.textContaining('Ravi changed the status to In progress'), findsOneWidget);
+      expect(find.text('Wed, 21 Oct'), findsOneWidget); // one divider for the day
+      expect(find.text('Sent'), findsOneWidget); // on the shop's own message
+      await unmount(tester);
+    });
+
+    testWidgets('reply with only a photo', (tester) async {
+      api.detail = TicketDetail.fromJson(_ticketJson(status: 'IN_PROGRESS'));
+      await pump(tester, const TicketDetailScreen(ticketId: 't1'));
+      final send = find.byKey(const Key('reply_send'));
+      expect(tester.widget<IconButton>(send).onPressed, isNull);
+
+      picker.next = PickedFile(name: 'bill.png', size: 2048, bytes: Uint8List(2048));
+      await tester.tap(find.byKey(const Key('reply_attach')));
+      await settle(tester);
+      expect(api.uploads, ['bill.png']);
+      expect(find.byKey(const ValueKey('reply_file_bill.png')), findsOneWidget);
+
+      await tester.tap(send);
+      await settle(tester);
+      expect(api.replies, ['']);
+      expect(api.replyFiles, ['att1']);
+      expect(find.byKey(const ValueKey('reply_file_bill.png')), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('a file of the wrong type is not added to a reply', (tester) async {
+      api.detail = TicketDetail.fromJson(_ticketJson(status: 'IN_PROGRESS'));
+      await pump(tester, const TicketDetailScreen(ticketId: 't1'));
+      picker.next = PickedFile(name: 'setup.exe', size: 10, bytes: Uint8List(10));
+      await tester.tap(find.byKey(const Key('reply_attach')));
+      await settle(tester);
+      expect(api.uploads, isEmpty);
+      expect(find.text('Only PDF, JPG and PNG files can be attached.'), findsOneWidget);
       await unmount(tester);
     });
 

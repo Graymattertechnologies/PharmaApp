@@ -9,6 +9,7 @@ import '../providers/supplier_po_provider.dart';
 import 'supplier_detail_screen.dart';
 import 'supplier_form_screen.dart';
 import '../../../l10n/catalog.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 class SupplierListScreen extends StatefulWidget {
   const SupplierListScreen({super.key});
@@ -48,11 +49,7 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
       if (s.isDeleted) return false;
       if (_activeOnly && !s.active) return false;
       if (_searchQuery.isEmpty) return true;
-      final q = _searchQuery.toLowerCase();
-      return s.name.toLowerCase().contains(q) ||
-          s.code.toLowerCase().contains(q) ||
-          s.phone.toLowerCase().contains(q) ||
-          (s.contactPerson?.toLowerCase().contains(q) ?? false);
+      return matchesSearch(_searchQuery, [s.name, s.code, s.phone, s.contactPerson]);
     }).toList();
   }
 

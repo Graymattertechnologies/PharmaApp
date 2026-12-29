@@ -58,13 +58,20 @@ def _session_payload(db: Any, user: dict[str, Any], raw: str, session_id: str) -
     }
 
 
-async def _issue_tokens(db: Any, user: dict[str, Any], *, revoke_others: bool = False) -> dict[str, Any]:
+async def _issue_tokens(
+    db: Any,
+    user: dict[str, Any],
+    *,
+    revoke_others: bool = False,
+    device_label: str | None = None,
+) -> dict[str, Any]:
     settings = get_settings()
     raw, session_id = await sessions.create_session(
         db,
         str(user["id"]),
         str(user["owner_store_id"]) if user.get("owner_store_id") else None,
         settings.jwt_refresh_ttl_days,
+        device_label=device_label,
     )
     if revoke_others:
         await sessions.revoke_all_for_user_excluding(db, str(user["id"]), session_id)
@@ -82,7 +89,14 @@ async def authenticate_user(db: Any, identifier: str, password: str) -> dict[str
     return user
 
 
-async def login(db: Any, identifier: str, password: str, ip: Any = None) -> dict[str, Any]:
+async def login(
+    db: Any,
+    identifier: str,
+    password: str,
+    ip: Any = None,
+    *,
+    device_label: str | None = None,
+) -> dict[str, Any]:
     user = await authenticate_user(db, identifier, password)
     if not user:
         raise ApiError(401, "INVALID_CREDENTIALS", "Invalid email/mobile or password")
@@ -90,7 +104,7 @@ async def login(db: Any, identifier: str, password: str, ip: Any = None) -> dict
     if user.get("status") not in (USER_STATUS_ACTIVE, USER_STATUS_INVITED):
         raise ApiError(403, "ACCOUNT_INACTIVE", "This account is not active yet")
     is_first_login = user.get("last_login_at") is None
-    payload = await _issue_tokens(db, user)
+    payload = await _issue_tokens(db, user, device_label=device_label)
     await _audit(db, user, "auth.login", ip)
     if is_first_login:
         await _send_welcome_email(db, user)

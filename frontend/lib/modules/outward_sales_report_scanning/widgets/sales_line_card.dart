@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:pharmacy_app/core/services/mock_data_service.dart';
 import 'package:pharmacy_app/core/theme/colors.dart';
+import 'package:pharmacy_app/core/utils/sale_units.dart';
 import '../models/sales_report.dart';
 import '../../../l10n/catalog.dart';
 
@@ -14,6 +16,9 @@ class SalesLineCard extends StatefulWidget {
   final ValueChanged<int> onQuantityChanged;
   final ValueChanged<String> onUnitChanged;
 
+  /// How many are in one strip; null when the box is emptied.
+  final ValueChanged<int?>? onStripSizeChanged;
+
   const SalesLineCard({
     super.key,
     required this.line,
@@ -22,6 +27,7 @@ class SalesLineCard extends StatefulWidget {
     required this.onDelete,
     required this.onQuantityChanged,
     required this.onUnitChanged,
+    this.onStripSizeChanged,
   });
 
   @override
@@ -30,6 +36,9 @@ class SalesLineCard extends StatefulWidget {
 
 class _SalesLineCardState extends State<SalesLineCard> {
   late TextEditingController _qtyController;
+  late final TextEditingController _stripSizeController = TextEditingController(text: _stripSizeText);
+
+  String get _stripSizeText => widget.line.stripSizeKnown ? '${widget.line.unitsPerPack}' : '';
 
   @override
   void initState() {
@@ -42,6 +51,8 @@ class _SalesLineCardState extends State<SalesLineCard> {
   @override
   void didUpdateWidget(covariant SalesLineCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Another line of the same medicine, or a changed match, sets it too.
+    if (_stripSizeController.text != _stripSizeText) _stripSizeController.text = _stripSizeText;
     if (oldWidget.line.quantity != widget.line.quantity) {
       if (widget.line.quantity > 0) {
         _qtyController.text = widget.line.quantity.toString();
@@ -54,6 +65,7 @@ class _SalesLineCardState extends State<SalesLineCard> {
   @override
   void dispose() {
     _qtyController.dispose();
+    _stripSizeController.dispose();
     super.dispose();
   }
 
@@ -84,8 +96,8 @@ class _SalesLineCardState extends State<SalesLineCard> {
         ? line.genericName
         : (line.matchedProductName.isNotEmpty ? line.matchedProductName : line.originalOcrText);
 
-    final bool isStrip = line.unit.toLowerCase().contains('strip');
-    final bool isTablet = line.unit.toLowerCase().contains('tab');
+    final bool isStrip = line.isStripUnit;
+    final bool isLoose = !isStrip && !isUnitUnclear;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -224,7 +236,7 @@ class _SalesLineCardState extends State<SalesLineCard> {
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
-                                tx('Available: $combinedStock tabs'),
+                                tx('Available: ${SaleUnits.count(combinedStock, line.saleUnit)}'),
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 10,
@@ -239,7 +251,7 @@ class _SalesLineCardState extends State<SalesLineCard> {
                         if (brandNames.isNotEmpty) ...[
                           const SizedBox(height: 3),
                           Text(
-                            'Brands: ${brandNames.take(2).join(', ')}${brandNames.length > 2 ? '...' : ''} • ${line.unitsPerPack} tabs/strip',
+                            'Brands: ${brandNames.take(2).join(', ')}${brandNames.length > 2 ? '...' : ''}${line.comesInStrips && line.stripSizeKnown ? ' • ${SaleUnits.count(line.unitsPerPack, line.saleUnit)}/${SaleUnits.label('strip')}' : ''}',
                             style: const TextStyle(
                               fontSize: 11,
                               color: Color(0xFF64748B),
@@ -342,9 +354,14 @@ class _SalesLineCardState extends State<SalesLineCard> {
                         ),
                       ),
                     ),
-                    _buildQuickUnitButton('Strip', () => widget.onUnitChanged('strip')),
-                    const SizedBox(width: 6),
-                    _buildQuickUnitButton('Tablet', () => widget.onUnitChanged('tablet')),
+                    if (line.comesInStrips) ...[
+                      _buildQuickUnitButton(SaleUnits.label('strip'), () => widget.onUnitChanged('strip')),
+                      const SizedBox(width: 6),
+                    ],
+                    _buildQuickUnitButton(
+                      SaleUnits.label(line.saleUnit),
+                      () => widget.onUnitChanged(line.saleUnit),
+                    ),
                   ],
                 ),
               ),
@@ -401,7 +418,8 @@ class _SalesLineCardState extends State<SalesLineCard> {
                     ),
                     const SizedBox(width: 8),
 
-                    // Unit Toggle (Strip | Tablet)
+                    // Strip | Tablet for tablets and capsules, else just the
+                    // medicine's own unit (Bottle, Piece ...)
                     Container(
                       height: 32,
                       padding: const EdgeInsets.all(2.5),
@@ -412,15 +430,16 @@ class _SalesLineCardState extends State<SalesLineCard> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (line.comesInStrips)
+                            _buildUnitOption(
+                              label: SaleUnits.label('strip'),
+                              isSelected: isStrip,
+                              onTap: () => widget.onUnitChanged('strip'),
+                            ),
                           _buildUnitOption(
-                            label: tx('Strip'),
-                            isSelected: isStrip,
-                            onTap: () => widget.onUnitChanged('strip'),
-                          ),
-                          _buildUnitOption(
-                            label: tx('Tablet'),
-                            isSelected: isTablet,
-                            onTap: () => widget.onUnitChanged('tablet'),
+                            label: SaleUnits.label(line.saleUnit),
+                            isSelected: isLoose,
+                            onTap: () => widget.onUnitChanged(line.saleUnit),
                           ),
                         ],
                       ),
@@ -433,24 +452,50 @@ class _SalesLineCardState extends State<SalesLineCard> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '-${line.calculatedLooseUnits} tabs to deduct',
+                      tx('-${line.deductionText} to deduct'),
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
                         color: Color(0xFFDC2626),
                       ),
                     ),
-                    Text(
-                      tx(isStrip
-                          ? tx('(${line.quantity} strips × ${line.unitsPerPack} tabs)')
-                          : (isTablet ? tx('(${line.quantity} loose tablets)') : 'Unit unconfirmed')),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        color: Color(0xFF64748B),
+                    if ((isStrip && !line.needsStripSize) || isUnitUnclear)
+                      Text(
+                        isStrip
+                            ? '(${SaleUnits.count(line.quantity, 'strip')} × ${SaleUnits.count(line.unitsPerPack, line.saleUnit)})'
+                            : tx('Unit unconfirmed'),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: Color(0xFF64748B),
+                        ),
                       ),
-                    ),
                   ],
                 );
+
+                final tray = isNarrow
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          qtyAndUnitRow,
+                          if (isStrip) _buildStripSize(line),
+                          const SizedBox(height: 6),
+                          deductionInfo,
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              qtyAndUnitRow,
+                              const SizedBox(width: 8),
+                              Flexible(child: deductionInfo),
+                            ],
+                          ),
+                          if (isStrip) _buildStripSize(line),
+                        ],
+                      );
 
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -458,28 +503,74 @@ class _SalesLineCardState extends State<SalesLineCard> {
                     color: const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: isNarrow
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            qtyAndUnitRow,
-                            const SizedBox(height: 6),
-                            deductionInfo,
-                          ],
-                        )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            qtyAndUnitRow,
-                            const SizedBox(width: 8),
-                            Flexible(child: deductionInfo),
-                          ],
-                        ),
+                  child: tray,
                 );
               },
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// "1 strip = [10] tablets". Highlighted while the number is missing.
+  Widget _buildStripSize(SalesLineItem line) {
+    const warning = Color(0xFFD97706);
+    const text = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B));
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${SaleUnits.count(1, 'strip')} =', style: text),
+              const SizedBox(width: 6),
+              Container(
+                width: 48,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: line.needsStripSize ? warning : const Color(0xFFCBD5E1),
+                    width: line.needsStripSize ? 1.5 : 1,
+                  ),
+                ),
+                child: TextField(
+                  key: const Key('strip-size'),
+                  controller: _stripSizeController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(3),
+                  ],
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF0F172A)),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 7),
+                    border: InputBorder.none,
+                  ),
+                  onChanged: (v) {
+                    final size = int.tryParse(v);
+                    widget.onStripSizeChanged?.call(size == null || size < 1 ? null : size);
+                  },
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(SaleUnits.name(line.stripSizeKnown ? line.unitsPerPack : 2, line.saleUnit), style: text),
+            ],
+          ),
+          if (line.needsStripSize) ...[
+            const SizedBox(height: 4),
+            Text(
+              tx('How many are in 1 strip? It will be saved for next time.'),
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+            ),
+          ],
+        ],
       ),
     );
   }

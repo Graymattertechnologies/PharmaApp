@@ -3,6 +3,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 
 from app.common.deps import get_current_user, get_db
+from app.core.errors import ApiError
 from app.db.serialize import serialize
 from app.modules.auth.schemas import UpdateMeIn
 from app.modules.sessions import service as sessions
@@ -45,9 +46,27 @@ async def list_sessions(
         result.append(
             {
                 "id": session_id,
-                "deviceLabel": session.get("device_label") or "this device",
+                # None for sign-ins from before the device was recorded.
+                "deviceLabel": session.get("device_label"),
+                "signedInAt": session.get("created_at"),
                 "lastUsedAt": session.get("last_used_at") or session.get("created_at"),
-                "current": user.get("sid") == session_id,
+                "current": str(user.get("sid")) == session_id,
             }
         )
+    # The device in use first, then the most recently used.
+    result.sort(key=lambda item: str(item["lastUsedAt"] or ""), reverse=True)
+    result.sort(key=lambda item: not item["current"])
     return serialize({"items": result})
+
+
+@router.post("/me/sessions/sign-out-others")
+async def sign_out_other_sessions(
+    user: dict[str, Any] = Depends(get_current_user),
+    db: Any = Depends(get_db),
+) -> dict[str, str]:
+    session_id = user.get("sid")
+    if not session_id:
+        # Without the current session there is nothing to keep signed in.
+        raise ApiError(400, "SESSION_UNKNOWN", "Sign in again, then try once more")
+    await sessions.revoke_all_for_user_excluding(db, str(user["sub"]), str(session_id))
+    return {"message": "Signed out of all other devices"}

@@ -175,3 +175,48 @@ async def test_old_tickets_are_copied_once_with_their_history_and_numbers(world:
         assert int((await _open_ticket(world))["ticketNumber"].split("-")[1]) > 900001
     finally:
         await world.conn.execute("DELETE FROM support_tickets WHERE id = $1", old)
+
+
+async def test_support_replies_show_as_new_until_the_shop_opens_the_ticket(world: World) -> None:
+    ticket = await _open_ticket(world)
+
+    async def shop_list() -> dict[str, Any]:
+        world.sign_in(world.owner)
+        rows = (await world.call("GET", "/tickets")).json()["tickets"]
+        return next(r for r in rows if r["id"] == ticket["id"])
+
+    async def count() -> int:
+        world.sign_in(world.owner)
+        return (await world.call("GET", "/tickets/unread-count")).json()["count"]
+
+    before = await count()
+    assert (await shop_list())["unread"] is False  # the shop's own message is not "new"
+
+    await _admin(world, "POST", ticket, "/messages", json={"body": "Which bill?"})
+    await _admin(world, "POST", ticket, "/messages", json={"body": "Note", "internal": True})
+    assert (await shop_list())["unread"] is True
+    assert await count() == before + 1
+
+    opened = (await _shop(world, "GET", ticket)).json()
+    support = [e for e in opened["events"] if e["authorRole"] == "SUPPORT" and e["type"] == "MESSAGE"]
+    assert [e["body"] for e in support] == ["Which bill?"]  # the internal note stays hidden
+    assert support[0]["authorName"]
+    assert (await shop_list())["unread"] is False
+    assert await count() == before
+
+
+async def test_shop_can_send_a_photo_with_or_without_words(world: World) -> None:
+    ticket = await _open_ticket(world)
+    world.sign_in(world.owner)
+    photo = (await world.call("POST", "/tickets/attachments", files={"file": ("screen.png", b"\x89PNG", "")})).json()
+
+    sent = await _shop(world, "POST", ticket, "/messages", json={"body": "", "attachmentIds": [photo["id"]]})
+    assert sent.status_code == 200, sent.text
+    last = sent.json()["events"][-1]
+    assert (last["type"], last["body"], last["attachmentIds"]) == ("MESSAGE", None, [photo["id"]])
+    assert photo["id"] in [a["id"] for a in sent.json()["attachments"]]
+    assert (await _shop(world, "GET", ticket, f"/attachments/{photo['id']}")).content == b"\x89PNG"
+    assert photo["id"] in [a["id"] for a in (await _admin(world, "GET", ticket)).json()["attachments"]]
+
+    empty = await _shop(world, "POST", ticket, "/messages", json={"body": "  "})
+    assert empty.status_code == 400

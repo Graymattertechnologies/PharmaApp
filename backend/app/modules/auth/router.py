@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from app.common.deps import get_current_user, get_db
 from app.db.serialize import serialize
 from app.modules.auth import service
+from app.modules.sessions.service import describe_device
 from app.modules.auth.schemas import (
     ChangePasswordIn,
     ChangeTemporaryPasswordIn,
@@ -20,7 +21,10 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 @router.post("/login")
 async def login(payload: LoginIn, request: Request, db: Any = Depends(get_db)) -> Any:
     ip = request.client.host if request.client else None
-    return serialize(await service.login(db, payload.identifier, payload.password, ip))
+    device = describe_device(request.headers.get("user-agent"))
+    return serialize(
+        await service.login(db, payload.identifier, payload.password, ip, device_label=device)
+    )
 
 
 @router.post("/refresh")

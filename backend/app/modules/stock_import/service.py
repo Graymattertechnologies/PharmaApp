@@ -19,6 +19,7 @@ from typing import Any
 from asyncpg import UniqueViolationError
 
 from app.core.errors import ApiError
+from app.core.search import matches_search
 from app.db.postgres import get_pg_connection
 from app.modules.stock import core as stock
 from app.modules.stock_import.tables import ensure_import_tables
@@ -472,13 +473,16 @@ def _page(
         raise ApiError(400, "VALIDATION_ERROR", "Unknown row status")
     selected = [r for r in rows if not wanted or r["status"] == wanted]
     if search and search.strip():
-        needle = search.strip().lower()
+        needle = search.strip()
         selected = [
             r
             for r in selected
-            if needle in str((r["check_result"].get("values") or {}).get("medicineName") or "").lower()
-            or needle in str((r["check_result"].get("values") or {}).get("batchNumber") or "").lower()
-            or needle == str(r["row_no"])
+            if needle == str(r["row_no"])
+            or matches_search(
+                needle,
+                (r["check_result"].get("values") or {}).get("medicineName"),
+                (r["check_result"].get("values") or {}).get("batchNumber"),
+            )
         ]
     start = (page - 1) * page_size
     out = _job_out(job, rows)

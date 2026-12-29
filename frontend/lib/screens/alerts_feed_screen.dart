@@ -7,6 +7,8 @@ import 'package:intl/intl.dart';
 import '../api_session.dart';
 import '../core/alerts/alert_center.dart';
 import '../core/offline/offline_sync.dart';
+import '../core/theme/brand_buttons.dart';
+import '../core/theme/brand_colors.dart';
 import '../l10n/catalog.dart';
 import '../modules/offline_sync_reliability/module.dart';
 import 'bills/bill_detail_screen.dart';
@@ -320,15 +322,35 @@ class _AlertsFeedScreenState extends State<AlertsFeedScreen> {
   Widget _card(Map<String, dynamic> n) {
     final unread = _isUnread(n);
     final shop = n['shopName']?.toString() ?? '';
+    // The same card as the reminder alerts: white, a coloured icon circle, and
+    // a green border while unread.
     return Card(
-      elevation: unread ? 2 : 0,
-      color: unread ? const Color(0xFFF0FDFA) : Theme.of(context).cardColor,
+      color: BrandColors.surface,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: unread ? BrandColors.primary : BrandColors.outline),
+      ),
       child: ListTile(
-        contentPadding: const EdgeInsets.only(left: 16, right: 4),
-        leading: Icon(_icon(n['type']), color: unread ? const Color(0xFF0B4F3A) : Colors.grey),
+        contentPadding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+        leading: CircleAvatar(
+          radius: 20,
+          backgroundColor: unread ? BrandColors.primarySurface : BrandColors.neutralBg,
+          child: Icon(
+            _icon(n['type']),
+            size: 20,
+            color: unread ? BrandColors.header : BrandColors.neutralFg,
+          ),
+        ),
         title: Text(
           tx(n['title']?.toString() ?? 'Notification'),
-          style: TextStyle(fontWeight: unread ? FontWeight.w700 : FontWeight.w500),
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: unread ? FontWeight.w700 : FontWeight.w500,
+            color: BrandColors.ink,
+          ),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,11 +359,12 @@ class _AlertsFeedScreenState extends State<AlertsFeedScreen> {
               tx(n['message']?.toString() ?? ''),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5, height: 1.35, color: BrandColors.body),
             ),
             const SizedBox(height: 4),
             Text(
               [_ago(_time(n)), if (_shops.length > 1 && shop.isNotEmpty) shop].join(' · '),
-              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+              style: const TextStyle(fontSize: 11.5, color: BrandColors.muted),
             ),
           ],
         ),
@@ -351,12 +374,12 @@ class _AlertsFeedScreenState extends State<AlertsFeedScreen> {
             if (unread)
               IconButton(
                 tooltip: tx('Mark as read'),
-                icon: const Icon(Icons.mark_email_read_outlined),
+                icon: const Icon(Icons.mark_email_read_outlined, color: BrandColors.header),
                 onPressed: () => _markRead(n),
               ),
             IconButton(
               tooltip: tx('Delete'),
-              icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFF64748B)),
+              icon: const Icon(Icons.delete_outline_rounded, color: BrandColors.muted),
               onPressed: () => _delete(n),
             ),
           ],
@@ -383,12 +406,13 @@ class _AlertsFeedScreenState extends State<AlertsFeedScreen> {
   );
 
   Widget _list() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const Center(child: CircularProgressIndicator(color: BrandColors.header));
     if (_failed) {
       return _message([
         Text(tx('Could not load notifications. Try again.'), textAlign: TextAlign.center),
         const SizedBox(height: 12),
         FilledButton.icon(
+          style: BrandButtons.main(height: 44),
           onPressed: _load,
           icon: const Icon(Icons.refresh),
           label: Text(tx('Retry')),
@@ -397,15 +421,29 @@ class _AlertsFeedScreenState extends State<AlertsFeedScreen> {
     }
     if (_items.isEmpty) {
       return _message([
-        const Icon(Icons.notifications_none, size: 48),
-        const SizedBox(height: 12),
-        Text(tx('No notifications yet')),
-        Text(tx('Activity from your shop will appear here.'), textAlign: TextAlign.center),
+        Container(
+          width: 72,
+          height: 72,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(color: BrandColors.primaryTint, shape: BoxShape.circle),
+          child: const Icon(Icons.notifications_none_rounded, size: 36, color: BrandColors.header),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          tx('No notifications yet'),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: BrandColors.ink),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          tx('Activity from your shop will appear here.'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: BrandColors.muted),
+        ),
       ]);
     }
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       itemCount: _items.length + (_hasMore ? 1 : 0),
       itemBuilder: (context, i) {
         if (i < _items.length) return _card(_items[i]);
@@ -424,8 +462,13 @@ class _AlertsFeedScreenState extends State<AlertsFeedScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: BrandColors.canvas,
       appBar: AppBar(
-        title: Text(tx('Notifications')),
+        backgroundColor: BrandColors.header,
+        foregroundColor: BrandColors.onHeader,
+        toolbarHeight: BrandColors.headerHeight,
+        centerTitle: false,
+        title: Text(tx('Notifications'), style: BrandColors.appBar.titleTextStyle),
         actions: [
           if (_markingAll)
             const Padding(

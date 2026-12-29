@@ -15,6 +15,7 @@ import '../widgets/sales_line_card.dart';
 import 'sales_report_detail_screen.dart';
 import 'package:pharmacy_app/core/api/api_client.dart';
 import '../../../core/stock_store.dart';
+import '../../../core/utils/sale_units.dart';
 import '../../../core/utils/scan_document_picker.dart';
 import '../../../l10n/catalog.dart';
 
@@ -82,9 +83,38 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
   // Backend draft ID from AI scan — used to confirm via /sales-reports/{id}/confirm-and-post
   String? _backendSalesReportId;
 
+  /// Scanned lines whose medicine was not in the list yet. Coming straight
+  /// from the camera, the list only starts loading when this page opens.
+  final Set<SalesLineItem> _waitingForMedicine = {};
+
+  void _onMedicinesLoaded() {
+    if (!mounted || _waitingForMedicine.isEmpty) return;
+    final byId = {for (final m in _mockDataService.medicines) m.productId: m};
+    final ready = _waitingForMedicine.where((l) => byId.containsKey(l.matchedProductId)).toList();
+    if (ready.isEmpty) return;
+    setState(() {
+      for (final line in ready) {
+        _waitingForMedicine.remove(line);
+        // A strip size typed meanwhile stays.
+        final typed = line.stripSizeKnown ? line.unitsPerPack : null;
+        final medicine = byId[line.matchedProductId]!;
+        line.useUnitsOf(medicine);
+        if (typed != null) line.setStripSize(typed);
+        if (medicine.genericName.isNotEmpty) line.genericName = medicine.genericName;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _mockDataService.removeListener(_onMedicinesLoaded);
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    _mockDataService.addListener(_onMedicinesLoaded);
     if (widget.aiScanResponse != null) {
       _applyAiScanResponse(widget.aiScanResponse!);
       _currentStep = 1;
@@ -202,18 +232,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
 
       // Auto-identify unit
       final rawUnit = (medicine['quantity_unit'] ?? medicine['unit'] ?? 'unknown').toString().trim().toLowerCase();
-      String unit = 'unknown';
-      if (rawUnit.contains('strip') || rawUnit.contains('strp')) {
-        unit = 'strip';
-      } else if (rawUnit.contains('tab') || rawUnit.contains('tbl') || rawUnit.contains('cap')) {
-        unit = 'tablet';
-      } else if (rawUnit.contains('bot')) {
-        unit = 'bottle';
-      } else if (rawUnit.contains('pack') || rawUnit.contains('box')) {
-        unit = 'pack';
-      } else if (qty > 0) {
-        unit = 'tablet';
-      }
+      // Fitted to the matched medicine's own unit once that is known, below.
+      String unit = rawUnit;
 
       // Check if backend already matched the product
       final backendMatchedId = medicine['matched_product_id']?.toString() ?? '';
@@ -223,7 +243,12 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
       String matchedName = backendMatchedName;
       String generic = rawGeneric;
       int unitsPerPack = 10;
+      bool stripSizeKnown = false;
       String packUnit = 'strip';
+      String saleUnit = SaleUnits.resolve(
+        medicine['matched_base_unit']?.toString(),
+        backendMatchedName.isNotEmpty ? backendMatchedName : rawBrand,
+      );
       double confidence = (medicine['confidence_score'] as num?)?.toDouble() ?? 0.5;
       SalesLineReviewStatus status = SalesLineReviewStatus.unresolved;
       String? error;
@@ -236,6 +261,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
           generic = med.genericName;
           unitsPerPack = med.unitsPerPack;
           packUnit = med.packUnit;
+          saleUnit = med.saleUnit;
+          stripSizeKnown = med.packSizeKnown;
           confidence = (medicine['confidence_score'] as num?)?.toDouble() ?? 0.95;
           status = SalesLineReviewStatus.accepted;
         } else {
@@ -262,8 +289,10 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
           matchedName = genericMatches.map((m) => m.name).toSet().join(', ');
           unitsPerPack = primaryMed.unitsPerPack;
           packUnit = primaryMed.packUnit;
+          saleUnit = primaryMed.saleUnit;
+          stripSizeKnown = primaryMed.packSizeKnown;
           confidence = 0.95;
-          status = unit == 'unknown' ? SalesLineReviewStatus.unresolved : SalesLineReviewStatus.accepted;
+          status = SalesLineReviewStatus.accepted;
         }
       }
 
@@ -278,8 +307,10 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
             generic = med.genericName;
             unitsPerPack = med.unitsPerPack;
             packUnit = med.packUnit;
+            saleUnit = med.saleUnit;
+            stripSizeKnown = med.packSizeKnown;
             confidence = 0.90;
-            status = unit == 'unknown' ? SalesLineReviewStatus.unresolved : SalesLineReviewStatus.accepted;
+            status = SalesLineReviewStatus.accepted;
             break;
           } else if (cleanBrand.contains(medName) || medName.contains(cleanBrand)) {
             matchedId = med.productId;
@@ -287,6 +318,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
             generic = med.genericName;
             unitsPerPack = med.unitsPerPack;
             packUnit = med.packUnit;
+            saleUnit = med.saleUnit;
+            stripSizeKnown = med.packSizeKnown;
             confidence = 0.80;
             status = SalesLineReviewStatus.unresolved;
             break;
@@ -294,12 +327,17 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
         }
       }
 
+      unit = qty <= 0 && (rawUnit.isEmpty || rawUnit == 'unknown') && SaleUnits.comesInStrips(saleUnit)
+          ? 'unknown'
+          : SalesLineItem.fitUnit(unit, saleUnit, packUnit: packUnit, unitsPerPack: unitsPerPack);
+      if (unit == 'unknown') status = SalesLineReviewStatus.unresolved;
+
       if (matchedId.isEmpty) {
         error = 'Please match this generic medicine with catalogue';
       } else if (qty <= 0) {
         error = 'Quantity sold is unclear, please enter quantity';
       } else if (unit == 'unknown') {
-        error = 'Please confirm the unit (Strip or Tablet)';
+        error = 'Please confirm the unit';
       }
 
       return SalesLineItem(
@@ -313,6 +351,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
         unit: unit,
         unitsPerPack: unitsPerPack,
         packUnit: packUnit,
+        saleUnit: saleUnit,
+        stripSizeKnown: stripSizeKnown,
         batchNumber: medicine['batch_number']?.toString(),
         reviewStatus: status,
         validationError: error,
@@ -321,6 +361,11 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
         amount: (medicine['amount'] as num?)?.toDouble(),
       );
     }).toList();
+
+    final known = {for (final m in catalogue) m.productId};
+    _waitingForMedicine
+      ..clear()
+      ..addAll(lines.where((l) => l.isMatched && !known.contains(l.matchedProductId)));
 
     _activeReport = SalesReport(
       id: backendDraftId ?? response['id']?.toString() ?? 'AI-DRAFT',
@@ -346,18 +391,37 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
         line.matchedProductId = med.productId;
         line.matchedProductName = allBrands.isNotEmpty ? allBrands : med.name;
         line.genericName = med.genericName;
-        line.unitsPerPack = med.unitsPerPack;
-        line.packUnit = med.packUnit;
+        line.useUnitsOf(med);
         line.confidenceScore = 1.0;
         line.reviewStatus = line.isUnitUnclear
             ? SalesLineReviewStatus.unresolved
             : SalesLineReviewStatus.manuallyResolved;
         line.validationError = line.isUnitUnclear
-            ? 'Please confirm the unit (Strip or Tablet)'
+            ? 'Please confirm the unit'
             : null;
         line.batchAllocationRule = 'FEFO (Generic Group)';
       });
     }
+  }
+
+  /// The same medicine can be on the register twice; its strips are the same.
+  void _setStripSize(SalesLineItem line, int? size) {
+    setState(() {
+      for (final l in _activeReport?.lines ?? const <SalesLineItem>[]) {
+        if (identical(l, line) || (l.isMatched && l.matchedProductId == line.matchedProductId)) {
+          l.setStripSize(size);
+        }
+      }
+    });
+  }
+
+  /// Message naming the medicines whose strip size is still needed, or null.
+  String? _missingStripSizes() {
+    final names = {
+      for (final l in _activeReport?.lines ?? const <SalesLineItem>[])
+        if (l.needsStripSize) l.matchedProductName.isNotEmpty ? l.matchedProductName : l.genericName,
+    };
+    return names.isEmpty ? null : tx('Enter how many are in 1 strip for: ${names.join(', ')}');
   }
 
   void _deleteLine(SalesLineItem line) {
@@ -431,8 +495,15 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
     if (unclearUnit.isNotEmpty) {
       setState(() {
         _postingErrorMessage =
-            tx('Cannot confirm transaction: ${unclearUnit.length} item(s) have unconfirmed units. Please confirm whether the unit is Strip or Tablet.');
+            tx('Cannot confirm transaction: ${unclearUnit.length} item(s) have unconfirmed units. Please confirm the unit of each one.');
       });
+      return;
+    }
+
+    // Guard 2b: a strip can only be counted once its size is known
+    final missingSizes = _missingStripSizes();
+    if (missingSizes != null) {
+      setState(() => _postingErrorMessage = missingSizes);
       return;
     }
 
@@ -461,7 +532,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
         final displayName = line.genericName.isNotEmpty ? line.genericName : line.matchedProductName;
         setState(() {
           _postingErrorMessage =
-              tx('Insufficient combined stock for $displayName: available $availableStock tablets, required $requiredLoose tablets (${line.unitExplanation}). Please adjust quantity before confirming.');
+              tx('Insufficient combined stock for $displayName: available ${SaleUnits.count(availableStock, line.saleUnit)}, required ${SaleUnits.count(requiredLoose, line.saleUnit)} (${line.unitExplanation}). Please adjust quantity before confirming.');
         });
         return;
       }
@@ -494,9 +565,11 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
               'matched_brand_name': l.matchedProductName.isNotEmpty ? l.matchedProductName : l.genericName,
               'confidence': 'HIGH',
               'match_type': 'MANUAL',
-              'quantity_entered': l.quantity > 0 ? l.quantity : 1,
-              'unit_entered': l.unit.isNotEmpty ? l.unit : 'tablet',
-              'base_unit': 'tablet',
+              // Sent in the medicine's own unit, so exactly what this page
+              // shows leaves stock (the server assumes 10 to a strip).
+              'quantity_entered': l.quantity > 0 ? l.calculatedLooseUnits : 1,
+              'unit_entered': l.saleUnit,
+              'base_unit': l.saleUnit,
               'converted_base_quantity': l.calculatedLooseUnits > 0 ? l.calculatedLooseUnits : l.quantity,
               'is_manually_resolved': true,
             };
@@ -527,8 +600,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                 'product_id': l.matchedProductId.isNotEmpty ? l.matchedProductId : '',
                 'generic_name': l.genericName,
                 'medicine_name': l.matchedProductName,
-                'quantity_entered': l.quantity > 0 ? l.quantity : 1,
-                'unit_entered': l.unit.isNotEmpty ? l.unit : 'tablet',
+                'quantity_entered': l.quantity > 0 ? l.calculatedLooseUnits : 1,
+                'unit_entered': l.saleUnit,
               }).toList(),
             },
             idempotencyKey: _currentIdempotencyKey!,
@@ -547,8 +620,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
               'product_id': l.matchedProductId.isNotEmpty ? l.matchedProductId : '',
               'generic_name': l.genericName,
               'medicine_name': l.matchedProductName,
-              'quantity_entered': l.quantity > 0 ? l.quantity : 1,
-              'unit_entered': l.unit.isNotEmpty ? l.unit : 'tablet',
+              'quantity_entered': l.quantity > 0 ? l.calculatedLooseUnits : 1,
+              'unit_entered': l.saleUnit,
             }).toList(),
           },
           idempotencyKey: _currentIdempotencyKey!,
@@ -566,6 +639,12 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
           'TXN-OUT-${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}${DateTime.now().day.toString().padLeft(2, '0')}-${DateTime.now().millisecond}';
       _ocrAdapter.addCounterSaleReport(_activeReport!);
       await _ocrAdapter.postSalesReportDeductions(_activeReport!);
+      if (liveDeduction != null) {
+        await _mockDataService.saveMissingStripSizes({
+          for (final l in _activeReport!.lines)
+            if (l.isStripUnit) l.matchedProductId: l.unitsPerPack,
+        });
+      }
       try {
         await _ocrAdapter.syncReportsFromBackend();
         await _mockDataService.syncFromBackend();
@@ -879,6 +958,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                     onQuantityChanged: (qty) =>
                         setState(() => line.quantity = qty),
                     onUnitChanged: (unit) => setState(() => line.unit = unit),
+                    onStripSizeChanged: (size) => _setStripSize(line, size),
                   ),
                 ),
                 const SizedBox(height: 80),
@@ -909,7 +989,14 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                     backgroundColor: AppColors.matchaDeep,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
-                  onPressed: () => setState(() => _currentStep = 2),
+                  onPressed: () {
+                    final missing = _missingStripSizes();
+                    if (missing == null) {
+                      setState(() => _currentStep = 2);
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(missing)));
+                    }
+                  },
                   child: Text(
                     tx('Continue to Matching ›'),
                     style: TextStyle(fontWeight: FontWeight.w700),
@@ -963,9 +1050,8 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
           final primary = matchingMeds.first;
           line.matchedProductId = primary.productId;
           line.matchedProductName = matchingMeds.map((m) => m.name).toSet().join(', ');
-          line.unitsPerPack = primary.unitsPerPack;
-          line.packUnit = primary.packUnit;
-          line.validationError = line.isUnitUnclear ? 'Please confirm the unit (Strip or Tablet)' : null;
+          line.useUnitsOf(primary);
+          line.validationError = line.isUnitUnclear ? 'Please confirm the unit' : null;
         } else {
           line.matchedProductName = result;
         }
@@ -1134,7 +1220,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                               Text(
                                 tx(isUnmatched
                                     ? 'Unmatched Item • Match to inventory'
-                                    : tx('Generic Group • Brands: ${l.matchedProductName} • Qty Sold: ${l.quantity} ${l.unit} (-${l.calculatedLooseUnits} tabs)')),
+                                    : tx('Generic Group • Brands: ${l.matchedProductName} • Qty Sold: ${l.isUnitUnclear || !l.isStripUnit ? l.quantity : SaleUnits.count(l.quantity, 'strip')} (-${l.deductionText})')),
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: AppColors.inkSoft,
@@ -1172,7 +1258,7 @@ class _SalesReportScanScreenState extends State<SalesReportScanScreen> {
                                   Text(
                                     tx(isUnmatched
                                         ? 'Unmatched Item • Match to inventory'
-                                        : tx('Generic Group • Brands: ${l.matchedProductName} • Qty Sold: ${l.quantity} ${l.unit} (-${l.calculatedLooseUnits} tabs)')),
+                                        : tx('Generic Group • Brands: ${l.matchedProductName} • Qty Sold: ${l.isUnitUnclear || !l.isStripUnit ? l.quantity : SaleUnits.count(l.quantity, 'strip')} (-${l.deductionText})')),
                                     style: const TextStyle(
                                       fontSize: 11,
                                       color: AppColors.inkSoft,

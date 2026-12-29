@@ -266,14 +266,24 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
         for (final card in cards)
           Container(
             padding: const EdgeInsets.all(12),
+            // White card like the rest of the app; the colour stays on the icon.
             decoration: BoxDecoration(
-              color: card.$4.withValues(alpha: 0.09),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: card.$4.withValues(alpha: 0.18)),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
             child: Row(
               children: [
-                Icon(card.$3, color: card.$4, size: 22),
+                Container(
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: card.$4.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(card.$3, color: card.$4, size: 20),
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(

@@ -14,6 +14,7 @@ import '../../inventory/screens/stock_count_sheet.dart';
 import 'add_edit_medicine_screen.dart';
 import 'medicine_detail_screen.dart';
 import '../../../l10n/catalog.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 enum MedicineStatusFilter { all, active, inactive, lowStock, nearExpiry }
 
@@ -82,23 +83,25 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
 
           // Search query: brand name, generic name, category, product ID, strength, manufacturer, batch number
           if (_searchQuery.isEmpty) return true;
-          final q = _searchQuery.toLowerCase().trim();
-          final tokens = q.split(RegExp(r'\s+'));
-
-          final searchable =
-              '${m.name} ${m.genericName} ${m.productId} ${m.category} ${m.manufacturer} ${m.strength} ${m.form}'
-                  .toLowerCase();
-          final matchesBatch = m.batches.any(
-            (b) => b.batchNumber.toLowerCase().contains(q),
-          );
-
-          // Tokenized match: every token must match somewhere
-          return tokens.every((token) => searchable.contains(token)) ||
-              matchesBatch;
+          // Every word must match somewhere ("meftal forte" finds Meftal-Forte).
+          return matchesSearch(_searchQuery, [
+                m.name,
+                m.genericName,
+                m.productId,
+                m.category,
+                m.manufacturer,
+                m.strength,
+                m.form,
+              ]) ||
+              m.batches.any((b) => matchesSearch(_searchQuery, [b.batchNumber]));
         }).toList();
 
         // Apply sorting
         medicines.sort((a, b) {
+          // While searching, the closest name matches come first.
+          final byMatch = searchRank(_searchQuery, a.name)
+              .compareTo(searchRank(_searchQuery, b.name));
+          if (byMatch != 0) return byMatch;
           switch (_currentSort) {
             case MedicineSort.nameAsc:
               return a.name.toLowerCase().compareTo(b.name.toLowerCase());

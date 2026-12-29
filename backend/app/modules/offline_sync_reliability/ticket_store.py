@@ -71,6 +71,8 @@ _STATEMENTS = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS idx_tickets_store_updated ON tickets (store_id, updated_at DESC)",
+    # When the shop last opened the ticket, for its "new reply" badges.
+    "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS shop_seen_at TIMESTAMPTZ",
     """
     CREATE TABLE IF NOT EXISTS ticket_events (
         id UUID PRIMARY KEY,
@@ -126,6 +128,16 @@ def _iso(value: Any) -> str | None:
     return value.isoformat() if value else None
 
 
+# Support's messages and status changes the shop has not opened yet. Used in
+# SELECTs over "tickets t".
+UNREAD_SQL = """EXISTS (
+    SELECT 1 FROM ticket_events e
+     WHERE e.ticket_id = t.id AND e.visibility = 'PUBLIC' AND e.author_role = 'SUPPORT'
+       AND e.type IN ('MESSAGE', 'STATUS_CHANGE')
+       AND e.created_at > COALESCE(t.shop_seen_at, '-infinity'::timestamptz)
+)"""
+
+
 def summary(row: Any) -> dict[str, Any]:
     """A ticket as the shop's ticket list shows it."""
     return {
@@ -145,7 +157,27 @@ def summary(row: Any) -> dict[str, Any]:
         "createdAt": _iso(row["created_at"]),
         "updatedAt": _iso(row["updated_at"]),
         "needsReply": row["status"] == "WAITING_FOR_USER",
+        "unread": bool(row["unread"]) if "unread" in row.keys() else False,
     }
+
+
+async def mark_seen(pool: Any, store_id: str, ticket_id: str) -> None:
+    """The shop opened the ticket: its support replies are no longer new."""
+    await pool.execute(
+        "UPDATE tickets SET shop_seen_at = clock_timestamp() WHERE id::text = $1 AND store_id = $2",
+        str(ticket_id),
+        store_id,
+    )
+
+
+async def unread_count(pool: Any, store_id: str) -> int:
+    """How many of the shop's tickets have a support reply it has not opened."""
+    return int(
+        await pool.fetchval(
+            f"SELECT COUNT(*) FROM tickets t WHERE t.store_id = $1 AND {UNREAD_SQL}", store_id
+        )
+        or 0
+    )
 
 
 async def shop_ticket(pool: Any, store_id: str, ticket_id: str) -> Any:
@@ -189,6 +221,8 @@ async def shop_detail(pool: Any, store_id: str, ticket_id: str, viewer_id: str) 
                 "type": ev["type"],
                 "authorRole": ev["author_role"],
                 "byViewer": ev["author_role"] == "USER" and str(ev["author_user_id"]) == viewer_id,
+                # The support person's name, so the shop knows who is helping.
+                "authorName": ev["author_name"] if ev["author_role"] == "SUPPORT" else None,
                 "body": ev["body"],
                 "fromStatus": ev["from_status"],
                 "toStatus": ev["to_status"],
@@ -294,7 +328,9 @@ def check_message(payload: dict[str, Any]) -> str:
 
 
 async def shop_reply(pool: Any, store_id: str, ticket_id: str, user_id: str, payload: dict[str, Any]) -> None:
-    body = check_message(payload)
+    att_ids = [str(a) for a in payload.get("attachmentIds") or []][:3]
+    # A photo on its own is a reply too.
+    body = check_message(payload) if not att_ids or str(payload.get("body") or "").strip() else ""
     await shop_ticket(pool, store_id, ticket_id)
     async with pool.acquire() as conn, conn.transaction():
         row = await lock_ticket(conn, ticket_id)
@@ -306,9 +342,18 @@ async def shop_reply(pool: Any, store_id: str, ticket_id: str, user_id: str, pay
             return
         if not shop_can_reply(row):
             raise ApiError(409, "TICKET_CLOSED", "This ticket is closed. Please open a new one.")
+        if att_ids:
+            # Files uploaded for this reply belong to the ticket from now on.
+            await conn.execute(
+                """UPDATE ticket_attachments SET ticket_id = $1
+                    WHERE id::text = ANY($2::text[]) AND store_id = $3 AND ticket_id IS NULL""",
+                row["id"],
+                att_ids,
+                store_id,
+            )
         await add_event(
-            conn, row, "MESSAGE", role="USER", user_id=user_id, body=body,
-            attachment_ids=[str(a) for a in payload.get("attachmentIds") or []],
+            conn, row, "MESSAGE", role="USER", user_id=user_id, body=body or None,
+            attachment_ids=att_ids,
             request_id=payload.get("clientRequestId"),
         )
         status = {"WAITING_FOR_USER": "IN_PROGRESS", "RESOLVED": "OPEN"}.get(row["status"], row["status"])
@@ -319,7 +364,9 @@ async def shop_reply(pool: Any, store_id: str, ticket_id: str, user_id: str, pay
                 from_status=row["status"], to_status=status,
             )
     reopened = row["status"] == "RESOLVED"
-    await tell_support(pool, row, "reopened by the shop" if reopened else "the shop replied", body)
+    await tell_support(
+        pool, row, "reopened by the shop" if reopened else "the shop replied", body or "Sent a file"
+    )
 
 
 async def shop_close(pool: Any, store_id: str, ticket_id: str, user_id: str, payload: dict[str, Any]) -> None:

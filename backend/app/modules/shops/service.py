@@ -4,6 +4,7 @@ from typing import Any
 from asyncpg import UniqueViolationError
 
 from app.core.errors import ApiError
+from app.core.search import sql_search
 from app.db.postgres import get_pg_connection
 from app.modules.notifications import service as notifications
 
@@ -132,8 +133,10 @@ async def search_shops(
     conditions: list[str] = []
     args: list[Any] = []
     if search and search.strip():
-        args.append(f"%{search.strip()}%")
-        conditions.append("shop_name ILIKE $" + str(len(args)))
+        # By name, phone, email or shop ID, word by word.
+        conditions.append(
+            sql_search(search, ["shop_name", "phone_e164", "email_normalized", "id::text"], args)
+        )
     if status:
         args.append(status)
         conditions.append("status = $" + str(len(args)))

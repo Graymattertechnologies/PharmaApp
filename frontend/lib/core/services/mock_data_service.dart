@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../api_session.dart';
 import '../../app_config.dart';
 import '../api/api_client.dart';
+import '../utils/sale_units.dart';
 import '../models/supplier.dart';
 import '../models/medicine.dart';
 import '../models/batch.dart';
@@ -241,6 +242,33 @@ class MockDataService extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Saves how many are in a strip for medicines that did not have it yet, so
+  /// it is only asked once. A size already saved is left alone: a different
+  /// number at the counter counts for that sale only.
+  Future<void> saveMissingStripSizes(Map<String, int> sizesByProductId) async {
+    for (final entry in sizesByProductId.entries) {
+      final index = _medicines.indexWhere((m) => m.productId == entry.key);
+      if (index == -1 || _medicines[index].packSizeKnown || entry.value < 1) continue;
+      try {
+        await ApiClient().put(
+          'products/${Uri.encodeComponent(entry.key)}',
+          body: {
+            'unit_conversions': [
+              {'pack_unit': 'strip', 'factor': entry.value},
+            ],
+          },
+        );
+        _medicines[index] = _medicines[index].copyWith(
+          packUnit: 'strip',
+          unitsPerPack: entry.value,
+          packSizeKnown: true,
+        );
+      } catch (_) {
+        // The sale itself is already right; it will be asked again next time.
+      }
+    }
+  }
+
   Future<void> syncProductsFromBackend() async {
     try {
       final api = ApiClient();
@@ -254,16 +282,21 @@ class MockDataService extends ChangeNotifier {
           final manufacturer = p['manufacturer']?.toString() ?? '';
           final form = p['form']?.toString() ?? 'tablet';
           final category = p['category']?.toString() ?? 'medicine';
-          final baseUnit = p['base_unit']?.toString() ?? 'tablet';
+          final baseUnit = SaleUnits.resolve(p['base_unit']?.toString(), brandName);
           final strengthVal = p['strength_value'] != null ? '${p['strength_value']}' : '';
           final strengthUnit = p['strength_unit']?.toString() ?? 'mg';
           final strength = strengthVal.isNotEmpty ? '$strengthVal$strengthUnit' : '';
 
-          String packUnit = 'strip';
-          int unitsPerPack = 10;
+          // A syrup or syringe has no strips; it is counted one by one.
+          final inStrips = SaleUnits.comesInStrips(baseUnit);
+          String packUnit = inStrips ? 'strip' : baseUnit;
+          int unitsPerPack = inStrips ? 10 : 1;
+          bool packSizeKnown = !inStrips;
           final conversions = p['unit_conversions'];
           if (conversions is List && conversions.isNotEmpty) {
-            final first = conversions.first;
+            final strip = conversions.whereType<Map>().where((c) => '${c['pack_unit']}'.toLowerCase().contains('strip'));
+            if (strip.isNotEmpty) packSizeKnown = true;
+            final first = inStrips && strip.isNotEmpty ? strip.first : conversions.first;
             if (first is Map) {
               packUnit = first['pack_unit']?.toString() ?? 'strip';
               unitsPerPack = int.tryParse(first['factor']?.toString() ?? '10') ?? 10;
@@ -322,6 +355,7 @@ class MockDataService extends ChangeNotifier {
             packUnit: packUnit,
             saleUnit: baseUnit,
             unitsPerPack: unitsPerPack,
+            packSizeKnown: packSizeKnown,
             currentStock: currentStock,
             lowStockThreshold: 20,
             isActive: p['status']?.toString().toLowerCase() != 'inactive',

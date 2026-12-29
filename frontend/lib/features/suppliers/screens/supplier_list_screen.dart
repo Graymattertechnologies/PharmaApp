@@ -17,6 +17,7 @@ import '../../supplier_ledger/services/supplier_ledger_api.dart';
 import 'supplier_form_screen.dart';
 import 'supplier_detail_screen.dart';
 import '../../../l10n/catalog.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 enum SupplierFilter { all, active, inactive }
 
@@ -96,11 +97,10 @@ class _SupplierListScreenState extends State<SupplierListScreen> {
 
           // Search query
           if (_searchQuery.isEmpty) return true;
-          final q = _searchQuery.toLowerCase();
-          return s.name.toLowerCase().contains(q) ||
-              s.supplierCode.toLowerCase().contains(q) ||
-              s.phone.contains(q) ||
-              (s.contactPerson?.toLowerCase().contains(q) ?? false);
+          return matchesSearch(
+            _searchQuery,
+            [s.name, s.supplierCode, s.phone, s.contactPerson],
+          );
         }).toList();
 
         return Scaffold(
