@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pharmacy_app/core/utils/sale_units.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/colors.dart';
@@ -1562,6 +1563,7 @@ class _InvoiceScanScreenState extends State<InvoiceScanScreen> {
                                 unit: l.unit.isNotEmpty ? l.unit : 'tablet',
                                 unitsPerPack: 10,
                                 packUnit: 'strip',
+                                saleUnit: SaleUnits.resolve(null, name),
                                 reviewStatus: SalesLineReviewStatus.accepted,
                               );
                             }).toList(),

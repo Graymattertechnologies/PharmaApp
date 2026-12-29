@@ -7,6 +7,7 @@ import '../../../app_config.dart';
 import '../../../core/theme/colors.dart';
 import 'inward_bill_detail_sheet.dart';
 import '../../../l10n/catalog.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 /// Model representing a confirmed purchase invoice record from PostgreSQL.
 class ConfirmedInvoiceSummary {
@@ -157,11 +158,9 @@ class _InwardBillsRegisterScreenState extends State<InwardBillsRegisterScreen> {
 
   List<ConfirmedInvoiceSummary> get _filteredInvoices {
     if (_searchQuery.trim().isEmpty) return _invoices;
-    final q = _searchQuery.toLowerCase().trim();
-    return _invoices.where((inv) {
-      return inv.invoiceNumber.toLowerCase().contains(q) ||
-          inv.supplierName.toLowerCase().contains(q);
-    }).toList();
+    return _invoices
+        .where((inv) => matchesSearch(_searchQuery, [inv.invoiceNumber, inv.supplierName]))
+        .toList();
   }
 
   void _openBillDetails(ConfirmedInvoiceSummary invoice) {

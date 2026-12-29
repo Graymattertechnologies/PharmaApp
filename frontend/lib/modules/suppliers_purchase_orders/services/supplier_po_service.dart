@@ -6,6 +6,7 @@ import '../models/goods_receipt.dart';
 import '../models/purchase_order.dart';
 import '../models/supplier.dart';
 import '../../../core/stock_store.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 /// Feature service for managing Suppliers, Purchase Orders, and Goods Receipts.
 /// Uses the central ApiClient for all network communication while maintaining
@@ -193,11 +194,7 @@ class SupplierPOService {
     var list = _localSuppliers.where((s) => !s.isDeleted);
     if (activeOnly) list = list.where((s) => s.active);
     if (search != null && search.isNotEmpty) {
-      final q = search.toLowerCase();
-      list = list.where((s) =>
-          s.name.toLowerCase().contains(q) ||
-          s.code.toLowerCase().contains(q) ||
-          s.phone.toLowerCase().contains(q));
+      list = list.where((s) => matchesSearch(search, [s.name, s.code, s.phone]));
     }
     return list.toList();
   }
@@ -350,10 +347,7 @@ class SupplierPOService {
       list = list.where((po) => po.status.label.toLowerCase() == status.toLowerCase());
     }
     if (search != null && search.isNotEmpty) {
-      final q = search.toLowerCase();
-      list = list.where((po) =>
-          po.poNumber.toLowerCase().contains(q) ||
-          po.supplierName.toLowerCase().contains(q));
+      list = list.where((po) => matchesSearch(search, [po.poNumber, po.supplierName]));
     }
     return list.toList();
   }

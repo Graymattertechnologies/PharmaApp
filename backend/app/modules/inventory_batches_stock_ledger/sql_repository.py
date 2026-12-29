@@ -16,6 +16,7 @@ import uuid
 from fastapi import HTTPException, status
 from sqlalchemy import delete, func, select, text, update
 
+from app.core.search import matches_search
 from app.modules.stock.core import DEFAULT_REORDER_LEVEL
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -193,9 +194,8 @@ class InventorySqlRepository:
             is_low = sellable <= await self._reorder_point(store_id, pid)
 
             if search and search.strip():
-                st = search.strip().lower()
-                matches_batch = any(st in b.batch_number.lower() for b in prod_batches)
-                if st not in pid.lower() and st not in prod_name.lower() and not matches_batch:
+                matches_batch = any(matches_search(search, b.batch_number) for b in prod_batches)
+                if not matches_search(search, pid, prod_name) and not matches_batch:
                     continue
 
             if low_stock_only and not is_low:
@@ -229,8 +229,7 @@ class InventorySqlRepository:
                 if pid in grouped:
                     continue
                 if search and search.strip():
-                    st = search.strip().lower()
-                    if st not in pid.lower() and st not in (name or "").lower():
+                    if not matches_search(search, pid, name):
                         continue
                 items.append(
                     ProductInventorySummary(

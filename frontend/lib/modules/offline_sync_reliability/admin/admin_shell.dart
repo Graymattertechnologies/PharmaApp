@@ -11,6 +11,7 @@ import '../data/remote/api_client.dart';
 import '../data/remote/tickets_api.dart';
 import '../features/sync/widgets/common.dart';
 import '../features/tickets/ticket_strings.dart';
+import '../features/tickets/ticket_theme.dart';
 import 'admin_api.dart';
 import 'admin_providers.dart';
 import 'admin_ticket_view.dart';
@@ -35,7 +36,42 @@ class AdminShell extends ConsumerWidget {
       if (selectedId != null) ref.invalidate(adminTicketProvider(selectedId!));
     }
 
-    return AutoRefresh(
+    // A shop wrote in while the console is open: say so, with a way to it.
+    ref.listen(statsProvider, (prev, next) {
+      final before = prev?.value?.counts[QueueView.needsReply];
+      final now = next.value?.counts[QueueView.needsReply];
+      if (before == null || now == null || now <= before) return;
+      final fresh = now - before;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(
+          key: const Key('console_new_message'),
+          behavior: SnackBarBehavior.floating,
+          width: 380,
+          duration: const Duration(seconds: 8),
+          content: Row(
+            children: [
+              const Icon(Icons.mark_chat_unread_rounded, color: Colors.white),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(fresh == 1
+                    ? tx('New message from a shop')
+                    : tx('{} new messages from shops').replaceFirst('{}', '$fresh')),
+              ),
+            ],
+          ),
+          action: SnackBarAction(
+            label: tx('View'),
+            onPressed: () {
+              ref.read(queueQueryProvider.notifier).set(ref.read(queueQueryProvider).copyWith(view: QueueView.needsReply));
+              context.go('/');
+            },
+          ),
+        ));
+    });
+
+    return TicketTheme(
+      child: AutoRefresh(
       onTick: refresh,
       child: LayoutBuilder(
         builder: (context, c) {
@@ -74,6 +110,7 @@ class AdminShell extends ConsumerWidget {
             ),
           );
         },
+      ),
       ),
     );
   }

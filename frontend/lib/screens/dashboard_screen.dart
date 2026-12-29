@@ -17,6 +17,8 @@ import '../widgets/stock_health_card.dart';
 import '../widgets/billing_card.dart';
 import '../widgets/today_reports_card.dart';
 import '../widgets/shop_status_charts.dart';
+import '../widgets/support_tickets_card.dart';
+import '../core/theme/brand_colors.dart';
 import 'shop_list_screen.dart';
 import '../l10n/catalog.dart';
 
@@ -43,6 +45,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   );
 
   bool _isLoading = true;
+
+  /// Support tickets with a reply the owner has not opened (badge on Help).
+  int _unreadTickets = 0;
   Map<String, dynamic>? _shopStats;
   Map<String, int> _ownerStats = {};
   // Stock lines behind the Stock health card.
@@ -85,7 +90,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _refreshTimer = Timer.periodic(_refreshEvery, (_) => _refreshQuietly());
     } else {
       _loadOwnerStats();
+      _loadUnreadTickets();
     }
+  }
+
+  Future<void> _loadUnreadTickets() async {
+    try {
+      final response = await http
+          .get(Uri.parse('$_apiBaseUrl/api/tickets/unread-count'), headers: ApiSession.headers)
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200 || !mounted) return;
+      final count = (jsonDecode(response.body) as Map<String, dynamic>)['count'];
+      setState(() => _unreadTickets = count is int ? count : 0);
+    } catch (_) {
+      // The badge is a hint; Home works without it.
+    }
+  }
+
+  Future<void> _openSupport() async {
+    await Navigator.of(context).pushNamed('/support');
+    if (mounted) _loadUnreadTickets();
   }
 
   Future<void> _loadOwnerStats() async {
@@ -309,23 +333,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _signOut() async {
-    try {
-      if (ApiSession.accessToken != null) {
+    // Leave at once; telling the server can finish in the background, so a
+    // slow or unreachable server never makes Log out look stuck.
+    final headers = Map<String, String>.from(ApiSession.headers);
+    final hadSession = ApiSession.accessToken != null;
+    ApiSession.clear();
+    AppFlash.set(tr('loggedOut'));
+    if (mounted) {
+      Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+    }
+    if (hadSession) {
+      try {
         await http
-            .post(
-              Uri.parse('$_apiBaseUrl/api/auth/logout'),
-              headers: ApiSession.headers,
-            )
+            .post(Uri.parse('$_apiBaseUrl/api/auth/logout'), headers: headers)
             .timeout(const Duration(seconds: 5));
-      }
-    } catch (error) {
-      debugPrint('Sign out request failed: $error');
-    } finally {
-      ApiSession.clear();
-      AppFlash.set(tr('loggedOut'));
-      if (mounted) {
-        Navigator.of(context)
-            .pushNamedAndRemoveUntil('/login', (route) => false);
+      } catch (error) {
+        debugPrint('Sign out request failed: $error');
       }
     }
   }
@@ -345,8 +368,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
               backgroundColor: const Color(0xFF0B4F3A),
               foregroundColor: Colors.white,
               shape: const CircleBorder(),
-              onPressed: () => Navigator.of(context).pushNamed('/support'),
-              child: const Icon(Icons.support_agent_rounded, size: 28),
+              onPressed: _openSupport,
+              child: Badge(
+                key: const Key('home_help_badge'),
+                isLabelVisible: _unreadTickets > 0,
+                label: Text('$_unreadTickets'),
+                backgroundColor: const Color(0xFFDC2626),
+                offset: const Offset(10, -10),
+                child: const Icon(Icons.support_agent_rounded, size: 28),
+              ),
             )
           : null,
       onSignOut: _signOut,
@@ -504,33 +534,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton.icon(
-              // Home refreshes by itself when it is shown again.
-              onPressed: () => Navigator.of(context).pushNamed('/create-shop'),
-              icon: const Icon(Icons.add),
-              label: Text(tx(tr('addNewShop'))),
+          // Shops waiting on support come first: they need an answer today.
+          const SupportTicketsCard(),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            // Home refreshes by itself when it is shown again.
+            style: FilledButton.styleFrom(
+              backgroundColor: BrandColors.header,
+              foregroundColor: BrandColors.onHeader,
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
+            onPressed: () => Navigator.of(context).pushNamed('/create-shop'),
+            icon: const Icon(Icons.add),
+            label: Text(tx(tr('addNewShop'))),
           ),
           const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
-                child: _buildStatCard(
+                child: _adminTile(
                   tr('activeShops'),
                   stats['active']?.toString() ?? '0',
                   Icons.storefront_rounded,
                   const Color(0xFF059669),
+                  'ACTIVE',
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _buildStatCard(
+                child: _adminTile(
                   tr('totalShops'),
                   stats['total']?.toString() ?? '0',
                   Icons.receipt_long_rounded,
                   const Color(0xFF0B4F3A),
+                  'ALL',
                 ),
               ),
             ],
@@ -539,20 +579,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Row(
             children: [
               Expanded(
-                child: _buildStatCard(
+                child: _adminTile(
                   tr('pending'),
                   stats['pending']?.toString() ?? '0',
                   Icons.pending_actions_rounded,
                   const Color(0xFFD97706),
+                  'PENDING',
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _buildStatCard(
+                child: _adminTile(
                   tr('suspended'),
                   stats['suspended']?.toString() ?? '0',
                   Icons.cancel_rounded,
                   const Color(0xFFDC2626),
+                  'SUSPENDED',
                 ),
               ),
             ],
@@ -560,8 +602,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 24),
           Text(
             tx(tr('shopStatusCharts')),
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: BrandColors.heading,
+            ),
           ),
           const SizedBox(height: 12),
           ShopStatusCharts(
@@ -573,48 +617,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
+          Text(
+            tx('Reports'),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: BrandColors.heading,
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
-                child: FilledButton.tonalIcon(
-                  icon: const Icon(Icons.picture_as_pdf_rounded),
-                  label: Text(tx(tr('exportPdf'))),
-                  onPressed: () => _exportShopsReport(true),
+                child: _exportButton(
+                  Icons.picture_as_pdf_rounded,
+                  tr('exportPdf'),
+                  () => _exportShopsReport(true),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: FilledButton.tonalIcon(
-                  icon: const Icon(Icons.table_view_rounded),
-                  label: Text(tx(tr('exportExcel'))),
-                  onPressed: () => _exportShopsReport(false),
+                child: _exportButton(
+                  Icons.table_view_rounded,
+                  tr('exportExcel'),
+                  () => _exportShopsReport(false),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          FilledButton.tonalIcon(
-            icon: const Icon(Icons.data_object_rounded),
-            label: Text(tx(tr('exportJson'))),
-            onPressed: _exportDatabaseJson,
-          ),
           const SizedBox(height: 12),
-          Card(
-            color: const Color(0xFFE6F4F1),
-            child: ListTile(
-              leading: const Icon(
-                Icons.fact_check_outlined,
-                color: Color(0xFF0B4F3A),
-              ),
-              title: Text(
-                tx('Issue reports'),
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(tx('Monitor and resolve owner-reported issues')),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).pushNamed('/admin-issues'),
-            ),
+          _exportButton(
+            Icons.data_object_rounded,
+            tr('exportJson'),
+            _exportDatabaseJson,
           ),
           Card(
             color: const Color(0xFFE6F4F1),
@@ -632,6 +667,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Admin Home tile: the owner Home's square tile, opening that shop list.
+  Widget _adminTile(
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+    String status,
+  ) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ShopListScreen(initialStatus: status),
+        ),
+      ),
+      child: _buildSquareStatCard(label, value, icon, color),
+    );
+  }
+
+  /// White outlined button with the app's green, for the report downloads.
+  Widget _exportButton(IconData icon, String label, VoidCallback onPressed) {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: BrandColors.surface,
+        foregroundColor: BrandColors.header,
+        minimumSize: const Size.fromHeight(46),
+        side: const BorderSide(color: BrandColors.outlineStrong),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      icon: Icon(icon, size: 20),
+      label: Text(
+        tx(label),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      onPressed: onPressed,
     );
   }
 

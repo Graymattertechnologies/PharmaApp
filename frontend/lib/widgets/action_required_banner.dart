@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
+import '../core/theme/brand_colors.dart';
 import '../utils/toast.dart';
 import '../l10n/catalog.dart';
+import 'support_alerts.dart';
 
 // The pending steps for the signed-in user. The same list drives the banner,
 // the popup and the action-required emails on the server.
@@ -24,6 +26,8 @@ class _ActionRequiredBannerState extends State<ActionRequiredBanner> {
 
   List<Map<String, dynamic>> _actions = [];
   bool _loading = false;
+  // Closed with ×; it comes back the next time Settings opens.
+  bool _dismissed = false;
 
   @override
   void initState() {
@@ -45,8 +49,9 @@ class _ActionRequiredBannerState extends State<ActionRequiredBanner> {
       final items = data['items'] as List<dynamic>? ?? [];
       if (!mounted) return;
       setState(() {
-        _actions = items.whereType<Map<String, dynamic>>().toList(
-          growable: false,
+        // Tickets waiting for support have their own tab and pop-up.
+        _actions = SupportAlerts.withoutTickets(
+          items.whereType<Map<String, dynamic>>().toList(growable: false),
         );
         _loading = false;
       });
@@ -85,70 +90,117 @@ class _ActionRequiredBannerState extends State<ActionRequiredBanner> {
     }
     if (_actions.isEmpty) return const SizedBox.shrink();
 
-    return Card(
-      color: const Color(0xFFFFFBEB),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
+    if (_dismissed) return const SizedBox.shrink();
+    // A light notice, not a card: tinted, with a green edge and a close
+    // button, so it reads as something to finish rather than part of the page.
+    return Container(
+      key: const Key('action_required_banner'),
+      margin: const EdgeInsets.only(bottom: 14),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: BrandColors.primaryTint,
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFFFCD34D)),
+        border: Border.all(color: BrandColors.primarySurface),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.error_outline_rounded,
-                  color: Color(0xFFB45309),
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '${tx('Action required')} (${_actions.length})',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFB45309),
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  tooltip: tx('Refresh'),
-                  icon: const Icon(
-                    Icons.refresh,
-                    size: 18,
-                    color: Color(0xFFB45309),
-                  ),
-                  onPressed: _loadActions,
-                ),
-              ],
-            ),
-            for (final action in _actions)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  iconFor(action['severity']?.toString()),
-                  color: const Color(0xFFB45309),
-                  size: 18,
-                ),
-                title: Text(
-                  tx(action['title']?.toString() ?? 'Action required'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
-                subtitle: Text(
-                  tx(action['message']?.toString() ?? ''),
-                  style: const TextStyle(fontSize: 12),
-                ),
-                trailing: TextButton(
-                  onPressed: () => _open(action['route']?.toString()),
-                  child: Text(tx('Do it')),
+            Container(width: 4, color: BrandColors.primary),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 4, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.info_outline_rounded,
+                          size: 18,
+                          color: BrandColors.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _actions.length == 1
+                                ? tx('1 step left to finish your account')
+                                : tx('{} steps left to finish your account')
+                                    .replaceFirst('{}', '${_actions.length}'),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: BrandColors.primary,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          key: const Key('action_required_dismiss'),
+                          tooltip: tx('Hide for now'),
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: BrandColors.muted,
+                          ),
+                          onPressed: () => setState(() => _dismissed = true),
+                        ),
+                      ],
+                    ),
+                    for (final action in _actions)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => _open(action['route']?.toString()),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tx(action['title']?.toString() ??
+                                          'Action required'),
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: BrandColors.ink,
+                                      ),
+                                    ),
+                                    Text(
+                                      tx(action['message']?.toString() ?? ''),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        height: 1.3,
+                                        color: BrandColors.muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                tx('Do it'),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: BrandColors.header,
+                                ),
+                              ),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                                color: BrandColors.header,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
+            ),
           ],
         ),
       ),

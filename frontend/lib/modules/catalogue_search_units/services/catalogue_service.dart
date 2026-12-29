@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../../../api_session.dart';
 import '../../../core/app_config.dart';
 import '../models/medicine_model.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 /// Service managing Medicine Catalogue, Search indexing, and Unit Conversions (Module 2 / Member 2).
 class CatalogueService extends ChangeNotifier {
@@ -100,9 +101,8 @@ class CatalogueService extends ChangeNotifier {
     String category = 'All',
     String form = 'All',
   }) {
-    final cleanQuery = query.trim().toLowerCase();
 
-    return _medicines.where((med) {
+    final matches = _medicines.where((med) {
       // Status filter
       if (status == 'active' && !med.isActive) return false;
       if (status == 'inactive' && med.isActive) return false;
@@ -119,21 +119,22 @@ class CatalogueService extends ChangeNotifier {
       }
 
       // Text Search across ID, name, generic name, category, manufacturer
-      if (cleanQuery.isNotEmpty) {
-        final matchesId = med.productId.toLowerCase().contains(cleanQuery);
-        final matchesName = med.name.toLowerCase().contains(cleanQuery);
-        final matchesGeneric = med.genericName.toLowerCase().contains(cleanQuery);
-        final matchesCategory = med.category.toLowerCase().contains(cleanQuery);
-        final matchesMaker = med.manufacturer.toLowerCase().contains(cleanQuery);
-        final matchesStrength = med.strength.toLowerCase().contains(cleanQuery);
-
-        if (!matchesId && !matchesName && !matchesGeneric && !matchesCategory && !matchesMaker && !matchesStrength) {
-          return false;
-        }
+      // Every word must appear in one of them ("meftal forte" finds Meftal-Forte).
+      if (!matchesSearch(query, [
+        med.productId,
+        med.name,
+        med.genericName,
+        med.category,
+        med.manufacturer,
+        med.strength,
+      ])) {
+        return false;
       }
 
       return true;
     }).toList();
+    // Names that start with what was typed come first.
+    return rankBySearch(query, matches, (m) => m.name);
   }
 
   Medicine? getByProductId(String productId) {

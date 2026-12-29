@@ -13,6 +13,7 @@ from app.common.shop_guard import require_chosen_shop, require_shop_access
 from app.common.deps import get_current_user, get_db, require_roles
 from app.common.store_scope import resolve_store_id
 from app.core.errors import ApiError
+from app.core.search import matches_search, sql_search
 from app.db.postgres import get_pg_connection
 
 from app.modules.offline_sync_reliability import service, ticket_store
@@ -204,21 +205,30 @@ async def list_tickets_endpoint(
 ) -> Any:
     store_id = await resolve_store_id(db, user, storeId)
     pool = await _tickets_pool(db)
+    args: list[Any] = [store_id, status or None, category or None, priority or None]
+    words = sql_search(q, ["t.subject", "t.ticket_number"], args)
     rows = await pool.fetch(
-        """SELECT * FROM tickets
-            WHERE store_id = $1
-              AND ($2::text IS NULL OR status = $2)
-              AND ($3::text IS NULL OR category = $3)
-              AND ($4::text IS NULL OR priority = $4)
-              AND ($5::text IS NULL OR subject ILIKE $5 OR ticket_number ILIKE $5)
-            ORDER BY updated_at DESC""",
-        store_id,
-        status or None,
-        category or None,
-        priority or None,
-        f"%{q.strip()}%" if q and q.strip() else None,
+        f"""SELECT t.*, {ticket_store.UNREAD_SQL} AS unread FROM tickets t
+            WHERE t.store_id = $1
+              AND ($2::text IS NULL OR t.status = $2)
+              AND ($3::text IS NULL OR t.category = $3)
+              AND ($4::text IS NULL OR t.priority = $4)
+              AND {words}
+            ORDER BY t.updated_at DESC""",
+        *args,
     )
     return {"tickets": [ticket_store.summary(r) for r in rows], "nextCursor": None}
+
+
+@router.get("/tickets/unread-count")
+async def unread_tickets_count(
+    storeId: str | None = Query(default=None),
+    user: dict[str, Any] = Depends(get_current_user),
+    db: Any = Depends(get_db),
+) -> Any:
+    """Tickets with a support reply the shop has not opened, for the Help badge."""
+    store_id = await resolve_store_id(db, user, storeId)
+    return {"count": await ticket_store.unread_count(await _tickets_pool(db), store_id)}
 
 
 @router.post("/tickets/attachments")
@@ -245,7 +255,10 @@ async def get_ticket_endpoint(
     db: Any = Depends(get_db),
 ) -> Any:
     store_id = await resolve_store_id(db, user, storeId)
-    return await ticket_store.shop_detail(await _tickets_pool(db), store_id, ticket_id, str(user["sub"]))
+    pool = await _tickets_pool(db)
+    detail = await ticket_store.shop_detail(pool, store_id, ticket_id, str(user["sub"]))
+    await ticket_store.mark_seen(pool, store_id, ticket_id)
+    return detail
 
 
 @router.get("/tickets/{ticket_id}/attachments/{attachment_id}")
@@ -472,7 +485,7 @@ async def admin_list_tickets(
     admin_id = str(admin.get("sub") or "")
 
     filtered: list[dict[str, Any]] = []
-    ql = (q or "").strip().lower()
+    ql = (q or "").strip()
     for r in rows:
         if not _matches_view(r, view, admin_id):
             continue
@@ -483,8 +496,7 @@ async def admin_list_tickets(
         store_id = str(r["store_id"])
         shop_info = _shop_info(shops_map, store_id)
         if ql:
-            hay = f"{r['ticket_number']} {r['subject']} {shop_info.get('name', '')}".lower()
-            if ql not in hay:
+            if not matches_search(ql, r["ticket_number"], r["subject"], shop_info.get("name")):
                 continue
         filtered.append(r)
 

@@ -52,7 +52,7 @@ python -m scripts.seed_catalog     # 256k-item medicine catalogue from data/mast
 python -m scripts.seed_snapshot    # shop data from seed_data/snapshot/
 ```
 
-- Every seeded user signs in with the `SEED_OWNER_PASSWORD` from your `backend/.env`.
+- Seeded users sign in with the `SEED_OWNER_PASSWORD` from your `backend/.env`. The Super Admin uses `SEED_SUPERADMIN_PASSWORD` (or the owner password if that is empty).
 - Running `seed_snapshot` again is safe: rows that already exist are skipped. Everything loads in one transaction, so a failure writes nothing.
 - After loading, your database is your own. What you change in the app stays on your machine.
 - To start over, drop and recreate the database and run the three commands again.

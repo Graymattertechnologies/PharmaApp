@@ -7,6 +7,7 @@ import '../customer_order_scope.dart';
 import '../data/special_order_models.dart';
 import '../widgets/order_widgets.dart';
 import '../../../l10n/strings.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 /// Form to record a customer's request for out-of-stock medicines.
 /// Pops with the created [SpecialOrder].
@@ -265,13 +266,13 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
           initialValue: TextEditingValue(text: _customerName.text),
           displayStringForOption: (c) => c.name,
           optionsBuilder: (value) {
-            final needle = value.text.trim().toLowerCase();
+            final needle = value.text.trim();
             final digits = needle.replaceAll(RegExp(r'\D'), '');
             if (needle.isEmpty) return const Iterable<CustomerListItem>.empty();
             return _customers
                 .where(
                   (c) =>
-                      c.name.toLowerCase().contains(needle) ||
+                      matchesSearch(needle, [c.name, c.mobileMasked]) ||
                       (digits.length >= 2 && (c.mobileMasked ?? '').replaceAll(RegExp(r'\D'), '').contains(digits)),
                 )
                 .take(8);
@@ -375,9 +376,9 @@ class _CreateSpecialOrderScreenState extends State<CreateSpecialOrderScreen> {
               initialValue: TextEditingValue(text: item.name.text),
               displayStringForOption: (option) => option.name,
               optionsBuilder: (value) {
-                final needle = value.text.trim().toLowerCase();
+                final needle = value.text.trim();
                 if (needle.isEmpty) return const Iterable<MedicineOption>.empty();
-                return _catalogue.where((m) => m.name.toLowerCase().contains(needle)).take(8);
+                return _catalogue.where((m) => matchesSearch(needle, [m.name])).take(8);
               },
               onSelected: (option) => setState(() {
                 item.name.text = option.name;

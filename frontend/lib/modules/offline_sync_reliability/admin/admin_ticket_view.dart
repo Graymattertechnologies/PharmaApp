@@ -7,7 +7,9 @@ import 'package:intl/intl.dart';
 import '../app/theme.dart';
 import '../data/remote/api_client.dart';
 import '../data/remote/tickets_api.dart';
+import '../../../core/theme/brand_colors.dart';
 import '../features/sync/widgets/common.dart';
+import '../features/tickets/screens/ticket_detail_screen.dart' show TicketDayDivider, ticketDayLabel;
 import '../features/tickets/ticket_strings.dart';
 import '../features/tickets/tickets_providers.dart' show attachmentPickerProvider;
 import 'admin_api.dart';
@@ -17,6 +19,7 @@ import 'save_file.dart';
 import '../../../l10n/catalog.dart';
 
 final _when = DateFormat('d MMM, HH:mm');
+final _clock = DateFormat('h:mm a');
 
 /// Full ticket for support staff: conversation, internal notes, properties,
 /// shop, related operation and every action needed to resolve it.
@@ -397,16 +400,31 @@ class _TimelineState extends ConsumerState<_Timeline> {
   Widget build(BuildContext context) {
     final agents = {for (final a in ref.watch(agentsProvider).value ?? const <NamedRef>[]) a.id: a.name ?? 'Support'};
     final extra = widget.extra;
+    // Oldest first, as in a chat, with a divider at each new day.
+    final now = DateTime.now();
+    final rows = <Widget>[];
+    DateTime? lastDay;
+    for (final e in widget.ticket.events) {
+      final day = DateUtils.dateOnly(e.createdAt.toLocal());
+      if (lastDay != day) {
+        lastDay = day;
+        rows.add(TicketDayDivider(label: ticketDayLabel(day, now)));
+      }
+      rows.add(_EventItem(event: e, ticket: widget.ticket, agents: agents));
+    }
     // Not a lazy list: the end must be measured to jump to it.
-    return SingleChildScrollView(
-      controller: _scroll,
-      padding: EdgeInsets.all(widget.compact ? 12 : 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (extra != null) ...[extra, const SizedBox(height: 12)],
-          for (final e in widget.ticket.events) _EventItem(event: e, ticket: widget.ticket, agents: agents),
-        ],
+    return ColoredBox(
+      color: Theme.of(context).brightness == Brightness.light ? BrandColors.canvas : Colors.transparent,
+      child: SingleChildScrollView(
+        controller: _scroll,
+        padding: EdgeInsets.all(widget.compact ? 12 : 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (extra != null) ...[extra, const SizedBox(height: 12)],
+            ...rows,
+          ],
+        ),
       ),
     );
   }
@@ -424,26 +442,52 @@ class _EventItem extends ConsumerWidget {
     final t = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final c = context.status;
+    final light = Theme.of(context).brightness == Brightness.light;
     final who = event.authorName ?? (event.bySupport ? 'Support' : 'Shop user');
-    final time = _when.format(event.createdAt);
+    final time = _clock.format(event.createdAt.toLocal());
 
     Widget line(IconData icon, String text, {String? detail}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
             children: [
-              Icon(icon, size: 16, color: scheme.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('$text · $time', style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-                    if (detail != null && detail.isNotEmpty)
-                      Padding(padding: const EdgeInsets.only(top: 2), child: Text(detail, style: t.bodyMedium)),
-                  ],
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: light ? BrandColors.neutralBg : scheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: light ? BrandColors.outline : scheme.outlineVariant),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 14, color: light ? BrandColors.neutralFg : scheme.onSurfaceVariant),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          '$text · $time',
+                          textAlign: TextAlign.center,
+                          style: t.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: light ? BrandColors.neutralFg : scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+              if (detail != null && detail.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(top: 8),
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: light ? BrandColors.successBg : scheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(detail, style: t.bodyMedium?.copyWith(color: light ? BrandColors.successFg : null)),
+                ),
             ],
           ),
         );
@@ -467,47 +511,95 @@ class _EventItem extends ConsumerWidget {
     final note = event.type == 'NOTE';
     final fromShop = !event.bySupport;
     final body = event.type == 'CREATED' ? ticket.description : (event.body ?? '');
+    // Shop on the left in white; support on the right in green; notes in amber.
     final (bg, border) = note
         ? (c.warningBg, c.warningFg.withValues(alpha: 0.4))
         : fromShop
-            ? (scheme.surfaceContainerHigh, Colors.transparent)
-            : (scheme.primaryContainer, Colors.transparent);
+            ? (light ? BrandColors.surface : scheme.surfaceContainerHigh, light ? BrandColors.outline : Colors.transparent)
+            : (light ? BrandColors.primarySurface : scheme.primaryContainer, Colors.transparent);
     final files = ticket.attachments.where((a) => event.attachmentIds.contains(a.id)).toList();
+    final shop = ticket.shopName;
+    final name = note
+        ? 'Internal note · $who'
+        : event.type == 'CREATED'
+            ? 'Opened by $who${shop == null ? '' : ' · $shop'}'
+            : fromShop && shop != null
+                ? '$who · $shop'
+                : who;
+    const tail = Radius.circular(4);
+    const round = Radius.circular(14);
+
+    final bubble = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+        decoration: BoxDecoration(
+          color: bg,
+          border: Border.all(color: border),
+          borderRadius: BorderRadius.only(
+            topLeft: fromShop ? tail : round,
+            topRight: fromShop ? round : tail,
+            bottomLeft: round,
+            bottomRight: round,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (note) ...[Icon(Icons.lock_outline_rounded, size: 14, color: c.warningFg), const SizedBox(width: 4)],
+                Flexible(
+                  child: Text(
+                    name,
+                    style: t.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: note ? c.warningFg : (light ? (fromShop ? BrandColors.primary : BrandColors.header) : null),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            // A photo or PDF can be sent without words.
+            if (body.trim().isNotEmpty) ...[
+              const SizedBox(height: 4),
+              SelectableText(body, style: t.bodyMedium?.copyWith(color: light ? BrandColors.ink : null)),
+            ],
+            if (files.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(spacing: 6, runSpacing: 6, children: [for (final f in files) _AttachmentChip(ticketId: ticket.id, file: f)]),
+            ],
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(time, style: t.labelSmall?.copyWith(color: light ? BrandColors.muted : scheme.onSurfaceVariant)),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final avatar = CircleAvatar(
+      radius: 15,
+      backgroundColor: fromShop ? BrandColors.primaryTint : BrandColors.header,
+      child: Icon(
+        fromShop ? Icons.storefront_rounded : Icons.support_agent_rounded,
+        size: 16,
+        color: fromShop ? BrandColors.primary : BrandColors.onHeader,
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Align(
-        alignment: fromShop ? Alignment.centerLeft : Alignment.centerRight,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: bg, border: Border.all(color: border), borderRadius: BorderRadius.circular(12)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (note) ...[Icon(Icons.lock_outline_rounded, size: 14, color: c.warningFg), const SizedBox(width: 4)],
-                    Flexible(
-                      child: Text(
-                        '${note ? 'Internal note · ' : event.type == 'CREATED' ? 'Opened by ' : ''}$who · $time',
-                        style: t.labelMedium?.copyWith(fontWeight: FontWeight.w600, color: note ? c.warningFg : null),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                SelectableText(body, style: t.bodyMedium),
-                if (files.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Wrap(spacing: 6, runSpacing: 6, children: [for (final f in files) _AttachmentChip(ticketId: ticket.id, file: f)]),
-                ],
-              ],
-            ),
-          ),
-        ),
+      child: Row(
+        mainAxisAlignment: fromShop ? MainAxisAlignment.start : MainAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (fromShop) ...[avatar, const SizedBox(width: 8)],
+          Flexible(child: bubble),
+          if (!fromShop) ...[const SizedBox(width: 8), avatar],
+        ],
       ),
     );
   }

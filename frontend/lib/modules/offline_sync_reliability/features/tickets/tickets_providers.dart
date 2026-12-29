@@ -78,8 +78,14 @@ class TicketDetailController extends AsyncNotifier<TicketDetail> {
   Future<TicketDetail> build() => ref.read(ticketsApiProvider).get(storeId: _storeId, id: id);
 
   /// [clientRequestId] is kept by the caller across retries, so a resend never posts twice.
-  Future<void> reply(String body, String clientRequestId) async {
-    final t = await ref.read(ticketsApiProvider).reply(storeId: _storeId, id: id, clientRequestId: clientRequestId, body: body);
+  Future<void> reply(String body, String clientRequestId, {List<String> attachmentIds = const []}) async {
+    final t = await ref.read(ticketsApiProvider).reply(
+          storeId: _storeId,
+          id: id,
+          clientRequestId: clientRequestId,
+          body: body,
+          attachmentIds: attachmentIds,
+        );
     state = AsyncData(t);
   }
 

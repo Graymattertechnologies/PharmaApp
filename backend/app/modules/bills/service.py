@@ -5,6 +5,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.core.errors import ApiError
+from app.core.search import sql_search
 from app.db.postgres import get_pg_connection
 from app.modules.audit import service as audit
 from app.modules.notifications import jobs as alert_jobs
@@ -443,11 +444,8 @@ def _bill_filters(
             args.append(statuses)
             where += f" AND payment_status = ANY(${len(args)}::text[])"
     if search and search.strip():
-        args.append(f"%{search.strip().lower()}%")
-        where += (
-            f" AND (lower(invoice_number) LIKE ${len(args)}"
-            f" OR lower(coalesce(customer_name, '')) LIKE ${len(args)}"
-            f" OR coalesce(customer_phone, '') LIKE ${len(args)})"
+        where += " AND " + sql_search(
+            search, ["invoice_number", "coalesce(customer_name, '')", "coalesce(customer_phone, '')"], args
         )
     return where, args
 

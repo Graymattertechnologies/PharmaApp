@@ -436,6 +436,10 @@ class _AsyncCursorWrapper:
     def description(self):
         return self._cur.description
 
+    @property
+    def rowcount(self) -> int:
+        return self._cur.rowcount
+
     async def __aenter__(self):
         return self
 
@@ -445,7 +449,8 @@ class _AsyncCursorWrapper:
 
     async def execute(self, sql: str, params: Any = None):
         import asyncio
-        return await asyncio.to_thread(self._cur.execute, sql, params)
+        await asyncio.to_thread(self._cur.execute, sql, params)
+        return self
 
     async def fetchone(self):
         import asyncio
@@ -489,7 +494,8 @@ class _AsyncConnWrapper:
 
     async def execute(self, sql: str, params: Any = None):
         import asyncio
-        return await asyncio.to_thread(self._conn.execute, sql, params)
+        # Wrapped, so its rows can be awaited as with psycopg's async connection.
+        return _AsyncCursorWrapper(await asyncio.to_thread(self._conn.execute, sql, params))
 
 
 class _AsyncPoolConnectionContext:
@@ -504,7 +510,13 @@ class _AsyncPoolConnectionContext:
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         import asyncio
-        if self._conn is not None:
+        if self._conn is None:
+            return
+        # Like psycopg's async pool: keep the work when the block ends well,
+        # undo it when it fails.
+        try:
+            await asyncio.to_thread(self._conn.rollback if exc_type else self._conn.commit)
+        finally:
             await asyncio.to_thread(self._pool.putconn, self._conn)
 
 

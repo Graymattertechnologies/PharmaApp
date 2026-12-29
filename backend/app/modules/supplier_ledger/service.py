@@ -14,6 +14,7 @@ import uuid
 import asyncpg
 from fastapi import HTTPException, status
 
+from app.core.search import matches_search
 from app.modules.supplier_ledger.schemas import (
     AllocatePaymentRequest,
     AllocationSuggestionItem,
@@ -1436,7 +1437,7 @@ class SupplierLedgerService:
         search: Optional[str] = None,
     ) -> CentralSupplierLedgerResponse:
         today = date.today()
-        q = (search or "").strip().lower()
+        q = (search or "").strip()
 
         async with self.pool.acquire() as conn:
             directory = await _resolve_supplier_directory(conn, store_id)
@@ -1447,7 +1448,7 @@ class SupplierLedgerService:
             ):
                 name = info.get("supplier_name") or sid
                 phone = info.get("phone")
-                if q and q not in name.lower() and q not in (phone or "").lower():
+                if q and not matches_search(q, name, phone):
                     continue
                 summary = await self._compute_supplier_summary(
                     conn,

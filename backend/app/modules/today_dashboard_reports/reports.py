@@ -20,6 +20,8 @@ from datetime import date, datetime, timedelta, timezone
 
 from asyncpg import Pool
 
+from app.core.search import sql_search
+
 from .schemas import (
     DailySummary,
     PurchaseLine,
@@ -410,7 +412,8 @@ async def purchase_register(
             note="The purchase module has not been merged yet, so there are no invoices to show.",
         )
 
-    pattern = f"%{query}%"
+    args: list = [store_id]
+    words = sql_search(query, ["pi.invoice_number", "COALESCE(pi.supplier_name, s.name)"], args)
     total_count = await pool.fetchval(
         f"""
         SELECT COUNT(*)
@@ -418,12 +421,9 @@ async def purchase_register(
         LEFT JOIN suppliers s ON s.id::text = pi.supplier_id::text AND s.store_id::text = pi.store_id::text
         WHERE pi.store_id::text = $1
           AND {_CONFIRMED_INVOICE}
-          AND ($2::text = '' OR pi.invoice_number ILIKE $3
-               OR COALESCE(pi.supplier_name, s.name) ILIKE $3)
+          AND {words}
         """,
-        store_id,
-        query or "",
-        pattern,
+        *args,
     )
     rows = await pool.fetch(
         f"""
@@ -436,14 +436,11 @@ async def purchase_register(
         LEFT JOIN suppliers s ON s.id::text = pi.supplier_id::text AND s.store_id::text = pi.store_id::text
         WHERE pi.store_id::text = $1
           AND {_CONFIRMED_INVOICE}
-          AND ($2::text = '' OR pi.invoice_number ILIKE $3
-               OR COALESCE(pi.supplier_name, s.name) ILIKE $3)
+          AND {words}
         ORDER BY pi.invoice_date DESC NULLS LAST, pi.id DESC
-        LIMIT $4 OFFSET $5
+        LIMIT ${len(args) + 1} OFFSET ${len(args) + 2}
         """,
-        store_id,
-        query or "",
-        pattern,
+        *args,
         limit,
         offset,
     )

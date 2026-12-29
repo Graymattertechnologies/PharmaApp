@@ -38,6 +38,7 @@ import 'core/offline/offline_sync.dart';
 import 'core/offline/offline_download.dart';
 import 'widgets/offline_banner.dart';
 import 'core/theme/brand_colors.dart';
+import 'core/theme/brand_theme.dart';
 import 'screens/home_shell.dart';
 import 'screens/sync_status_screen.dart';
 import 'widgets/pharmacy_bottom_navigation.dart';
@@ -331,23 +332,8 @@ class _PharmacyAppState extends State<PharmacyApp> {
           title: tx('Pharmacy Store'),
           debugShowCheckedModeBanner: false,
           locale: _langController.locale,
-          theme: ThemeData(
-            useMaterial3: true,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF0F766E),
-              primary: const Color(0xFF0F766E),
-              surface: const Color(0xFFF8FAFC),
-            ),
-            scaffoldBackgroundColor: const Color(0xFFF1F5F9),
-            appBarTheme: const AppBarTheme(
-              // Same dark green and height as the Home header.
-              backgroundColor: BrandColors.header,
-              toolbarHeight: BrandColors.headerHeight,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              centerTitle: true,
-            ),
-          ),
+          // The app-wide look: see core/theme/brand_theme.dart.
+          theme: buildBrandTheme(),
           // The screens are designed for light surfaces; the old dark theme put
           // dark text on a dark background when the device was in dark mode.
           themeMode: ThemeMode.light,

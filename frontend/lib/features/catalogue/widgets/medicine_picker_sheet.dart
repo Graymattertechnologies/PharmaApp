@@ -7,6 +7,7 @@ import '../../../core/services/mock_data_service.dart';
 import '../../../core/ui/search_field.dart';
 import '../../../core/ui/filter_chips_row.dart';
 import '../../../l10n/catalog.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 /// Screen 5 — Catalogue Search and Selection Sheet
 /// Reusable disambiguated medicine picker for Member 3 (Purchase Orders)
@@ -60,18 +61,22 @@ class _MedicinePickerSheetState extends State<MedicinePickerSheet> {
       }
     }
 
-    final filtered = allActiveMeds.where((m) {
+    final matches = allActiveMeds.where((m) {
       if (_selectedCategory != 'All' && m.category != _selectedCategory) {
         return false;
       }
       if (_query.isEmpty) return true;
-      final q = _query.toLowerCase().trim();
-      final tokens = q.split(RegExp(r'\s+'));
-      final searchable =
-          '${m.name} ${m.genericName} ${m.productId} ${m.category} ${m.manufacturer} ${m.strength} ${m.form}'
-              .toLowerCase();
-      return tokens.every((token) => searchable.contains(token));
+      return matchesSearch(_query, [
+        m.name,
+        m.genericName,
+        m.productId,
+        m.category,
+        m.manufacturer,
+        m.strength,
+        m.form,
+      ]);
     }).toList();
+    final filtered = rankBySearch(_query, matches, (m) => m.name);
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.85,

@@ -549,6 +549,8 @@ CREATE TABLE IF NOT EXISTS tickets (
     CONSTRAINT uq_ticket_client_request UNIQUE (store_id, created_by_user_id, client_request_id)
 );
 CREATE INDEX IF NOT EXISTS idx_tickets_store_updated ON tickets (store_id, updated_at DESC);
+-- When the shop last opened the ticket, for its "new reply" badges.
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS shop_seen_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS ticket_events (
     id UUID PRIMARY KEY,
     ticket_id UUID NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from app.common.deps import get_current_user, get_db
 from app.common.store_scope import resolve_store_id
 from app.core.errors import ApiError
+from app.core.search import matches_search
 from app.modules.inventory_batches_stock_ledger.sql_sync import mirror_adjustment_to_sql
 from app.modules.stock import core as stock
 
@@ -267,11 +268,9 @@ async def expiry_list(
         rows = [row for row in rows if row["status"] in selected]
 
     if q and q.strip():
-        term = q.strip().casefold()
         rows = [
             row for row in rows
-            if term in row["product_name"].casefold()
-            or term in row["batch_number"].casefold()
+            if matches_search(q, row["product_name"], row["batch_number"])
         ]
 
     rows.sort(key=lambda row: (
@@ -604,11 +603,7 @@ async def low_stock_list(
         rows = [row for row in rows if row["status"] in wanted]
 
     if q and q.strip():
-        term = q.strip().casefold()
-        rows = [
-            row for row in rows
-            if term in row["product_name"].casefold()
-        ]
+        rows = [row for row in rows if matches_search(q, row["product_name"])]
 
     total = len(rows)
     start = (page - 1) * page_size
@@ -801,11 +796,9 @@ async def get_reconciliation_detail(
         ]
 
     if q and q.strip():
-        term = q.strip().casefold()
         lines = [
             l for l in lines
-            if term in str(l.get("product_name", "")).casefold()
-            or term in str(l.get("batch_number", "")).casefold()
+            if matches_search(q, l.get("product_name"), l.get("batch_number"))
         ]
 
     total = len(lines)

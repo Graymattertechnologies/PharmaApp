@@ -7,11 +7,13 @@ import '../../../core/api/api_client.dart';
 import '../../../core/models/medicine.dart';
 import '../../../core/services/mock_data_service.dart';
 import '../../../core/theme/colors.dart';
+import '../../../core/utils/sale_units.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../sales/models/sales_report.dart';
 import '../../sales/services/mock_sales_ocr_adapter.dart';
 import '../../../core/stock_store.dart';
 import '../../../l10n/catalog.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 /// Manual stock-out workflow: catalogue selection -> quantities -> review.
 /// Selection is keyed by the catalogue product ID, never by the display name.
@@ -41,15 +43,19 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
       .toList();
 
   List<Medicine> get _filtered {
-    final q = _query.trim().toLowerCase();
-    return _catalogue.medicines.where((m) {
+    final matches = _catalogue.medicines.where((m) {
       if (!m.isActive) return false;
-      if (q.isEmpty) return true;
-      final searchable =
-          '${m.name} ${m.genericName} ${m.productId} ${m.strength} ${m.form} ${m.category} ${m.manufacturer}'
-              .toLowerCase();
-      return q.split(RegExp(r'\s+')).every(searchable.contains);
+      return matchesSearch(_query, [
+        m.name,
+        m.genericName,
+        m.productId,
+        m.strength,
+        m.form,
+        m.category,
+        m.manufacturer,
+      ]);
     }).toList();
+    return rankBySearch(_query, matches, (m) => m.name);
   }
 
   @override
@@ -305,6 +311,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
             unit: m.saleUnit,
             unitsPerPack: m.unitsPerPack,
             packUnit: m.packUnit,
+            saleUnit: m.saleUnit,
             reviewStatus: SalesLineReviewStatus.accepted,
           );
         }).toList(),
@@ -503,7 +510,7 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                       ),
                     ),
                     Text(
-                      tx('Adjust strips and tablets to deduct from inventory'),
+                      tx('Set how much of each medicine to take out of stock'),
                       style: TextStyle(
                         fontSize: 11,
                         color: AppColors.inkSoft.withValues(alpha: 0.8),
@@ -717,6 +724,10 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
     final isZero = total <= 0;
     final packLabel = m.packUnit.isNotEmpty ? m.packUnit : 'strip';
     final saleLabel = m.saleUnit.isNotEmpty ? m.saleUnit : 'tablet';
+    // A syrup sold by the bottle has no pack to count besides the bottle, so
+    // it gets one box: the first, which holds the whole count when factor is 1.
+    final hasPack = factor > 1;
+    final firstLabel = hasPack ? packLabel : saleLabel;
 
     final stripsVal = int.tryParse(stripController.text.trim()) ?? 0;
     final tabletsVal = int.tryParse(tabletController.text.trim()) ?? 0;
@@ -787,8 +798,8 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Row(
+                    if (hasPack) const SizedBox(height: 4),
+                    if (hasPack) Row(
                       children: [
                         const Icon(
                           Icons.sync_alt_rounded,
@@ -844,8 +855,8 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
               // 1. Strips / Packs Field
               Expanded(
                 child: _buildUnitStepperBox(
-                  label: '${packLabel[0].toUpperCase()}${packLabel.substring(1)}s',
-                  unitLabel: packLabel,
+                  label: '${firstLabel[0].toUpperCase()}${firstLabel.substring(1)}s',
+                  unitLabel: firstLabel,
                   icon: Icons.inventory_2_outlined,
                   controller: stripController,
                   canDecrement: stripsVal > 0,
@@ -854,10 +865,10 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                   onChanged: (_) => _onQuantityFieldChanged(m),
                 ),
               ),
-              const SizedBox(width: 10),
+              if (hasPack) const SizedBox(width: 10),
 
               // 2. Tablets / Loose Field
-              Expanded(
+              if (hasPack) Expanded(
                 child: _buildUnitStepperBox(
                   label: '${saleLabel[0].toUpperCase()}${saleLabel.substring(1)}s',
                   unitLabel: saleLabel,
@@ -912,7 +923,9 @@ class _ManualTransactionScreenState extends State<ManualTransactionScreen> {
                     tx(isExceeded
                         ? 'Total: $total $saleLabel${total == 1 ? '' : 's'} (Exceeds stock of ${m.currentStock})'
                         : isZero
-                            ? 'Enter strips or tablets (Current total: 0)'
+                            ? (SaleUnits.comesInStrips(saleLabel)
+                                ? 'Enter strips or tablets (Current total: 0)'
+                                : 'Enter the quantity (Current total: 0)')
                             : stripsVal > 0 && tabletsVal > 0
                                 ? 'Total: ($stripsVal × $factor) + $tabletsVal = $total $saleLabel${total == 1 ? '' : 's'}'
                                 : 'Total: $total $saleLabel${total == 1 ? '' : 's'}'),

@@ -299,7 +299,9 @@ async def action_required(db: Any, user: dict[str, Any]) -> list[dict[str, Any]]
 
     if role == "SUPER_ADMIN":
         waiting = await _ticket_count(
-            pool, "status IN ('OPEN', 'IN_PROGRESS') AND last_activity_by = 'USER'"
+            pool,
+            # The same rule as the Support Console's Needs reply view.
+            "status IN ('OPEN', 'IN_PROGRESS') AND COALESCE(last_activity_by, 'USER') = 'USER'",
         )
         if waiting:
             actions.append(

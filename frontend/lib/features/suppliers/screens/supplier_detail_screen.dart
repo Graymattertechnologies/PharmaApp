@@ -20,6 +20,7 @@ import '../../purchase_orders/screens/po_detail_screen.dart';
 import '../../purchase_orders/screens/order_tracking_timeline_screen.dart';
 import '../../purchase_orders/screens/po_list_screen.dart';
 import '../../../l10n/catalog.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 /// Screen 2 & Screen 10 — Supplier Detail & Supplier Purchase History
 /// Displays supplier information, contacts, address, metrics, and complete
@@ -91,9 +92,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
             return false;
 
           if (_poSearchQuery.isEmpty) return true;
-          return po.purchaseOrderNumber.toLowerCase().contains(
-            _poSearchQuery.toLowerCase(),
-          );
+          return matchesSearch(_poSearchQuery, [po.purchaseOrderNumber]);
         }).toList();
 
         return Scaffold(

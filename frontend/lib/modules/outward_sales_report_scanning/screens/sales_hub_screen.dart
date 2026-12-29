@@ -17,6 +17,7 @@ import '../services/mock_sales_ocr_adapter.dart';
 import 'sales_report_scan_screen.dart';
 import 'sales_report_detail_screen.dart';
 import '../../../l10n/catalog.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 /// Screen 5: SALES HUB & REPORT HISTORY SCREEN per Section 9.
 /// Displays previously imported reports with search, status filtering,
@@ -179,11 +180,12 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
     final filtered = history.where((r) {
       if (_statusFilter != null && r.status != _statusFilter) return false;
       if (_searchQuery.isNotEmpty) {
-        final q = _searchQuery.toLowerCase();
-        final matchRef = r.reportReference.toLowerCase().contains(q);
-        final matchAuth = r.authorizer.toLowerCase().contains(q);
-        final matchFile = r.selectedFileName.toLowerCase().contains(q);
-        if (!matchRef && !matchAuth && !matchFile) return false;
+        if (!matchesSearch(
+          _searchQuery,
+          [r.reportReference, r.authorizer, r.selectedFileName],
+        )) {
+          return false;
+        }
       }
       return true;
     }).toList();
@@ -197,11 +199,10 @@ class _SalesHubScreenState extends State<SalesHubScreen> {
 
     final filteredPayments = _udhaarPayments.where((p) {
       if (_searchQuery.isEmpty) return true;
-      final q = _searchQuery.toLowerCase();
-      final cname = (p['customer_name'] ?? '').toString().toLowerCase();
-      final note = (p['note'] ?? '').toString().toLowerCase();
-      final mode = (p['payment_mode'] ?? '').toString().toLowerCase();
-      return cname.contains(q) || note.contains(q) || mode.contains(q);
+      return matchesSearch(
+        _searchQuery,
+        [p['customer_name'], p['note'], p['payment_mode']],
+      );
     }).toList();
 
     return Scaffold(

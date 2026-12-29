@@ -12,6 +12,10 @@ class Medicine {
   final String packUnit; // e.g. "strip", "bottle"
   final String saleUnit; // e.g. "tablet", "ml"
   final int unitsPerPack; // integer >= 1
+
+  /// False when nobody has said how many are in a strip, so [unitsPerPack] is
+  /// only the usual 10.
+  final bool packSizeKnown;
   final int currentStock; // in smallest sale units
   final int lowStockThreshold;
   final bool isActive;
@@ -28,6 +32,7 @@ class Medicine {
     required this.packUnit,
     required this.saleUnit,
     this.unitsPerPack = 10,
+    this.packSizeKnown = true,
     this.currentStock = 0,
     this.lowStockThreshold = 20,
     this.isActive = true,
@@ -65,6 +70,7 @@ class Medicine {
     String? packUnit,
     String? saleUnit,
     int? unitsPerPack,
+    bool? packSizeKnown,
     int? currentStock,
     int? lowStockThreshold,
     bool? isActive,
@@ -81,6 +87,7 @@ class Medicine {
       packUnit: packUnit ?? this.packUnit,
       saleUnit: saleUnit ?? this.saleUnit,
       unitsPerPack: unitsPerPack ?? this.unitsPerPack,
+      packSizeKnown: packSizeKnown ?? this.packSizeKnown,
       currentStock: currentStock ?? this.currentStock,
       lowStockThreshold: lowStockThreshold ?? this.lowStockThreshold,
       isActive: isActive ?? this.isActive,

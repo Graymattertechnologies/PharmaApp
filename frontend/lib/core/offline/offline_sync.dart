@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../../api_session.dart';
 import 'offline_storage.dart';
 import '../../l10n/catalog.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 /// One action the app could not send because the server was unreachable.
 class PendingAction {
@@ -395,13 +396,13 @@ class OfflineSync extends ChangeNotifier {
     if (!url.hasQuery) return null;
     final base = await _readPage(_cacheKeyFor(Uri.parse(url.toString().split('?').first)));
     if (base == null) return null;
-    final term = (url.queryParameters['search'] ?? url.queryParameters['q'] ?? '').trim().toLowerCase();
+    final term = (url.queryParameters['search'] ?? url.queryParameters['q'] ?? '').trim();
     final bytes = applyPending(url.replace(query: ''), base.body);
     if (term.isEmpty) return (body: bytes, contentType: base.contentType, savedAt: base.savedAt);
     try {
       final data = jsonDecode(utf8.decode(bytes));
       bool matches(dynamic item) =>
-          item is Map && item.values.any((v) => v is String && v.toLowerCase().contains(term));
+          item is Map && matchesSearch(term, item.values.whereType<String>());
       Object? filtered;
       if (data is Map && data['items'] is List) {
         filtered = {...data, 'items': (data['items'] as List).where(matches).toList()};

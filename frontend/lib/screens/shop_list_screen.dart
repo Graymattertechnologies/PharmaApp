@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_session.dart';
+import '../core/theme/brand_colors.dart';
 import '../widgets/app_shell.dart';
 import 'shop_details_screen.dart';
 import '../l10n/catalog.dart';
@@ -105,103 +106,157 @@ class _ShopListScreenState extends State<ShopListScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () async {
-                  await Navigator.of(context).pushNamed('/create-shop');
-                  _loadShops();
-                },
-                icon: const Icon(Icons.add_rounded),
-                label: Text(tx('Add New Shop')),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: Column(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Row(
               children: [
-                TextField(
-                  controller: _searchController,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) {
-                    _page = 1;
-                    _loadShops();
-                  },
-                  decoration: InputDecoration(
-                    labelText: tx('Search shops'),
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: IconButton(
-                      tooltip: tx('Search'),
-                      onPressed: () {
-                        _page = 1;
-                        _loadShops();
-                      },
-                      icon: const Icon(Icons.arrow_forward),
+                Expanded(
+                  child: TextField(
+                    key: const Key('shops_search'),
+                    controller: _searchController,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _search(),
+                    decoration: InputDecoration(
+                      hintText: tx('Search shops'),
+                      isDense: true,
+                      filled: true,
+                      fillColor: BrandColors.surface,
+                      prefixIcon: const Icon(Icons.search_rounded, color: BrandColors.muted),
+                      suffixIcon: IconButton(
+                        tooltip: tx('Search'),
+                        onPressed: _search,
+                        icon: const Icon(Icons.arrow_forward_rounded, color: BrandColors.header),
+                      ),
+                      enabledBorder: _fieldBorder(BrandColors.outlineStrong),
+                      focusedBorder: _fieldBorder(BrandColors.header, width: 1.5),
+                      border: _fieldBorder(BrandColors.outlineStrong),
                     ),
-                    border: const OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: DropdownButton<String>(
-                    value: _status,
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setState(() {
-                        _status = value;
-                        _page = 1;
-                      });
-                      _loadShops();
-                    },
-                    items: [
-                      DropdownMenuItem(
-                        value: 'ALL',
-                        child: Text(tx('All statuses')),
-                      ),
-                      DropdownMenuItem(value: 'ACTIVE', child: Text(tx('Active'))),
-                      DropdownMenuItem(
-                        value: 'PENDING',
-                        child: Text(tx('Pending')),
-                      ),
-                      DropdownMenuItem(
-                        value: 'SUSPENDED',
-                        child: Text(tx('Suspended')),
-                      ),
-                    ],
+                const SizedBox(width: 10),
+                FilledButton.icon(
+                  key: const Key('shops_add'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BrandColors.header,
+                    foregroundColor: BrandColors.onHeader,
+                    minimumSize: const Size(0, 48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
+                  onPressed: () async {
+                    await Navigator.of(context).pushNamed('/create-shop');
+                    _loadShops();
+                  },
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(tx('Add shop')),
                 ),
               ],
             ),
           ),
+          // Status as chips, like the other lists in the app.
+          SizedBox(
+            height: 56,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+              children: [
+                for (final (value, label) in const [
+                  ('ALL', 'All'),
+                  ('ACTIVE', 'Active'),
+                  ('PENDING', 'Pending'),
+                  ('SUSPENDED', 'Suspended'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      key: ValueKey('shops_status_$value'),
+                      label: Text(tx(label)),
+                      selected: _status == value,
+                      showCheckmark: false,
+                      backgroundColor: BrandColors.surface,
+                      selectedColor: BrandColors.header,
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: _status == value ? BrandColors.onHeader : BrandColors.body,
+                      ),
+                      side: BorderSide(
+                        color: _status == value ? BrandColors.header : BrandColors.outline,
+                      ),
+                      shape: const StadiumBorder(),
+                      onSelected: (_) {
+                        if (_status == value) return;
+                        setState(() {
+                          _status = value;
+                          _page = 1;
+                        });
+                        _loadShops();
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (!_isLoading && _error == null && _shops.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _total == 1
+                      ? tx('1 shop')
+                      : tx('{} shops').replaceFirst('{}', '$_total'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: BrandColors.muted,
+                  ),
+                ),
+              ),
+            ),
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
                 ? Center(
                     child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: BrandColors.header),
                       onPressed: _loadShops,
                       icon: const Icon(Icons.refresh),
                       label: Text(tx(_error!)),
                     ),
                   )
                 : _shops.isEmpty
-                ? Center(child: Text(tx('No shops found')))
-                : ListView.builder(
-                    itemCount: _shops.length,
-                    itemBuilder: (context, index) {
-                      final shop = _shops[index];
-                      return _ShopCard(
-                        key: ValueKey(shop['_id']),
-                        shop: shop,
-                        onTap: () => _openDetails(shop),
-                      );
-                    },
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.storefront_outlined, size: 48, color: BrandColors.muted),
+                        const SizedBox(height: 8),
+                        Text(
+                          tx('No shops found'),
+                          style: const TextStyle(fontWeight: FontWeight.w600, color: BrandColors.body),
+                        ),
+                      ],
+                    ),
+                  )
+                : RefreshIndicator(
+                    color: BrandColors.header,
+                    onRefresh: _loadShops,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      itemCount: _shops.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final shop = _shops[index];
+                        return _ShopCard(
+                          key: ValueKey(shop['_id']),
+                          shop: shop,
+                          onTap: () => _openDetails(shop),
+                        );
+                      },
+                    ),
                   ),
           ),
-          if (!_isLoading && _error == null)
+          // Only when there is more than one page.
+          if (!_isLoading && _error == null && pageCount > 1)
             SafeArea(
               top: false,
               child: Row(
@@ -217,7 +272,10 @@ class _ShopListScreenState extends State<ShopListScreen> {
                         : null,
                     icon: const Icon(Icons.chevron_left),
                   ),
-                  Text(tx('Page $_page of $pageCount')),
+                  Text(
+                    tx('Page $_page of $pageCount'),
+                    style: const TextStyle(color: BrandColors.body),
+                  ),
                   IconButton(
                     tooltip: tx('Next page'),
                     onPressed: _page < pageCount
@@ -235,6 +293,17 @@ class _ShopListScreenState extends State<ShopListScreen> {
       ),
     );
   }
+
+  void _search() {
+    _page = 1;
+    _loadShops();
+  }
+
+  static OutlineInputBorder _fieldBorder(Color color, {double width = 1}) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: color, width: width),
+      );
 }
 
 class _ShopCard extends StatelessWidget {
@@ -247,56 +316,85 @@ class _ShopCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final shopName = (shop['shopName'] ?? 'Unknown Shop').toString();
     final shopId = shop['_id']?.toString() ?? '';
-    final status = shop['status']?.toString() ?? '';
+    final status = (shop['status']?.toString() ?? '').toUpperCase();
+    final address = shop['address'];
+    final city = address is Map
+        ? (address['city'] ?? address['line1'] ?? '').toString().trim()
+        : '';
+    final phone = (shop['phoneE164'] ?? '').toString().trim();
+    // Where the shop is and how to reach it; the short ID when neither is set.
+    final details = [city, phone].where((s) => s.isNotEmpty).join(' · ');
+    final shortId = shopId.length > 8 ? shopId.substring(0, 8) : shopId;
+    final (pillBg, pillFg, pillText) = switch (status) {
+      'ACTIVE' => (BrandColors.successBg, BrandColors.successFg, 'Active'),
+      'PENDING' => (BrandColors.warningBg, BrandColors.warningFg, 'Pending'),
+      'SUSPENDED' => (BrandColors.dangerBg, BrandColors.dangerFg, 'Suspended'),
+      _ => (BrandColors.neutralBg, BrandColors.neutralFg, status),
+    };
 
-    return Card(
-      key: ValueKey(shop['_id']),
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    return Material(
+      color: BrandColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: BrandColors.outline),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
           child: Row(
             children: [
-              // Shop icon/logo
               Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(8),
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: BrandColors.primaryTint,
+                  shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.storefront,
-                  size: 24,
-                  color: Colors.white,
-                ),
+                child: const Icon(Icons.storefront_rounded, color: BrandColors.header),
               ),
-              const SizedBox(width: 16),
-              // Shop info
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       tx(shopName),
-                      style: Theme.of(context).textTheme.titleMedium,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      tx('Shop ID: $shopId'),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: BrandColors.ink,
                       ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      details.isNotEmpty ? details : tx('ID {}').replaceFirst('{}', shortId),
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5, color: BrandColors.muted),
                     ),
                   ],
                 ),
               ),
-              if (status.isNotEmpty && status != 'ACTIVE')
-                Text(tx(status), style: Theme.of(context).textTheme.labelSmall),
+              if (pillText.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: pillBg,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    tx(pillText),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: pillFg),
+                  ),
+                ),
+              ],
+              const Icon(Icons.chevron_right_rounded, color: BrandColors.muted),
             ],
           ),
         ),

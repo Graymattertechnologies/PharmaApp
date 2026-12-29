@@ -3,6 +3,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
+from app.core.search import matches_search
+
 
 class Repository(ABC):
     @abstractmethod
@@ -92,12 +94,7 @@ class InMemoryRepository(Repository):
             if d["store_id"] == store_id and not d.get("archived")
         ]
         if search:
-            needle = search.lower()
-            rows = [
-                d
-                for d in rows
-                if needle in d.get("name", "").lower() or needle in (d.get("mobile") or "")
-            ]
+            rows = [d for d in rows if matches_search(search, d.get("name"), d.get("mobile"))]
         rows.sort(key=lambda d: d.get("created_at", ""))
         return rows
 

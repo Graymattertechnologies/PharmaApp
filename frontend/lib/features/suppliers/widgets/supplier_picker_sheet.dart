@@ -6,6 +6,7 @@ import '../../../core/models/supplier.dart';
 import '../../../core/services/mock_data_service.dart';
 import '../../../core/ui/search_field.dart';
 import '../../../l10n/catalog.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 /// Searchable bottom sheet to choose an active supplier (PART 4.7).
 class SupplierPickerSheet extends StatefulWidget {
@@ -49,10 +50,10 @@ class _SupplierPickerSheetState extends State<SupplierPickerSheet> {
         .toList();
     final filtered = allSuppliers.where((s) {
       if (_query.isEmpty) return true;
-      final q = _query.toLowerCase();
-      return s.name.toLowerCase().contains(q) ||
-          s.supplierCode.toLowerCase().contains(q) ||
-          (s.contactPerson?.toLowerCase().contains(q) ?? false);
+      return matchesSearch(
+        _query,
+        [s.name, s.supplierCode, s.phone, s.contactPerson],
+      );
     }).toList();
 
     return Container(

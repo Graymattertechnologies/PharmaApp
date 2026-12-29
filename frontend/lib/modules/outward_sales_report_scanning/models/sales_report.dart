@@ -1,3 +1,5 @@
+import '../../../core/models/medicine.dart';
+import '../../../core/utils/sale_units.dart';
 import '../../../l10n/catalog.dart';
 
 /// Match confidence classification per Section 5.
@@ -72,6 +74,10 @@ class SalesLineItem {
   String batchAllocationRule; // e.g. FEFO (Batch DL-91)
   int unitsPerPack; // from catalogue
   String packUnit; // from catalogue
+  String saleUnit; // unit stock is counted in: tablet, bottle, piece ...
+
+  /// False until someone says how many are in a strip of this medicine.
+  bool stripSizeKnown;
   SalesLineReviewStatus reviewStatus;
   DateTime saleDate;
   String? validationError;
@@ -101,6 +107,8 @@ class SalesLineItem {
     this.batchAllocationRule = 'FEFO (First Expiry, First Out)',
     this.unitsPerPack = 10,
     this.packUnit = 'strip',
+    this.saleUnit = 'tablet',
+    this.stripSizeKnown = true,
     this.reviewStatus = SalesLineReviewStatus.unresolved,
     DateTime? saleDate,
     this.validationError,
@@ -118,9 +126,55 @@ class SalesLineItem {
   bool get isUnitUnclear =>
       unit.toLowerCase().trim() == 'unknown' || unit.trim().isEmpty;
 
+  /// Tablets and capsules; a syrup or syringe is only counted one by one.
+  bool get comesInStrips => SaleUnits.comesInStrips(saleUnit);
+
+  bool get isStripUnit => comesInStrips && unit.toLowerCase().contains('strip');
+
+  /// Sold in strips, but nobody has said how many are in one.
+  bool get needsStripSize => isStripUnit && !stripSizeKnown;
+
+  /// How many are in one strip, or null when the box is empty.
+  void setStripSize(int? size) {
+    stripSizeKnown = size != null && size > 0;
+    if (stripSizeKnown) unitsPerPack = size!;
+  }
+
+  /// Matches this line to [medicine], counted in that medicine's own unit.
+  void useUnitsOf(Medicine medicine) {
+    saleUnit = medicine.saleUnit;
+    unitsPerPack = medicine.unitsPerPack;
+    packUnit = medicine.packUnit;
+    stripSizeKnown = medicine.packSizeKnown;
+    unit = fitUnit(unit, saleUnit, packUnit: packUnit, unitsPerPack: unitsPerPack);
+  }
+
+  /// The unit read from the register, made to fit a medicine counted in
+  /// [saleUnit]. Gives 'unknown' when only the shopkeeper can tell, like a
+  /// "box" of 100 syringes or a "bottle" of tablets.
+  static String fitUnit(
+    String raw,
+    String saleUnit, {
+    String packUnit = '',
+    int unitsPerPack = 1,
+  }) {
+    final u = raw.trim().toLowerCase();
+    final isBox = u.contains('box') || u.contains('pack');
+    if (!SaleUnits.comesInStrips(saleUnit)) {
+      return isBox && unitsPerPack > 1 && packUnit != saleUnit ? 'unknown' : saleUnit;
+    }
+    if (u.contains('strip') || u.contains('strp')) return 'strip';
+    if (isBox || u.contains('bot') || (u != saleUnit && _otherUnits.any(u.contains))) {
+      return 'unknown';
+    }
+    return saleUnit;
+  }
+
+  static const _otherUnits = ['tube', 'vial', 'ampoule', 'sachet'];
+
   bool get needsResolution {
     if (!isMatched) return true;
-    if (isUnitUnclear) return true;
+    if (isUnitUnclear || needsStripSize) return true;
     if (reviewStatus == SalesLineReviewStatus.unresolved &&
         confidence == MatchConfidence.low) {
       return true;
@@ -131,8 +185,8 @@ class SalesLineItem {
 
   /// Calculates quantity in loose base units (e.g. tablets) using per-medicine pack-size conversion.
   int get calculatedLooseUnits {
-    final cleanUnit = unit.toLowerCase().trim();
-    if (cleanUnit.contains('strip')) {
+    if (needsStripSize) return 0; // Not known yet; posting waits for it.
+    if (isStripUnit) {
       final factor = unitsPerPack > 0 ? unitsPerPack : 10;
       return quantity * factor;
     }
@@ -141,16 +195,18 @@ class SalesLineItem {
 
   /// Display string for quantity sold with pack-size explanation.
   String get unitExplanation {
-    final cleanUnit = unit.toLowerCase().trim();
-    if (cleanUnit.contains('strip')) {
+    if (isUnitUnclear) return tx('$quantity (Unit unconfirmed)');
+    if (isStripUnit && !needsStripSize) {
       final factor = unitsPerPack > 0 ? unitsPerPack : 10;
-      return tx('$quantity strips ($factor tabs/strip = $calculatedLooseUnits tablets)');
-    } else if (cleanUnit.contains('tab')) {
-      return tx('$quantity tablets');
-    } else {
-      return tx('$quantity (Unit unconfirmed)');
+      return '${SaleUnits.count(quantity, 'strip')} × ${SaleUnits.count(factor, saleUnit)} = $deductionText';
     }
+    return deductionText;
   }
+
+  /// What leaves stock, e.g. "30 tablets" or "1 bottle".
+  String get deductionText => needsStripSize
+      ? SaleUnits.count(quantity, 'strip')
+      : SaleUnits.count(calculatedLooseUnits, saleUnit);
 
   SalesLineItem copyWith({
     String? id,
@@ -165,6 +221,8 @@ class SalesLineItem {
     String? batchAllocationRule,
     int? unitsPerPack,
     String? packUnit,
+    String? saleUnit,
+    bool? stripSizeKnown,
     SalesLineReviewStatus? reviewStatus,
     DateTime? saleDate,
     String? validationError,
@@ -182,6 +240,8 @@ class SalesLineItem {
       batchAllocationRule: batchAllocationRule ?? this.batchAllocationRule,
       unitsPerPack: unitsPerPack ?? this.unitsPerPack,
       packUnit: packUnit ?? this.packUnit,
+      saleUnit: saleUnit ?? this.saleUnit,
+      stripSizeKnown: stripSizeKnown ?? this.stripSizeKnown,
       reviewStatus: reviewStatus ?? this.reviewStatus,
       saleDate: saleDate ?? this.saleDate,
       validationError: validationError ?? this.validationError,
@@ -231,6 +291,8 @@ class SalesLineItem {
           ? (json['units_per_pack'] as num).toInt()
           : 1,
       packUnit: json['pack_unit']?.toString() ?? unit,
+      saleUnit: SaleUnits.resolve(json['base_unit']?.toString(), productName),
+      stripSizeKnown: json['units_per_pack'] is num,
       reviewStatus: SalesLineReviewStatus.accepted,
     );
   }

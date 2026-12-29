@@ -7,6 +7,47 @@ from app.core.errors import ApiError
 from app.db.postgres import get_pg_connection
 
 
+def describe_device(user_agent: str | None) -> str | None:
+    """A short name for the device that signed in, like "Chrome on Windows".
+
+    Read from the browser's User-Agent; None when there is nothing to go on.
+    """
+    ua = (user_agent or "").lower()
+    if not ua:
+        return None
+    browser = None
+    for marker, name in (
+        ("edg", "Edge"),
+        ("opr/", "Opera"),
+        ("firefox/", "Firefox"),
+        ("fxios/", "Firefox"),
+        ("crios/", "Chrome"),
+        ("chrome/", "Chrome"),
+        ("safari/", "Safari"),
+        ("dart/", "MediManage app"),
+    ):
+        if marker in ua:
+            browser = name
+            break
+    system = None
+    for marker, name in (
+        ("iphone", "iPhone"),
+        ("ipad", "iPad"),
+        ("android", "Android"),
+        ("windows", "Windows"),
+        ("macintosh", "Mac"),
+        ("mac os x", "Mac"),
+        ("cros", "Chromebook"),
+        ("linux", "Linux"),
+    ):
+        if marker in ua:
+            system = name
+            break
+    if browser and system:
+        return f"{browser} on {system}"
+    return browser or system
+
+
 async def create_session(
     db: Any,
     user_id: str,

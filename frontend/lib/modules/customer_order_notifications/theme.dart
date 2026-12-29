@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/brand_colors.dart';
+import '../../core/theme/brand_theme.dart';
 
 /// Theme for the customer order notification screens.
 ///
@@ -66,6 +67,22 @@ extension OrderStatusColorsX on BuildContext {
 }
 
 ThemeData buildCustomerOrderTheme(Brightness brightness) {
+  // Light mode is the app's own look, keeping this module's status colours
+  // and its taller buttons.
+  if (brightness == Brightness.light) {
+    final brand = buildBrandTheme();
+    const tall = WidgetStatePropertyAll(Size(64, 48));
+    return brand.copyWith(
+      extensions: [OrderStatusColors.light],
+      cardTheme: brand.cardTheme.copyWith(margin: EdgeInsets.zero),
+      filledButtonTheme: FilledButtonThemeData(
+        style: brand.filledButtonTheme.style?.copyWith(minimumSize: tall),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: brand.outlinedButtonTheme.style?.copyWith(minimumSize: tall),
+      ),
+    );
+  }
   final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF0F766E), brightness: brightness);
   final base = ThemeData(colorScheme: scheme, useMaterial3: true, brightness: brightness);
   const radius = BorderRadius.all(Radius.circular(10));

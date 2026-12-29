@@ -5,6 +5,7 @@ import '../../../core/theme/text_styles.dart';
 import '../models/supplier.dart';
 import '../providers/supplier_po_provider.dart';
 import '../../../l10n/catalog.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 class SupplierPickerSheet extends StatefulWidget {
   final Function(Supplier) onSupplierSelected;
@@ -41,10 +42,7 @@ class _SupplierPickerSheetState extends State<SupplierPickerSheet> {
     final provider = SupplierPOProvider();
     final suppliers = provider.suppliers.where((s) => s.active && !s.isDeleted).where((s) {
       if (_query.isEmpty) return true;
-      final q = _query.toLowerCase();
-      return s.name.toLowerCase().contains(q) ||
-          s.code.toLowerCase().contains(q) ||
-          s.phone.toLowerCase().contains(q);
+      return matchesSearch(_query, [s.name, s.code, s.phone]);
     }).toList();
 
     return Container(

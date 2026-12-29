@@ -4,9 +4,11 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../api_session.dart';
+import '../core/theme/brand_colors.dart';
 import '../core/widgets/module_drawer.dart';
 import '../core/alerts/alert_center.dart';
 import '../l10n/strings.dart';
@@ -18,6 +20,18 @@ import '../widgets/app_shell.dart';
 import 'plans_screen.dart';
 import 'reminder_settings_screen.dart';
 import '../l10n/catalog.dart';
+
+/// A sign-in time as "21 Dec, 5:11 pm" in the phone's own time, with the year
+/// only when it is not this year. Empty when [value] is not a date.
+String formatSessionTime(Object? value, {DateTime? now}) {
+  final parsed = DateTime.tryParse(value?.toString() ?? '');
+  if (parsed == null) return '';
+  final local = parsed.toLocal();
+  final sameYear = local.year == (now ?? DateTime.now()).year;
+  final day = DateFormat(sameYear ? 'd MMM' : 'd MMM yyyy').format(local);
+  final time = DateFormat('h:mm a').format(local).toLowerCase();
+  return '$day, $time';
+}
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -364,6 +378,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     } catch (error) {
       debugPrint('Could not load sessions: $error');
+    }
+  }
+
+  Future<void> _signOutOtherSessions() async {
+    final others = _sessions
+        .where((session) => (session as Map)['current'] != true)
+        .length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tx('Sign out other devices?')),
+        content: Text(
+          tx('{} other sign-in(s) will be signed out. '
+                  'They will need to sign in again.')
+              .replaceFirst('{}', '$others'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(tx(tr('cancel'))),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(tx('Sign out')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$_apiBaseUrl/api/users/me/sessions/sign-out-others'),
+            headers: ApiSession.headers,
+          )
+          .timeout(const Duration(seconds: 8));
+      if (!mounted) return;
+      if (response.statusCode == 200) {
+        AppToast.show(context, tx('Signed out of all other devices'));
+        await _loadSessions();
+      } else {
+        AppToast.show(
+          context,
+          tx('Could not sign out other devices'),
+          success: false,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        AppToast.show(
+          context,
+          tx('Could not sign out other devices'),
+          success: false,
+        );
+      }
     }
   }
 
@@ -720,23 +789,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _signOut() async {
-    try {
-      if (ApiSession.accessToken != null) {
+    // Leave at once; telling the server can finish in the background, so a
+    // slow or unreachable server never makes Log out look stuck.
+    final headers = Map<String, String>.from(ApiSession.headers);
+    final hadSession = ApiSession.accessToken != null;
+    ApiSession.clear();
+    AppFlash.set(tr('loggedOut'));
+    if (mounted) {
+      Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+    }
+    if (hadSession) {
+      try {
         await http
-            .post(
-              Uri.parse('$_apiBaseUrl/api/auth/logout'),
-              headers: ApiSession.headers,
-            )
+            .post(Uri.parse('$_apiBaseUrl/api/auth/logout'), headers: headers)
             .timeout(const Duration(seconds: 5));
-      }
-    } catch (_) {
-      // Clear the local session even when the API is unavailable.
-    } finally {
-      ApiSession.clear();
-      AppFlash.set(tr('loggedOut'));
-      if (mounted) {
-        Navigator.of(context)
-            .pushNamedAndRemoveUntil('/login', (route) => false);
+      } catch (error) {
+        debugPrint('Sign out request failed: $error');
       }
     }
   }
@@ -910,6 +978,102 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// A titled group of rows in one white card, as in most phone settings.
+  Widget _group(String title, List<Widget> rows) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(
+              title.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+                color: BrandColors.muted,
+              ),
+            ),
+          ),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final (i, row) in rows.indexed) ...[
+                  if (i > 0) const Divider(height: 1, indent: 56),
+                  row,
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// White cards, green icons, buttons and switches: the app's own look.
+  ThemeData _settingsTheme(ThemeData base) {
+    if (base.brightness == Brightness.dark) return base;
+    final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+    return base.copyWith(
+      cardTheme: CardThemeData(
+        color: BrandColors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: BrandColors.outline),
+        ),
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: BrandColors.header,
+        titleTextStyle: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: BrandColors.ink,
+        ),
+        subtitleTextStyle: TextStyle(fontSize: 12.5, color: BrandColors.muted),
+      ),
+      expansionTileTheme: const ExpansionTileThemeData(
+        shape: Border(),
+        collapsedShape: Border(),
+        iconColor: BrandColors.header,
+        collapsedIconColor: BrandColors.muted,
+        textColor: BrandColors.ink,
+        collapsedTextColor: BrandColors.ink,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? Colors.white : null,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? BrandColors.header : null,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: BrandColors.header,
+          foregroundColor: BrandColors.onHeader,
+          shape: rounded,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: BrandColors.header,
+          side: const BorderSide(color: BrandColors.outlineStrong),
+          shape: rounded,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: BrandColors.header),
+      ),
+      dividerTheme: const DividerThemeData(color: BrandColors.outline),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final userName = ApiSession.user['fullName'] as String? ?? 'Account';
@@ -919,7 +1083,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         '';
 
     final showOwnerControls = _isOwner || (widget.embedded && !_isAdmin);
-    final settingsBody = ListView(
+    final settingsBody = Theme(
+      data: _settingsTheme(Theme.of(context)),
+      child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           // Pending account steps; the Settings tab shows their count as a badge.
@@ -1024,6 +1190,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 8),
           _buildLanguageCard(),
           const SizedBox(height: 8),
+          const SizedBox(height: 8),
+          _group(tx('Account & security'), [
           ExpansionTile(
             leading: const Icon(Icons.devices_outlined),
             title: Text(tx(tr('activeSessions'))),
@@ -1036,52 +1204,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   leading: const Icon(Icons.hourglass_empty_outlined),
                   title: Text(tx(tr('noActiveSessions'))),
                 )
-              else
-                for (final session in _sessions)
+              else ...[
+                if (_sessions.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        key: const Key('sign_out_other_sessions'),
+                        onPressed: _signOutOtherSessions,
+                        icon: const Icon(Icons.logout, size: 18),
+                        label: Text(tx('Sign out other devices')),
+                      ),
+                    ),
+                  ),
+                for (final session in _sessions.cast<Map<String, dynamic>>())
                   ListTile(
                     leading: Icon(
-                      (session as Map<String, dynamic>)['current'] == true
+                      session['current'] == true
                           ? Icons.smartphone
                           : Icons.devices_other,
                     ),
                     title: Text(
-                      tx(session['deviceLabel']?.toString() ?? 'this device'),
+                      (session['deviceLabel'] as String?)?.trim().isNotEmpty ==
+                              true
+                          ? tx(session['deviceLabel'] as String)
+                          : tx('Unknown device'),
                     ),
                     subtitle: Text(
-                      tx(session['current'] == true
-                          ? tr('thisDevice')
-                          : session['lastUsedAt']?.toString() ?? ''),
+                      session['current'] == true
+                          ? '${tx(tr('thisDevice'))} · ${tx('Signed in {}').replaceFirst(
+                              '{}',
+                              formatSessionTime(
+                                session['signedInAt'] ?? session['lastUsedAt'],
+                              ),
+                            )}'
+                          : tx('Last active {}').replaceFirst(
+                              '{}',
+                              formatSessionTime(session['lastUsedAt']),
+                            ),
                     ),
                   ),
+              ],
             ],
           ),
-          // Shop-level settings that used to sit in the dashboard module list.
-          if (!_isAdmin) ...[
-            ListTile(
-              key: const Key('settings_shop_details'),
-              leading: const Icon(Icons.storefront_outlined),
-              title: Text(tx('Shop details')),
-              subtitle: Text(tx('Name, address, licence and staff')),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).pushNamed('/shop'),
-            ),
-            ListTile(
-              key: const Key('settings_reminders'),
-              leading: const Icon(Icons.chat_outlined),
-              title: Text(tx('Reminder & WhatsApp settings')),
-              subtitle: Text(tx('When and how customers are reminded')),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ReminderSettingsScreen(),
-                ),
-              ),
-            ),
-            // Sync status is reached from the top bar's offline-sync button.
-          ],
-          // Steps the account still has to complete (password, contact
-          // verification, profile). The same list drives the banner, the
-          // popup and the action-required emails.
           ListTile(
             leading: const Icon(Icons.assignment_turned_in_outlined),
             title: Text(tx('Account setup')),
@@ -1091,18 +1257,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).pushNamed('/account-setup'),
           ),
-          // Every email the app sent, with the template that triggered it and
-          // whether the SMTP hand-off worked.
-          ListTile(
-            leading: const Icon(Icons.outbox_outlined),
-            title: Text(tx('Email history')),
-            subtitle: Text(
-              tx('Credentials, welcome and issue emails sent to you'),
+          if (_isAdmin)
+            ListTile(
+              leading: const Icon(Icons.history_rounded),
+              title: Text(tx('Activity history')),
+              subtitle: Text(tx('Sign-ins, shop changes, bills and stock actions')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).pushNamed('/admin-history'),
             ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).pushNamed('/email-history'),
-          ),
-          ..._alertSwitches(),
           ExpansionTile(
             leading: const Icon(Icons.lock_outline),
             title: Text(tx(tr('changePassword'))),
@@ -1181,22 +1343,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
-          // The super admin monitors owner reports here. Owners reach help
-          // and issue reports from the Help & support button on Home.
-          if (_isAdmin)
+          ]),
+          // Shop-level settings that used to sit in the dashboard module list.
+          if (!_isAdmin)
+            _group(tx('Shop'), [
             ListTile(
-              leading: const Icon(Icons.fact_check_outlined),
-              title: Text(tx('Issue reports')),
-              subtitle: Text(tx('Monitor and resolve owner reports')),
-              onTap: () => Navigator.of(context).pushNamed('/admin-issues'),
+              key: const Key('settings_shop_details'),
+              leading: const Icon(Icons.storefront_outlined),
+              title: Text(tx('Shop details')),
+              subtitle: Text(tx('Name, address, licence and staff')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).pushNamed('/shop'),
             ),
-          if (_isAdmin)
             ListTile(
-              leading: const Icon(Icons.history_rounded),
-              title: Text(tx('Activity history')),
-              subtitle: Text(tx('Sign-ins, shop changes, bills and stock actions')),
-              onTap: () => Navigator.of(context).pushNamed('/admin-history'),
+              key: const Key('settings_reminders'),
+              leading: const Icon(Icons.chat_outlined),
+              title: Text(tx('Reminder & WhatsApp settings')),
+              subtitle: Text(tx('When and how customers are reminded')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ReminderSettingsScreen(),
+                ),
+              ),
             ),
+            ]),
+          _group(tx(tr('notifications')), [
+          ..._alertSwitches(),
+          // Every email the app sent, with the template that triggered it.
+          ListTile(
+            leading: const Icon(Icons.outbox_outlined),
+            title: Text(tx('Email history')),
+            subtitle: Text(
+              tx('Credentials, welcome and issue emails sent to you'),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).pushNamed('/email-history'),
+          ),
+          ]),
+          _group(tx('About'), [
           ListTile(
             leading: const Icon(Icons.description_outlined),
             title: Text(tx('Terms of Use')),
@@ -1207,13 +1392,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: Text(tx('Privacy Policy')),
             onTap: () => Navigator.of(context).pushNamed('/privacy'),
           ),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: Text(tx(tr('logOut'))),
-            onTap: _signOut,
+          ]),
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              key: const Key('settings_log_out'),
+              leading: const Icon(Icons.logout, color: BrandColors.dangerFg),
+              title: Text(
+                tx(tr('logOut')),
+                style: const TextStyle(
+                  color: BrandColors.dangerFg,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onTap: _signOut,
+            ),
           ),
+          const SizedBox(height: 8),
         ],
-      );
+      ),
+    );
 
     if (!widget.embedded) {
       return AppShell(

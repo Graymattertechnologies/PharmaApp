@@ -12,6 +12,7 @@ import '../../sync/sync_providers.dart';
 import '../../sync/widgets/common.dart';
 import '../../sync/widgets/op_presentation.dart';
 import '../ticket_strings.dart';
+import '../ticket_theme.dart';
 import '../tickets_providers.dart';
 
 const _maxBytes = 10 * 1024 * 1024;
@@ -212,7 +213,8 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
   @override
   Widget build(BuildContext context) {
     final guard = _created == null && _dirty && !_submitting;
-    return PopScope(
+    return TicketTheme(
+      child: PopScope(
       canPop: !guard,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
@@ -226,6 +228,7 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
                 ? _Success(ticket: _created!)
                 : _form(context),
       ),
+    ),
     );
   }
 

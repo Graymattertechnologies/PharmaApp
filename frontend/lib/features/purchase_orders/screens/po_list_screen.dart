@@ -23,6 +23,7 @@ import '../../../reminders/reminder_helpers.dart';
 import 'create_po_screen.dart';
 import 'po_detail_screen.dart';
 import '../../../l10n/catalog.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 enum POFilter { all, pending, draft, received, cancelled }
 
@@ -236,9 +237,7 @@ class _POListScreenState extends State<POListScreen> {
 
           // Search query
           if (_searchQuery.isEmpty) return true;
-          final q = _searchQuery.toLowerCase();
-          return po.purchaseOrderNumber.toLowerCase().contains(q) ||
-              po.supplierName.toLowerCase().contains(q);
+          return matchesSearch(_searchQuery, [po.purchaseOrderNumber, po.supplierName]);
         }).toList();
 
         // Apply sorting
@@ -258,13 +257,11 @@ class _POListScreenState extends State<POListScreen> {
         final filteredSpecial = _specialOrders.where((entry) {
           if (!_matchesSpecialOrderFilter(entry.order)) return false;
           if (_searchQuery.isEmpty) return true;
-          final q = _searchQuery.toLowerCase();
-          final poRef = (entry.order.poRef ?? '').toLowerCase();
-          final cname = entry.customerName.toLowerCase();
-          final meds = entry.order.items
-              .map((i) => i.medicineName.toLowerCase())
-              .join(' ');
-          return poRef.contains(q) || cname.contains(q) || meds.contains(q);
+          return matchesSearch(_searchQuery, [
+            entry.order.poRef,
+            entry.customerName,
+            for (final i in entry.order.items) i.medicineName,
+          ]);
         }).toList();
 
         final totalVisibleOrders = pos.length + filteredSpecial.length;

@@ -14,6 +14,7 @@ import '../models/stock_transaction_model.dart';
 import '../models/unit_conversion_model.dart';
 import '../models/audit_model.dart';
 import '../../../l10n/catalog.dart';
+import 'package:pharmacy_app/core/search_match.dart';
 
 class InventoryService extends ChangeNotifier {
   // Store Scoping
@@ -510,9 +511,7 @@ class InventoryService extends ChangeNotifier {
         if (tier != _selectedExpiryTierFilter) return false;
       }
       if (_searchQuery.isNotEmpty) {
-        final matchesName = b.productName.toLowerCase().contains(_searchQuery);
-        final matchesBatch = b.batchNumber.toLowerCase().contains(_searchQuery);
-        if (!matchesName && !matchesBatch) return false;
+        if (!matchesSearch(_searchQuery, [b.productName, b.batchNumber])) return false;
       }
       return true;
     }).toList();
@@ -530,11 +529,14 @@ class InventoryService extends ChangeNotifier {
         return false;
       }
       if (_searchQuery.isNotEmpty) {
-        final matchesName = t.productName.toLowerCase().contains(_searchQuery);
-        final matchesBatch = (t.batchNumber ?? '').toLowerCase().contains(_searchQuery);
-        final matchesDoc = (t.documentNumber ?? '').toLowerCase().contains(_searchQuery);
-        final matchesIdem = t.idempotencyKey.toLowerCase().contains(_searchQuery);
-        if (!matchesName && !matchesBatch && !matchesDoc && !matchesIdem) return false;
+        if (!matchesSearch(_searchQuery, [
+          t.productName,
+          t.batchNumber,
+          t.documentNumber,
+          t.idempotencyKey,
+        ])) {
+          return false;
+        }
       }
       return true;
     }).toList();
@@ -612,8 +614,7 @@ class InventoryService extends ChangeNotifier {
       }
 
       if (applyFilters && _searchQuery.isNotEmpty) {
-        final match = prodName.toLowerCase().contains(_searchQuery);
-        if (!match) continue;
+        if (!matchesSearch(_searchQuery, [prodName])) continue;
       }
 
       balances.add(StockBalanceItem(
@@ -1828,10 +1829,7 @@ class InventoryService extends ChangeNotifier {
 
       if (severity != null && sev != severity) continue;
       if (search != null && search.isNotEmpty) {
-        final term = search.toLowerCase();
-        if (!pid.toLowerCase().contains(term) && !pname.toLowerCase().contains(term)) {
-          continue;
-        }
+        if (!matchesSearch(search, [pid, pname])) continue;
       }
 
       alerts.add(LowStockAlertItemModel(
